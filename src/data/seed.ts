@@ -1,4 +1,4 @@
-import type { ForumEvent, Profile, Session } from '../core/model'
+import type { Availability, ForumData, ForumEvent, Profile, Session } from '../core/model'
 
 const profiles: Profile[] = [
   { id: 'mira', name: 'Mira Chen', handle: 'mira.example.org' },
@@ -12,6 +12,18 @@ const profiles: Profile[] = [
 
 const dayOne = (time: string) => `2027-09-16T${time}:00Z`
 const dayTwo = (time: string) => `2027-09-17T${time}:00Z`
+const assemblyThursday = { start: dayOne('13:00'), end: dayOne('21:00') }
+const assemblyFriday = { start: dayTwo('13:00'), end: dayTwo('21:00') }
+const roundtableThursday = { start: '2027-10-21T12:00:00Z', end: '2027-10-21T16:00:00Z' }
+
+const availability: Availability[] = [
+  { personId: 'mira', ranges: [{ start: dayOne('13:00'), end: dayOne('19:00') }], answered: [assemblyThursday] },
+  { personId: 'jules', ranges: [{ start: dayOne('13:00'), end: dayOne('20:00') }], answered: [assemblyThursday] },
+  { personId: 'lea', ranges: [{ start: dayOne('13:45'), end: dayOne('15:00') }, { start: dayOne('17:00'), end: dayOne('20:00') }], answered: [assemblyThursday] },
+  { personId: 'asha', ranges: [{ start: dayOne('16:00'), end: dayOne('21:00') }], answered: [assemblyThursday] },
+  { personId: 'rafael', ranges: [{ start: dayTwo('13:00'), end: dayTwo('17:00') }, roundtableThursday], answered: [assemblyFriday, roundtableThursday] },
+  { personId: 'noor', ranges: [{ start: '2027-10-21T13:00:00Z', end: roundtableThursday.end }], answered: [roundtableThursday] },
+]
 
 const sessions: Session[] = [
   {
@@ -74,17 +86,11 @@ const assembly: ForumEvent = {
   organizerIds: ['asha'],
   phase: 'booking',
   windows: [
-    { id: 'assembly-one', label: 'Thursday window', start: dayOne('13:00'), end: dayOne('21:00') },
-    { id: 'assembly-two', label: 'Friday window', start: dayTwo('13:00'), end: dayTwo('21:00') },
+    { id: 'assembly-one', label: 'Thursday window', ...assemblyThursday },
+    { id: 'assembly-two', label: 'Friday window', ...assemblyFriday },
     { id: 'assembly-extra', label: 'Monday reserve window', start: '2027-09-20T13:00:00Z', end: '2027-09-20T19:00:00Z' },
   ],
-  availability: [
-    { personId: 'mira', windowId: 'assembly-one', ranges: [{ start: dayOne('13:00'), end: dayOne('19:00') }] },
-    { personId: 'jules', windowId: 'assembly-one', ranges: [{ start: dayOne('13:00'), end: dayOne('20:00') }] },
-    { personId: 'lea', windowId: 'assembly-one', ranges: [{ start: dayOne('13:45'), end: dayOne('15:00') }, { start: dayOne('17:00'), end: dayOne('20:00') }] },
-    { personId: 'asha', windowId: 'assembly-one', ranges: [{ start: dayOne('16:00'), end: dayOne('21:00') }] },
-    { personId: 'rafael', windowId: 'assembly-two', ranges: [{ start: dayTwo('13:00'), end: dayTwo('17:00') }] },
-  ],
+  availabilityRespondents: ['mira', 'jules', 'lea', 'asha', 'rafael'],
   sessions,
   rooms: [
     { id: 'assembly-room', name: 'Main stage', kind: 'room', formats: ['talk', 'panel'], destination: 'Main stage' },
@@ -129,13 +135,10 @@ const roundtable: ForumEvent = {
   organizerIds: ['asha', 'rafael'],
   phase: 'gathering',
   windows: [
-    { id: 'roundtable-one', label: 'Thursday afternoon', start: '2027-10-21T12:00:00Z', end: '2027-10-21T16:00:00Z' },
+    { id: 'roundtable-one', label: 'Thursday afternoon', ...roundtableThursday },
     { id: 'roundtable-two', label: 'Friday afternoon', start: '2027-10-22T12:00:00Z', end: '2027-10-22T16:00:00Z' },
   ],
-  availability: [
-    { personId: 'rafael', windowId: 'roundtable-one', ranges: [{ start: '2027-10-21T12:00:00Z', end: '2027-10-21T16:00:00Z' }] },
-    { personId: 'noor', windowId: 'roundtable-one', ranges: [{ start: '2027-10-21T13:00:00Z', end: '2027-10-21T16:00:00Z' }] },
-  ],
+  availabilityRespondents: ['rafael', 'noor'],
   sessions: [{
     id: 'community-consent', title: 'What does ongoing consent look like?', format: 'panel', ownerId: 'rafael',
     speakers: ['lea'], interested: ['asha', 'noor'], comments: [],
@@ -151,4 +154,4 @@ const roundtable: ForumEvent = {
   meetingUrl: '',
 }
 
-export const seed: { events: ForumEvent[]; profiles: Profile[] } = { events: [assembly, roundtable], profiles }
+export const seed: ForumData = { events: [assembly, roundtable], profiles, availability }

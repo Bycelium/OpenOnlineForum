@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { ForumEvent } from '../src/core/model.ts'
+import { applyForumCommand, availabilityForInterval, availabilityParticipants } from '../src/core/actions.ts'
+import type { ForumEvent, Interval } from '../src/core/model.ts'
 import { BrowserConferenceRepository, BrowserIdentityProvider, MemoryConferenceRepository } from '../src/data/repository.ts'
 import type { ForumData } from '../src/data/repository.ts'
 import { seed as demoSeed } from '../src/data/seed.ts'
@@ -17,9 +18,10 @@ class TestStorage implements Storage {
 
 const seed = (): ForumData => ({
   profiles: [{ id: 'a', name: 'Amy', handle: 'amy.test' }],
+  availability: [],
   events: [{
     id: 'e', title: 'Local gathering', description: '', phase: 'gathering', organizerIds: ['a'],
-    windows: [], availability: [], sessions: [], rooms: [], published: { slots: [], blocks: [] },
+    windows: [], availabilityRespondents: [], sessions: [], rooms: [], published: { slots: [], blocks: [] },
     draft: { slots: [], blocks: [] }, bookings: [], meetingUrl: '',
   }],
 })
@@ -61,6 +63,35 @@ test('browser repositories read latest changes and concurrently preserve updates
   assert.deepEqual(two.read(), one.read())
   await assert.rejects(one.update(() => { throw new Error('booking rejected') }), /rejected/)
   assert.equal(two.read().profiles.length, 3)
+})
+
+test('browser repositories merge concurrent calendar edits across conferences and profiles', async () => {
+  const storage = new TestStorage()
+  const initial = add('b')(seed())
+  initial.events.push({ ...initial.events[0], id: 'other', organizerIds: [] })
+  const one = new BrowserConferenceRepository(storage, initial)
+  const two = new BrowserConferenceRepository(storage, initial)
+  const first = { start: '2027-01-01T13:00:00Z', end: '2027-01-01T13:15:00Z' }
+  const later = { start: '2027-01-08T13:00:00Z', end: '2027-01-08T13:15:00Z' }
+  const edit = (eventId: string, actorId: string, available: boolean, range: Interval) => (data: ForumData) =>
+    applyForumCommand(data, eventId, actorId, { type: 'edit-availability', available, ranges: [range] })
+
+  await Promise.all([
+    one.update(edit('e', 'a', true, first)),
+    two.update(edit('other', 'a', true, later)),
+    two.update(edit('other', 'b', false, first)),
+  ])
+
+  const saved = one.read()
+  assert.deepEqual(saved, two.read())
+  assert.deepEqual(saved.availability, [
+    { personId: 'a', ranges: [first, later], answered: [first, later] },
+    { personId: 'b', ranges: [], answered: [first] },
+  ])
+  assert.deepEqual(saved.events.map(event => event.availabilityRespondents), [['a'], ['a', 'b']])
+  assert.deepEqual(availabilityForInterval(saved.availability, first, availabilityParticipants(saved.events[0])), {
+    full: 1, partial: 0, unavailable: 0, unknown: 0,
+  })
 })
 
 test('saved Assembly snapshots refresh original copy while preserving participant and programme changes', async () => {
@@ -212,8 +243,9 @@ test('legacy event timezones leave saved instants and participant changes intact
   const [assembly, roundtable] = expected.events
   assembly.windows[0].start = '2027-09-16T09:00:00-04:00'
   assembly.bookings[0].slotId = 'talk-later'
-  assembly.availability.push({
-    personId: 'visitor', windowId: 'assembly-one', ranges: [{
+  assembly.availabilityRespondents.push('visitor')
+  expected.availability.push({
+    personId: 'visitor', answered: [{ start: assembly.windows[0].start, end: assembly.windows[0].end }], ranges: [{
       start: '2027-09-16T15:00:00Z', end: '2027-09-16T16:00:00Z',
     }],
   })
@@ -232,6 +264,48 @@ test('legacy event timezones leave saved instants and participant changes intact
   await repo.update(add('new-person'))
   assert.deepEqual(JSON.parse(storage.getItem(key)!), add('new-person')(expected))
   assert.equal(new BrowserIdentityProvider(storage, null).current(), 'visitor')
+})
+
+test('legacy conference votes migrate once into shared calendars with known coverage and scoped respondents', async () => {
+  const storage = new TestStorage()
+  const key = 'open-online-forum.conferences.v1'
+  const initial = add('b')(seed())
+  const { availabilityRespondents: _respondents, ...event } = initial.events[0]
+  const first = { id: 'first', label: 'Edited window', start: '2027-09-16T08:00:00-04:00', end: '2027-09-16T14:00:00Z' }
+  const second = { id: 'second', label: 'Overlapping window', start: '2027-09-16T13:00:00Z', end: '2027-09-16T16:00:00Z' }
+  const firstMark = { start: '2027-09-16T12:30:00Z', end: '2027-09-16T13:15:00Z' }
+  const secondMark = { start: '2027-09-16T13:15:00Z', end: '2027-09-16T13:30:00Z' }
+  const saved = JSON.stringify({ profiles: initial.profiles, events: [
+    { ...event, windows: [first], availability: [{ personId: 'a', windowId: first.id, ranges: [firstMark] }] },
+    { ...event, id: 'other', organizerIds: [], windows: [second], availability: [
+      { personId: 'a', windowId: second.id, ranges: [secondMark] },
+      { personId: 'b', windowId: second.id, ranges: [] },
+    ] },
+  ] })
+  storage.setItem(key, saved)
+  const identity = new BrowserIdentityProvider(storage, null)
+  identity.select('b')
+
+  const repo = new BrowserConferenceRepository(storage, initial)
+  const migrated = repo.read()
+  assert.deepEqual(migrated.availability, [
+    {
+      personId: 'a', ranges: [{ start: firstMark.start, end: secondMark.end }],
+      answered: [{ start: first.start, end: second.end }],
+    },
+    { personId: 'b', ranges: [], answered: [{ start: second.start, end: second.end }] },
+  ])
+  assert.deepEqual(migrated.events.map(item => item.availabilityRespondents), [['a'], ['a', 'b']])
+  assert.deepEqual(migrated.events.map(item => item.windows), [[first], [second]])
+  assert.equal(availabilityForInterval(migrated.availability, secondMark, ['a', 'b']).full, 1)
+  assert.equal(availabilityForInterval(migrated.availability, secondMark, ['a', 'b']).unavailable, 1)
+  assert.equal(availabilityForInterval(migrated.availability, firstMark, ['b']).unknown, 1)
+  assert.equal(storage.getItem(key), saved)
+
+  await repo.update(add('visitor'))
+  assert.deepEqual(JSON.parse(storage.getItem(key)!), add('visitor')(migrated))
+  assert.deepEqual(repo.read(), add('visitor')(migrated))
+  assert.equal(identity.current(), 'b')
 })
 
 test('the Assembly default meeting link fills an old blank link and leaves other events configurable', async () => {

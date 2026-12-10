@@ -183,14 +183,23 @@ textarea { resize: vertical; }
 .forum-phase { color: #fff; font-weight: 680; }
 
 .forum-timezone-control select {
-  max-width: 100%;
-  min-height: 1.9rem;
-  padding: .2rem .35rem;
-  color: var(--accent);
+  field-sizing: content;
+  min-inline-size: 3.65rem;
+  max-inline-size: 100%;
+  min-block-size: 1.9rem;
+  padding: .18rem .35rem;
+  border-color: #dbe9f673;
+  background: #1d3f63;
+  color: #f0f7ff;
+  color-scheme: dark;
   font-size: inherit;
 }
 
 .forum-timezone-control select:focus-visible { outline-color: #e5f1fc; }
+
+@supports not (field-sizing: content) {
+  .forum-timezone-control select:has(option[value="utc"]:checked) { inline-size: 3.85rem; }
+}
 
 .forum-nav {
   display: flex;

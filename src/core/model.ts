@@ -7,8 +7,8 @@ export interface Interval { start: string; end: string }
 export interface PollWindow extends Interval { id: string; label: string }
 export interface Availability {
   personId: string
-  windowId: string
   ranges: Interval[]
+  answered: Interval[]
 }
 export interface AvailabilityEdit {
   ranges: Interval[]
@@ -54,7 +54,7 @@ export interface ForumEvent {
   organizerIds: string[]
   phase: Phase
   windows: PollWindow[]
-  availability: Availability[]
+  availabilityRespondents: string[]
   sessions: Session[]
   rooms: Room[]
   published: Round
@@ -63,11 +63,16 @@ export interface ForumEvent {
   meetingUrl: string
 }
 
-export type Command =
+export interface ForumData {
+  events: ForumEvent[]
+  profiles: Profile[]
+  availability: Availability[]
+}
+
+export type EventCommand =
   | { type: 'submit'; title: string; description: string; format: Format; speakers: string[] }
   | { type: 'interest'; sessionId: string }
   | { type: 'comment'; sessionId: string; text: string }
-  | { type: 'vote'; available: boolean; edits: { windowId: string; ranges: Interval[] }[] }
   | { type: 'book'; sessionId: string; slotId: string; unplannedOnly?: true }
   | { type: 'release'; sessionId: string }
   | { type: 'window'; window: PollWindow }
@@ -80,3 +85,5 @@ export type Command =
   | { type: 'map-room'; roomId: string; destination: string }
   | { type: 'meeting'; url: string }
   | { type: 'freeze' }
+
+export type Command = EventCommand | ({ type: 'edit-availability' } & AvailabilityEdit)

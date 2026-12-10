@@ -1,8 +1,9 @@
 import { formats } from '../core/model.ts'
-import type { ForumEvent, Profile } from '../core/model.ts'
+import type { Availability, ForumData, ForumEvent, Interval } from '../core/model.ts'
+import { mergeIntervals } from '../core/time.ts'
 import { refreshAssemblyDefaults } from './assemblySeedMigration.ts'
 
-export type ForumData = { events: ForumEvent[]; profiles: Profile[] }
+export type { ForumData } from '../core/model.ts'
 type Change = (data: ForumData) => ForumData
 
 export interface ConferenceRepository {
@@ -38,21 +39,58 @@ const round = record({
   blocks: array(record({ ...interval, id: string, title: string, kind: oneOf(['opening', 'closing', 'plenary', 'break']) })),
 })
 
-const snapshot = record({
-  profiles: array(record({ id: string, name: string, handle: string })),
-  events: array(record({
-    id: string, title: string, description: string, organizerIds: strings,
-    phase: oneOf(['gathering', 'planning', 'booking', 'extension', 'live']),
-    windows: array(record({ ...interval, id: string, label: string })),
-    availability: array(record({ personId: string, windowId: string, ranges: array(record(interval)) })),
-    sessions: array(record({
-      id: string, title: string, description: string, format, ownerId: string, speakers: strings, interested: strings,
-      comments: array(record({ id: string, personId: string, text: string, createdAt: instant })),
-    })),
-    rooms: array(record({ id: string, name: string, formats: array(format), kind: oneOf(['room', 'poster-hall']), destination: string })),
-    published: round, draft: round, bookings: array(record({ sessionId: string, slotId: string })), meetingUrl: string,
+const eventFields = {
+  id: string, title: string, description: string, organizerIds: strings,
+  phase: oneOf(['gathering', 'planning', 'booking', 'extension', 'live']),
+  windows: array(record({ ...interval, id: string, label: string })),
+  sessions: array(record({
+    id: string, title: string, description: string, format, ownerId: string, speakers: strings, interested: strings,
+    comments: array(record({ id: string, personId: string, text: string, createdAt: instant })),
   })),
+  rooms: array(record({ id: string, name: string, formats: array(format), kind: oneOf(['room', 'poster-hall']), destination: string })),
+  published: round, draft: round, bookings: array(record({ sessionId: string, slotId: string })), meetingUrl: string,
+}
+const profiles = array(record({ id: string, name: string, handle: string }))
+const intervals = array(record(interval))
+const snapshot = record({
+  profiles,
+  events: array(record({ ...eventFields, availabilityRespondents: strings })),
+  availability: array(record({ personId: string, ranges: intervals, answered: intervals })),
 })
+
+type LegacyVote = { personId: string; windowId: string; ranges: Interval[] }
+type LegacyForumData = Omit<ForumData, 'availability' | 'events'> & {
+  events: (Omit<ForumEvent, 'availabilityRespondents'> & { availability: LegacyVote[] })[]
+}
+
+const legacySnapshot = record({
+  profiles,
+  events: array(record({ ...eventFields, availability: array(record({ personId: string, windowId: string, ranges: intervals })) })),
+  availability: value => value === undefined,
+})
+
+function migrateAvailability(saved: LegacyForumData): ForumData {
+  const calendars = new Map<string, Availability>()
+  const events = saved.events.map(({ availability, ...event }) => {
+    const respondents = new Set<string>()
+    for (const vote of availability) {
+      const { personId, windowId, ranges } = vote
+      respondents.add(personId)
+      const calendar: Availability = calendars.get(personId) ?? { personId, ranges: [], answered: [] }
+      calendar.ranges.push(...ranges.map(({ start, end }) => ({ start, end })))
+      const window = event.windows.find(item => item.id === windowId)
+      if (window) calendar.answered.push({ start: window.start, end: window.end })
+      calendars.set(personId, calendar)
+    }
+    return { ...event, availabilityRespondents: [...respondents] }
+  })
+  const availability = [...calendars.values()].map(calendar => ({
+    ...calendar,
+    ranges: mergeIntervals(calendar.ranges),
+    answered: mergeIntervals([...calendar.answered, ...calendar.ranges]),
+  }))
+  return { ...saved, events, availability }
+}
 
 function readJson(raw: string, label: string): unknown {
   try {
@@ -92,9 +130,9 @@ export class BrowserConferenceRepository implements ConferenceRepository {
     const raw = this.storage.getItem(conferenceKey)
     if (raw === null) return structuredClone(this.seed)
     const value = readJson(raw, 'conference data')
-    if (!snapshot(value) || !(value as ForumData).events.length)
+    const saved = snapshot(value) ? value as ForumData : legacySnapshot(value) ? migrateAvailability(value as LegacyForumData) : null
+    if (!saved?.events.length)
       throw new Error('Saved conference data has an unreadable structure.')
-    const saved = value as ForumData
     for (const event of saved.events) delete (event as ForumEvent & { timezone?: unknown }).timezone
     refreshAssemblyDefaults(saved.events, this.seed.events)
     return saved

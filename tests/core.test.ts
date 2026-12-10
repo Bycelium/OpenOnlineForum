@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { applyCommand, audienceForSlot, availabilityForInterval, bookingProblem } from '../src/core/actions.ts'
-import type { Command, ForumEvent, Format, Interval, Round, Session, Slot } from '../src/core/model.ts'
+import { applyCommand, applyForumCommand, audienceForSlot, availabilityForInterval, availabilityParticipants, bookingProblem } from '../src/core/actions.ts'
+import type { EventCommand, ForumData, ForumEvent, Format, Interval, Round, Session, Slot } from '../src/core/model.ts'
 import { checkInterval, overlaps, parseUtcDateTime, resolveWallTime, wallTime } from '../src/core/time.ts'
 import { seed } from '../src/data/seed.ts'
 
@@ -24,7 +24,7 @@ function gathering(): ForumEvent {
     id: 'forum', title: 'Forum', description: '', organizerIds: ['organizer'],
     meetingUrl: '', phase: 'gathering',
     windows: [{ id: 'saturday', label: 'Saturday', ...range('14:00', '18:00') }],
-    availability: [], sessions: [session('a', 'amy'), session('b', 'ben'), session('c', 'clara')],
+    availabilityRespondents: [], sessions: [session('a', 'amy'), session('b', 'ben'), session('c', 'clara')],
     rooms: [
       { id: 'main', name: 'Main', kind: 'room', formats: ['talk', 'panel'], destination: '' },
       { id: 'east', name: 'East', kind: 'room', formats: ['talk'], destination: '' },
@@ -33,7 +33,7 @@ function gathering(): ForumEvent {
     published: { slots: [], blocks: [] }, draft: { slots: [], blocks: [] }, bookings: [],
   }
 }
-const organize = (event: ForumEvent, command: Command) => applyCommand(event, 'organizer', command)
+const organize = (event: ForumEvent, command: EventCommand) => applyCommand(event, 'organizer', command)
 function booking(): ForumEvent {
   const planning = organize(gathering(), { type: 'begin-planning' })
   const draft = organize(planning, { type: 'draft', round: firstRound() })
@@ -42,7 +42,7 @@ function booking(): ForumEvent {
 
 test('participant commands bind ownership, interest and discussion to the current identity', () => {
   const original = gathering()
-  const submit: Command = { type: 'submit', title: '  Open maps ', description: 'Field notes', format: 'workshop',
+  const submit: EventCommand = { type: 'submit', title: '  Open maps ', description: 'Field notes', format: 'workshop',
     speakers: ['amy', 'ben', 'ben'] }
   assert.throws(() => applyCommand(original, null, submit), /Sign in/)
   const submitted = applyCommand(original, 'amy', submit)
@@ -62,37 +62,38 @@ test('participant commands bind ownership, interest and discussion to the curren
   assert.throws(() => applyCommand(original, 'amy', { type: 'comment', sessionId: 'foreign', text: 'hello' }), /event/)
 })
 
-test('votes distinguish full, partial, unavailable and unknown across windows and midnight', () => {
-  let event = gathering()
+function forumData(...events: ForumEvent[]): ForumData {
+  return {
+    events, availability: [],
+    profiles: ['amy', 'ben', 'clara', 'dia', 'organizer'].map(id => ({ id, name: id, handle: `${id}.test` })),
+  }
+}
+
+test('personal availability distinguishes full, partial, unavailable and unknown across midnight', () => {
+  const event = gathering()
+  let data = forumData(event)
   const midnight = instant('00:00', '15')
   const target = { start: instant('23:45'), end: instant('00:15', '15') }
-  const windows = [
-    { id: 'late', label: 'Late', start: instant('23:30'), end: midnight },
-    { id: 'early', label: 'Early', start: midnight, end: instant('00:30', '15') },
-  ]
-  for (const window of windows) event = organize(event, { type: 'window', window })
-  const edits = windows.map(window => ({ windowId: window.id, ranges: [window] }))
-  event = applyCommand(event, 'amy', { type: 'vote', edits, available: true })
-  event = applyCommand(event, 'ben', { type: 'vote', edits, available: false })
-  event = applyCommand(event, 'clara', { type: 'vote', edits: [edits[0]], available: true })
-  assert.deepEqual(availabilityForInterval(event, target, ['amy', 'amy', 'ben', 'clara', 'dia']),
+  const late = { start: instant('23:30'), end: midnight }
+  const early = { start: midnight, end: instant('00:30', '15') }
+  data = applyForumCommand(data, event.id, 'amy', { type: 'edit-availability', ranges: [late, early], available: true })
+  data = applyForumCommand(data, event.id, 'ben', { type: 'edit-availability', ranges: [late, early], available: false })
+  data = applyForumCommand(data, event.id, 'clara', { type: 'edit-availability', ranges: [late], available: true })
+  assert.deepEqual(availabilityForInterval(data.availability, target, ['amy', 'amy', 'ben', 'clara', 'dia']),
     { full: 1, partial: 1, unavailable: 1, unknown: 1 })
-  event = applyCommand(event, 'clara', { type: 'vote', edits: [edits[0]], available: false })
-  assert.deepEqual(availabilityForInterval(event, target, ['clara']), { full: 0, partial: 0, unavailable: 0, unknown: 1 })
-  assert.throws(() => applyCommand(event, 'amy', { type: 'vote', available: true,
-    edits: [edits[1], { windowId: 'late', ranges: [target] }] }), /within/)
-  assert.throws(() => applyCommand(event, 'amy', { type: 'vote', available: true,
-    edits: [{ windowId: 'late', ranges: [{ start: instant('23:46'), end: midnight }] }] }), /15-minute/)
+  data = applyForumCommand(data, event.id, 'clara', { type: 'edit-availability', ranges: [late], available: false })
+  assert.deepEqual(availabilityForInterval(data.availability, target, ['clara']), { full: 0, partial: 0, unavailable: 0, unknown: 1 })
+  assert.equal(availabilityForInterval(data.availability, late, ['clara']).unavailable, 1)
   assert.equal(overlaps({ start: target.end, end: instant('00:30', '15') }, target), false)
 })
 
-test('successive quarter edits preserve disjoint ranges in the latest response', () => {
-  const initial = gathering()
-  const window = initial.windows[0]
-  const edit = (event: ForumEvent, available: boolean, ranges: Interval[]) =>
-    applyCommand(event, 'amy', { type: 'vote', available, edits: [{ windowId: window.id, ranges }] })
+test('successive quarter edits preserve other dates and reject invalid batches atomically', () => {
+  const event = gathering()
+  const initial = forumData(event)
+  const edit = (data: ForumData, available: boolean, ranges: Interval[]) =>
+    applyForumCommand(data, event.id, 'amy', { type: 'edit-availability', available, ranges })
   const first = range('14:00', '15:00')
-  const later = range('15:30', '15:45')
+  const later = range('15:30', '15:45', '21')
   const both = edit(edit(initial, true, [first]), true, [later])
   assert.deepEqual(both.availability[0].ranges, [first, later])
 
@@ -100,23 +101,44 @@ test('successive quarter edits preserve disjoint ranges in the latest response',
   assert.deepEqual(split.availability[0].ranges, [range('14:00', '14:15'), range('14:30', '15:00'), later])
   assert.deepEqual(edit(split, true, [range('14:15', '14:30')]).availability, both.availability)
 
-  const cleared = edit(split, false, [range('14:00', '18:00')])
-  assert.deepEqual(cleared.availability, [{ personId: 'amy', windowId: 'saturday', ranges: [] }])
+  const clearedRange = range('14:00', '18:00')
+  const cleared = edit(split, false, [clearedRange])
+  assert.deepEqual(cleared.availability, [{ personId: 'amy', ranges: [later], answered: [clearedRange, later] }])
+  const before = structuredClone(cleared)
+  assert.throws(() => edit(cleared, true, [later, range('15:01', '16:00')]), /15-minute/)
+  assert.throws(() => edit(cleared, true, []), /at least one/)
+  assert.throws(() => applyForumCommand(cleared, event.id, null, { type: 'edit-availability', available: true, ranges: [first] }), /Sign in/)
+  assert.deepEqual(cleared, before)
   assert.deepEqual(initial.availability, [])
 })
 
-test('one vote applies across overlapping windows and rejects invalid batches atomically', () => {
-  const initial = organize(gathering(), { type: 'window', window: { id: 'second', label: 'Second', ...range('17:00', '19:00') } })
-  const overlap = range('17:15', '17:30')
-  const edits = initial.windows.map(window => ({ windowId: window.id, ranges: [overlap] }))
-  const marked = applyCommand(initial, 'amy', { type: 'vote', available: true, edits })
-  assert.equal(availabilityForInterval(marked, overlap, ['amy']).full, 1)
-  const before = structuredClone(marked)
-  assert.throws(() => applyCommand(marked, 'amy', { type: 'vote', available: false,
-    edits: [edits[0], { ...edits[1], ranges: [range('16:45', '17:00')] }] }), /within/)
-  assert.deepEqual(marked, before)
-  const cleared = applyCommand(marked, 'amy', { type: 'vote', available: false, edits })
-  assert.equal(availabilityForInterval(cleared, overlap, ['amy']).unavailable, 1)
+test('conferences count only their own cohorts against shared availability, including while live', () => {
+  const source = applyCommand(booking(), 'amy', { type: 'book', sessionId: 'a', slotId: 'first' })
+  const live: ForumEvent = { ...source, phase: 'live' }
+  const other: ForumEvent = {
+    ...gathering(), id: 'other', availabilityRespondents: ['respondent'],
+    sessions: [{
+      ...session('proposal', 'owner'), speakers: ['amy'], interested: ['listener', 'owner'],
+      comments: [{ id: 'comment', personId: 'commenter', createdAt: instant('14:00'), text: 'A question' }],
+    }],
+  }
+  const period = range('15:00', '15:15')
+  const command = { type: 'edit-availability' as const, available: true, ranges: [period] }
+  const edited = applyForumCommand(forumData(live, other), live.id, 'amy', command)
+  const updated = applyForumCommand(edited, live.id, 'dia', command)
+  assert.deepEqual(updated.events[0], { ...live, availabilityRespondents: ['amy', 'dia'] })
+  assert.deepEqual(updated.events[1], other)
+  assert.deepEqual(availabilityParticipants(other).sort(), ['amy', 'commenter', 'listener', 'organizer', 'owner', 'respondent'])
+  assert.equal(availabilityForInterval(updated.availability, period, availabilityParticipants(live)).full, 1)
+  assert.deepEqual(availabilityForInterval(updated.availability, period, availabilityParticipants(other)), {
+    full: 1, partial: 0, unavailable: 0, unknown: 5,
+  })
+  assert.equal(availabilityForInterval(updated.availability, period, availabilityParticipants(updated.events[0])).full, 2)
+
+  const movedWindow = { ...other.windows[0], ...range('09:00', '12:00') }
+  const moved = applyForumCommand(updated, other.id, 'organizer', { type: 'window', window: movedWindow })
+  assert.deepEqual(moved.events[1].windows, [movedWindow])
+  assert.deepEqual(moved.availability, updated.availability)
 })
 
 test('viewer wall times handle a clock gap, both repeated instants, and fractional offsets', () => {
@@ -195,8 +217,8 @@ test('Mira can claim either demo talk slot with a different audience conflict', 
     ['2027-09-16T17:00:00Z', 'assembly-room'],
     ['2027-09-17T13:30:00Z', 'methods-lab'],
   ])
-  assert.deepEqual(audienceForSlot(event, proposal.id, options[0].id).conflicts, [])
-  assert.deepEqual(audienceForSlot(event, proposal.id, options[1].id).conflicts, [
+  assert.deepEqual(audienceForSlot(event, seed.availability, proposal.id, options[0].id).conflicts, [])
+  assert.deepEqual(audienceForSlot(event, seed.availability, proposal.id, options[1].id).conflicts, [
     { sessionId: 'citations', title: 'How fields make progress', count: 2 },
   ])
   for (const slot of options) {
@@ -216,13 +238,13 @@ test('poster capacity counts claims and shared audience is unique across paralle
   for (const [id, people] of [['a', ['kim','lee']], ['dan', ['kim']], ['eve', ['kim','lee']]] as const) {
     for (const person of people) event = applyCommand(event, person, { type: 'interest', sessionId: id })
   }
-  const result = audienceForSlot(event, 'a', 'first')
+  const result = audienceForSlot(event, [], 'a', 'first')
   assert.equal(result.unknown, 2)
   assert.equal(result.clashing, 2)
   assert.deepEqual(result.conflicts, [{ sessionId: 'dan', title: 'dan', count: 1 }, { sessionId: 'eve', title: 'eve', count: 2 }])
 
   event = applyCommand(event, 'amy', { type: 'book', sessionId: 'a', slotId: 'first' })
-  const posterAudience = audienceForSlot(event, 'dan', 'posters')
+  const posterAudience = audienceForSlot(event, [], 'dan', 'posters')
   assert.equal(posterAudience.clashing, 1)
   assert.deepEqual(posterAudience.conflicts, [{ sessionId: 'a', title: 'a', count: 1 }])
 })

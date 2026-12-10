@@ -1,89 +1,70 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from 'react'
-import type { ForumEvent } from '../core/model'
+import { useLayoutEffect, useRef } from 'react'
+import type { ButtonHTMLAttributes, CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import { conferenceTimeZone } from '../core/time'
-import { AvailabilityHeatmapLegend, availabilityCountLabel } from './AvailabilityHeatmap'
-import { availabilityWeek, availabilityWeekStarts, intervalLabel, offsetLabel } from './availabilityTime'
 import type { AvailabilityQuarter, AvailabilityWeek } from './availabilityTime'
 import './availability-calendar.css'
-
-export type { AvailabilityWeek } from './availabilityTime'
 
 const weekFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 const weekdayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' })
 const dayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
 const calendarDate = (date: string) => new Date(`${date}T00:00:00Z`)
 
-export function AvailabilityWeekCalendar({ event, zone, participantIds, children }: {
-  event: ForumEvent
-  zone: string
-  participantIds: string[]
-  children: (week: AvailabilityWeek) => ReactNode
+export function AvailabilityWeekHeading({ week, previous, next, onChange, dateControl }: {
+  week: AvailabilityWeek
+  previous?: string
+  next?: string
+  onChange: (date: string) => void
+  dateControl?: ReactNode
 }) {
-  const [selection, setSelection] = useState<{ eventId: string; week: string }>()
-  const weeks = useMemo(() => availabilityWeekStarts(event.windows, zone), [event.windows, zone])
-  const requestedWeek = selection?.eventId === event.id ? selection.week : undefined
-  const selectedWeek = requestedWeek && weeks.includes(requestedWeek) ? requestedWeek : weeks[0]
-  const week = useMemo(() => selectedWeek && availabilityWeek(event, selectedWeek, zone, participantIds),
-    [event, selectedWeek, zone, participantIds])
-  if (!week || !week.rowCount) return <p className="forum-empty">No proposed times.</p>
-
-  const index = weeks.indexOf(selectedWeek)
-  const previous = weeks[index - 1]
-  const next = weeks[index + 1]
-
-  function goToWeek(value: string | undefined) {
-    if (value) setSelection({ eventId: event.id, week: value })
-  }
-
+  const label = dateControl ? 'week' : 'proposed week'
   return (
-    <div className="availability-calendar">
-      <header className="availability-calendar-heading">
-        <h2 aria-live="polite">{weekFormat.formatRange(calendarDate(week.days[0].date), calendarDate(week.days[6].date))}</h2>
-        <div className="availability-week-navigation" aria-label="Proposed weeks">
-          <button type="button" className="availability-week-button" aria-label="Previous proposed week"
-            aria-disabled={!previous} onClick={() => goToWeek(previous)}>
+    <header className="availability-calendar-heading">
+      <h2 aria-live="polite">{weekFormat.formatRange(calendarDate(week.days[0].date), calendarDate(week.days[6].date))}</h2>
+      <div className="availability-week-navigation" aria-label="Calendar navigation" role="group">
+        <div className="availability-week-arrows">
+          <button type="button" className="availability-week-button" aria-label={`Previous ${label}`}
+            aria-disabled={!previous} onClick={() => { if (previous) onChange(previous) }}>
             <span className="availability-week-chevron previous" aria-hidden="true" />
           </button>
-          <button type="button" className="availability-week-button" aria-label="Next proposed week"
-            aria-disabled={!next} onClick={() => goToWeek(next)}>
+          <button type="button" className="availability-week-button" aria-label={`Next ${label}`}
+            aria-disabled={!next} onClick={() => { if (next) onChange(next) }}>
             <span className="availability-week-chevron" aria-hidden="true" />
           </button>
         </div>
-      </header>
-      <AvailabilityHeatmapLegend />
-      {children(week)}
-    </div>
+        {dateControl}
+      </div>
+    </header>
   )
 }
 
-export function AvailabilityWeekGrid({ week, children }: { week: AvailabilityWeek; children: ReactNode }) {
+export function AvailabilityWeekGrid({ week, children, initialDay, initialRow = 0 }: {
+  week: AvailabilityWeek
+  children: ReactNode
+  initialDay?: number
+  initialRow?: number
+}) {
   const scroll = useRef<HTMLDivElement>(null)
   const firstDate = week.days[0].date
-  const firstProposed = week.days.findIndex(day => day.slots.length > 0)
-  const { zone } = week
+  const firstDay = initialDay ?? week.days.findIndex(day => day.slots.length > 0)
+  const { rowCount, zone } = week
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const container = scroll.current
-    const header = container?.querySelectorAll<HTMLElement>('.availability-week-date')[firstProposed]
+    const header = container?.querySelectorAll<HTMLElement>('.availability-week-date')[firstDay]
     const gutter = container?.querySelector<HTMLElement>('.availability-week-gutter-heading')
-    if (!container || !header || !gutter) return
-
-    const revealFirstDay = () => {
-      container.scrollLeft = header.offsetLeft - gutter.offsetWidth
-    }
-
-    container.scrollTop = 0
-    revealFirstDay()
-    const resize = new ResizeObserver(revealFirstDay)
-    resize.observe(container)
-    return () => resize.disconnect()
-  }, [firstDate, firstProposed, zone])
+    const axis = container?.querySelector<HTMLElement>('.availability-week-axis')
+    if (!container || !header || !gutter || !axis) return
+    container.scrollLeft = header.offsetLeft - gutter.offsetWidth
+    container.scrollTop = initialRow * axis.offsetHeight / rowCount
+  }, [firstDate, firstDay, initialRow, rowCount, zone])
 
   return (
     <div className="availability-week-scroll" ref={scroll}>
       <div className="availability-week-grid" style={{ '--availability-week-rows': week.rowCount } as CSSProperties}>
-        <div className="availability-week-gutter-heading" aria-hidden="true" />
+        <div className="availability-week-gutter-heading" title={zone}>
+          <span aria-hidden="true">{zone === conferenceTimeZone ? zone : 'Local'}</span>
+          <span className="forum-sr-only">Time zone {zone}</span>
+        </div>
         {week.days.map(day => (
           <div className="availability-week-date" key={day.date} title={dayFormat.format(calendarDate(day.date))}>
             <span>{weekdayFormat.format(calendarDate(day.date))}</span>
@@ -104,16 +85,49 @@ export function AvailabilityWeekGrid({ week, children }: { week: AvailabilityWee
   )
 }
 
-export function AvailabilityWeekCell({ quarter, zone, className, style, ...props }:
-  ButtonHTMLAttributes<HTMLButtonElement> & { quarter: AvailabilityQuarter; zone: string }) {
-  const { full, partial, unavailable, unknown } = quarter.counts
-  const answered = full + partial + unavailable
-  const intensity = full === 0 ? 0 : Math.ceil(full / (answered + unknown) * 4)
-  const offset = offsetLabel(quarter.start, zone)
-  const time = intervalLabel(quarter, zone)
-  const timeZone = zone === conferenceTimeZone ? conferenceTimeZone : offset
-  const label = `${time}${offset === offsetLabel(quarter.end, zone) ? ` ${timeZone}` : ''}. ${availabilityCountLabel(quarter.counts)}`
-  return <button type="button" aria-label={label} title={label} {...props}
+export function AvailabilityWeekCell({ quarter, className, ...props }:
+  ButtonHTMLAttributes<HTMLButtonElement> & { quarter: AvailabilityQuarter }) {
+  return <button type="button" {...props}
     className={className ? `availability-week-cell ${className}` : 'availability-week-cell'}
-    style={{ ...style, gridRow: quarter.row + 1 }} data-intensity={intensity} data-answered={answered > 0} />
+    style={{ gridRow: quarter.row + 1 }} />
+}
+
+export function moveAvailabilityFocus(event: KeyboardEvent<HTMLButtonElement>, week: AvailabilityWeek, position: number) {
+  const day = Math.floor(position / week.rowCount)
+  const row = position % week.rowCount
+  const times = week.days[day].slots
+  const index = times.findIndex(slot => slot.row === row)
+  let next: number | undefined
+  switch (event.key) {
+    case 'ArrowUp':
+    case 'ArrowDown': {
+      const slot = times[index + (event.key === 'ArrowUp' ? -1 : 1)]
+      if (slot) next = day * week.rowCount + slot.row
+      break
+    }
+    case 'ArrowLeft':
+    case 'ArrowRight': {
+      const direction = event.key === 'ArrowLeft' ? -1 : 1
+      for (let candidate = day + direction; candidate >= 0 && candidate < week.days.length; candidate += direction) {
+        const nearest = week.days[candidate].slots.reduce<AvailabilityQuarter | undefined>((closest, slot) =>
+          !closest || Math.abs(slot.row - row) < Math.abs(closest.row - row) ? slot : closest, undefined)
+        if (!nearest) continue
+        next = candidate * week.rowCount + nearest.row
+        break
+      }
+      break
+    }
+    case 'Home':
+      next = day * week.rowCount + times[0].row
+      break
+    case 'End':
+      next = day * week.rowCount + times[times.length - 1].row
+      break
+    default:
+      return
+  }
+  event.preventDefault()
+  if (next === undefined) return
+  event.currentTarget.closest('.availability-week-days')
+    ?.querySelector<HTMLButtonElement>(`[data-availability-position="${next}"]`)?.focus()
 }

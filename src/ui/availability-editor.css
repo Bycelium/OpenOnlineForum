@@ -1,0 +1,83 @@
+.availability-editor-controls {
+  display: grid;
+  gap: .4rem;
+}
+
+.availability-editor-actions,
+.availability-editor-key {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem .6rem;
+}
+
+.availability-editor-key,
+.availability-editor-help,
+.availability-editor-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: .82rem;
+}
+
+.availability-editor-status { margin-inline-start: auto; }
+.availability-editor-help-mouse { display: none; }
+.availability-editor-grid { user-select: none; }
+.availability-editor-grid .availability-week-day { container-type: inline-size; }
+
+.availability-personal-mark {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border-radius: .22rem;
+  background: #127338;
+  color: #fff;
+}
+
+.availability-editor-grid .availability-week-cell {
+  display: flex;
+  align-items: center;
+  padding-inline: .25rem;
+  background: var(--page);
+  touch-action: manipulation;
+}
+
+.availability-editor-grid .availability-week-cell:hover { background: #e6faec; }
+
+.availability-editor-grid .availability-week-cell[data-marked] {
+  border-block-start-color: #35ae63;
+  border-inline-start: 3px solid #14713b;
+  background: #79e8a1;
+  color: #0c4927;
+}
+
+.availability-editor-grid .availability-week-cell[data-clearing] {
+  border: 1px dashed #14713b;
+  background: #f1fbf4;
+}
+
+.availability-editor-run {
+  display: inline-flex;
+  align-items: center;
+  gap: .18rem;
+  min-width: 0;
+  padding-inline: .12rem;
+  color: #084121;
+  font-size: .66rem;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.availability-editor-run svg { flex: none; }
+.availability-editor-run span { display: none; }
+
+@container (min-width: 6rem) {
+  .availability-editor-run span { display: inline; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .availability-editor-help-touch { display: none; }
+  .availability-editor-help-mouse { display: inline; }
+}

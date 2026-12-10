@@ -43,3 +43,17 @@
 
 .availability-heatmap-scale span:first-of-type { margin-inline-start: .15rem; }
 .availability-heatmap-scale span:last-of-type { margin-inline-end: .15rem; }
+
+.availability-heatmap-quarter { font-weight: 650; }
+
+.availability-week-cell.availability-heatmap-quarter[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.availability-heatmap-detail {
+  min-block-size: 1.3em;
+  color: var(--muted);
+  font-size: .88rem;
+}
+
+.availability-heatmap-detail strong { color: var(--ink); }

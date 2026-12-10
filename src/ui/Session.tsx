@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { formats } from '../core/model'
-import type { Format, Profile, Session } from '../core/model'
+import type { Availability, Format, Profile, Session } from '../core/model'
 import { formatDate } from '../core/time'
 import { CategoryLabel } from './CategoryLabel'
 import { Icon } from './Icon'
@@ -106,7 +106,8 @@ export function SessionForm({ profiles, actor, dispatch, close }: Pick<ForumPane
   )
 }
 
-export function SessionDetails({ event, profiles, actor, zone, dispatch, session, identify }: ForumPanelProps & {
+export function SessionDetails({ event, profiles, availability, actor, zone, dispatch, session, identify }: ForumPanelProps & {
+  availability: Availability[]
   session: Session
   identify: () => void
 }) {
@@ -187,7 +188,7 @@ export function SessionDetails({ event, profiles, actor, zone, dispatch, session
           <button className="forum-button primary" disabled={posting || !comment.trim()}>Post comment</button>
         </form> : <p className="session-thread-note">Choose a profile to join the discussion.</p>}
       </section>
-      {canManageBooking && <BookingOptions {...{ event, actor, zone, dispatch, session }} heading={bookingHeading} />}
+      {canManageBooking && <BookingOptions {...{ event, availability, actor, zone, dispatch, session }} heading={bookingHeading} />}
     </div>
   )
 }

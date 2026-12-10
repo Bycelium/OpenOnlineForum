@@ -4,9 +4,9 @@
 
 The browser starts at `index.html`, which mounts `src/main.tsx` into `#root`.
 
-`src/main.tsx` wires the seed data to `BrowserConferenceRepository` and `BrowserIdentityProvider`, then provides them through `ForumContext`. `src/app/useForum.ts` selects the event and actor, persists commands, and turns errors into UI messages.
+`src/main.tsx` wires the seed data to `BrowserConferenceRepository` and `BrowserIdentityProvider`, then provides them through `ForumContext`. `src/app/useForum.ts` selects the event and actor, exposes shared personal availability, persists commands, and turns errors into UI messages.
 
-The user-facing shell and browser navigation live in `src/ui/App.tsx`. `src/ui/SessionDirectory.tsx` lists proposals and links scheduled sessions to their exact `Programme` entries. `src/ui/Programme.tsx` renders the Programme and My agenda timetables in room columns. Published blocks span those columns. A gallery slot groups its booked posters, shows the booked count and remaining capacity in Programme, and reveals the individual posters when its slot details are opened. `src/ui/Availability.tsx` and `src/ui/Organizer.tsx` render the remaining panels. Session dialogs and profile creation live in `src/ui/Session.tsx`.
+The user-facing shell and browser navigation live in `src/ui/App.tsx`. `src/ui/SessionDirectory.tsx` lists proposals and links scheduled sessions to their exact `Programme` entries. `src/ui/Programme.tsx` renders the Programme and My agenda timetables in room columns. Published blocks span those columns. A gallery slot groups its booked posters, shows the booked count and remaining capacity in Programme, and reveals the individual posters when its slot details are opened. `src/ui/Availability.tsx` and `src/ui/Organizer.tsx` render the remaining panels. Session details and profile forms live in `src/ui/Session.tsx`. `src/ui/SlotBooking.tsx` renders booking choices and uses each interested person's shared availability for audience estimates.
 
 Domain rules belong in `src/core/actions.ts`. Shared types live in `src/core/model.ts`. Wall-clock conversion, quarter-hour validation, interval containment, and overlap checks live in `src/core/time.ts`. Seed scenarios are in `src/data/seed.ts`. Browser and in-memory adapters are in `src/data/repository.ts`.
 
@@ -14,13 +14,15 @@ Domain rules belong in `src/core/actions.ts`. Shared types live in `src/core/mod
 
 Events move through Gathering, Planning, Booking, Extension, and Live.
 
-- Gathering accepts proposals, interests, comments, availability votes, windows, and rooms. An organizer needs at least one window to start planning.
+- Gathering accepts proposals, interests, comments, windows, and rooms. An organizer needs at least one window to start planning.
 - Planning accepts programme drafts. Every item must fit inside a proposed window and use a unique ID. Slots must use a known room and compatible format. Blocks such as openings, breaks, plenaries, and closings do not have rooms. A publishable draft has at least one slot, exactly one opening, exactly one closing, no global-block overlap, no same-room slot overlap, and the opening before every item with the closing after every item. The first standard room is the plenary location. The Programme view labels plenaries as `Main stage` when no standard room exists. The flagship example uses `Main stage`, `Room 1`, `Room 2`, and `Room 3` as its room labels.
 - Booking exposes published slots to session owners. Owners can book or move only their own sessions. An owner can start from `Choose a slot` on an unplanned session row or select an open slot in Programme and choose one of their unplanned sessions. The booking view shows audience availability and agenda clashes before `Claim slot`. Formats must match, capacities apply, and presenters cannot overlap themselves across bookings. Participants can add or remove interest until the event becomes Live. `Move here` changes an existing booking, while `Release slot` returns the session to an unplanned state.
 - Extension lets an organizer add a window and draft another capacity round. Publishing preserves existing bookings and can move the closing later when the new programme extends the event. When the draft is empty, the Organizer UI offers `End empty round`, which returns the event to Booking through the `end-empty-extension` command. A non-empty extension must be published or its draft items removed first.
-- Live follows Open conference. A valid HTTP or HTTPS meeting link and a destination for every room used by a published slot are required. The first standard room also needs a destination because it hosts plenaries. Booked simultaneous sessions in different logical rooms cannot share a destination, compared case-insensitively. Multiple posters can share one poster-hall slot because that is one logical room with poster capacity. Live closes proposals, availability, booking, and programme changes.
+- Live follows Open conference. A valid HTTP or HTTPS meeting link and a destination for every room used by a published slot are required. The first standard room also needs a destination because it hosts plenaries. Booked simultaneous sessions in different logical rooms cannot share a destination, compared case-insensitively. Multiple posters can share one poster-hall slot because that is one logical room with poster capacity. Live closes proposals, interests, booking, and programme changes.
 
 Organizing commands also require the current profile to appear in the event's `organizerIds`. The seeded organizer for the Forum for Aligned Scientific Incentives is Asha. Community Data Roundtable has Asha and Rafael.
+
+Signed-in profiles can edit their shared personal availability in every phase.
 
 ## Time and timezone rules
 
@@ -30,15 +32,19 @@ Sessions, Programme, My agenda, Availability, and participant dialogs display UT
 
 `src/ui/programmeSchedule.ts` groups bookings by slot and lays out each display day using the start and end of the visible items. When an item crosses midnight in the selected timezone, it continues on the next day.
 
-Participant Availability and the Organizer heatmap use the shared weekly grid in `src/ui/AvailabilityWeekCalendar.tsx`. `src/ui/availabilityTime.ts` places proposed quarters by display date, distinguishes repeated clock times, and computes response counts for each quarter. Participants and guests can inspect the aggregate response counts. Organizers in Planning or Extension can use a quarter from the UTC heatmap to prefill an item for a proposed window. `src/ui/AvailabilityVote.tsx` sends quarter-hour additions and removals through the `vote` command. The command applies the edits to the participant's latest stored ranges across the affected windows, preserves quarters outside the edits, and combines adjacent ranges.
+## Personal availability and conference heatmaps
+
+The snapshot stores one availability calendar per profile. A calendar has available ranges and answered ranges, which let the counts distinguish explicit unavailability from unanswered time. The `edit-availability` command applies quarter-hour changes to the profile's latest stored calendar, preserves quarters outside the edits, and combines adjacent ranges. An edit records the profile in the current event's `availabilityRespondents`, even when the edited time falls outside its proposed windows.
+
+The personal calendar displays full weeks in the selected timezone. Participants can navigate to any week and mark availability across the grid. Available times appear as continuous green ranges. The participant and Organizer heatmaps show aggregate counts within the selected event's proposed windows. The cohort includes its organizers, availability respondents, session owners, presenters, people who saved a session, and commenters. Guests can inspect these counts. Organizers in Planning or Extension can use a quarter from the UTC heatmap to prefill a programme item. `src/ui/availabilityTime.ts` lays out quarters by display date and distinguishes repeated clock times.
 
 ## Adapters, permissions, and local limits
 
-`BrowserConferenceRepository` stores one JSON snapshot in `localStorage` under `open-online-forum.conferences.v1`. It validates the saved shape before use and uses `navigator.locks` when available. Saved flagship room labels that match their original defaults are refreshed by room ID when read. The next save persists the refreshed labels. Custom labels, room assignments, and venue destinations are preserved. `BrowserIdentityProvider` stores the selected profile ID under `open-online-forum.identity.v1`. `MemoryConferenceRepository` is the adapter used by repository tests.
+`BrowserConferenceRepository` stores one JSON snapshot in `localStorage` under `open-online-forum.conferences.v1`. It validates the saved shape before use and uses `navigator.locks` when available. When reading older snapshots, it combines each profile's available ranges across events, uses answered windows for that profile's answered coverage, and retains the original event respondents. Saved flagship room labels that match their original defaults are refreshed by room ID when read. The next save persists these updates. Custom labels, room assignments, and venue destinations are preserved. `BrowserIdentityProvider` stores the selected profile ID under `open-online-forum.identity.v1`. `MemoryConferenceRepository` is the adapter used by repository tests.
 
 The browser adapter is shared only between tabs in the same browser storage area. The `storage` event refreshes another tab, while the app has no server synchronization, authentication, authorization service, conflict resolution, or durable multi-user backend. The local profile form validates an ATproto-style handle and creates a local profile. It does not resolve or publish an ATproto identity.
 
-Keep permission checks in `applyCommand`. UI affordances can hide actions, but the core must enforce actor sign-in, session ownership, organizer membership, phase availability, room compatibility, capacity, and presenter conflicts.
+Keep permission checks in `applyForumCommand` and `applyCommand`. The core enforces actor sign-in, session ownership, organizer membership, phase rules, room compatibility, capacity, and presenter conflicts.
 
 ## Checks
 
@@ -54,6 +60,6 @@ pnpm build
 
 ## A practical change recipe
 
-Trace one booking from the [`Move here` button](../../src/ui/Session.tsx) through the [`dispatch` function](../../src/app/useForum.ts), the [`book` branch](../../src/core/actions.ts), and [`BrowserConferenceRepository.update`](../../src/data/repository.ts). The updated event returns through the hook and renders in [`Programme`](../../src/ui/Programme.tsx) and the session dialog.
+The [`Move here` button](../../src/ui/SlotBooking.tsx) sends a booking through the [`dispatch` function](../../src/app/useForum.ts). [`BrowserConferenceRepository.update`](../../src/data/repository.ts) runs [`applyForumCommand`](../../src/core/actions.ts), which sends the event command to the `book` branch in `applyCommand`. The updated event returns through the hook and renders in [`Programme`](../../src/ui/Programme.tsx) and the session dialog.
 
 Before changing booking behavior, add or update a focused case in `tests/core.test.ts`. Run `pnpm test` and `pnpm check`. Then run `pnpm build` and exercise the matching control in the browser. Persistence changes also need a case in `tests/repository.test.ts`.

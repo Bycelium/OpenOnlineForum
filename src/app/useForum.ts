@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { applyCommand } from '../core/actions.ts'
+import { applyForumCommand } from '../core/actions.ts'
 import type { Command, Profile } from '../core/model.ts'
 import type { ConferenceRepository, IdentityProvider } from '../data/repository.ts'
 
@@ -76,12 +76,7 @@ export function useForum(eventId: string | null) {
 
   async function dispatch(command: Command) {
     try {
-      const updated = await conferences.update(current => {
-        const selected = current.events.find(item => item.id === event.id)
-        if (!selected) throw new Error('This event is unavailable.')
-        const next = applyCommand(selected, actor?.id ?? null, command)
-        return { ...current, events: current.events.map(item => item.id === next.id ? next : item) }
-      })
+      const updated = await conferences.update(current => applyForumCommand(current, event.id, actor?.id ?? null, command))
       setData(updated)
       setError('')
       return true
@@ -92,7 +87,7 @@ export function useForum(eventId: string | null) {
   }
 
   return {
-    event, events: data.events, profiles: data.profiles, actor, dispatch, createProfile,
+    event, events: data.events, profiles: data.profiles, availability: data.availability, actor, dispatch, createProfile,
     signIn: (id: string) => selectActor(id), signOut: () => selectActor(null),
     error, clearError: () => setError(''),
   }

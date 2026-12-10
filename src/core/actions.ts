@@ -1,5 +1,5 @@
 import { formats } from './model.ts'
-import type { AvailabilityEdit, Command, Format, ForumEvent, Interval, Phase, Round, Session, Slot } from './model.ts'
+import type { Availability, AvailabilityEdit, Command, EventCommand, Format, ForumData, ForumEvent, Interval, Phase, Round, Session, Slot } from './model.ts'
 import { checkInterval, contains, mergeIntervals, overlaps } from './time.ts'
 
 function requireValue(condition: unknown, message: string): asserts condition {
@@ -123,19 +123,19 @@ export function bookingProblem(event: ForumEvent, actorId: string | null, sessio
   return null
 }
 
-export function availabilityForInterval(event: ForumEvent, interval: Interval, personIds?: string[]) {
+export function availabilityParticipants(event: ForumEvent): string[] {
+  return [...new Set([...event.organizerIds, ...event.availabilityRespondents, ...event.sessions.flatMap(session =>
+    [session.ownerId, ...session.speakers, ...session.interested, ...session.comments.map(comment => comment.personId)])])]
+}
+
+export function availabilityForInterval(availability: Availability[], interval: Interval, personIds: string[]) {
   const counts = { full: 0, partial: 0, unavailable: 0, unknown: 0 }
-  for (const id of new Set(personIds ?? event.availability.map(v => v.personId))) {
-    const votes = event.availability.filter(v => v.personId === id)
-    const available = mergeIntervals(votes.flatMap(v => v.ranges))
-    if (available.some(range => contains(range, interval))) counts.full++
-    else if (available.some(range => overlaps(range, interval))) counts.partial++
-    else {
-      const answered = new Set(votes.map(v => v.windowId))
-      const covered = mergeIntervals(event.windows.filter(w => answered.has(w.id)))
-      if (covered.some(w => contains(w, interval))) counts.unavailable++
-      else counts.unknown++
-    }
+  for (const id of new Set(personIds)) {
+    const calendar = availability.find(item => item.personId === id)
+    if (calendar?.ranges.some(range => contains(range, interval))) counts.full++
+    else if (calendar?.ranges.some(range => overlaps(range, interval))) counts.partial++
+    else if (calendar?.answered.some(range => contains(range, interval))) counts.unavailable++
+    else counts.unknown++
   }
   return counts
 }
@@ -152,11 +152,11 @@ export function applyAvailabilityEdit(ranges: Interval[], edit: AvailabilityEdit
   }), mergeIntervals(ranges))
 }
 
-export function audienceForSlot(event: ForumEvent, sessionId: string, slotId: string) {
+export function audienceForSlot(event: ForumEvent, availability: Availability[], sessionId: string, slotId: string) {
   const session = findSession(event, sessionId)
   const slot = event.published.slots.find(s => s.id === slotId)
   requireValue(slot, 'Select a published slot.')
-  const counts = availabilityForInterval(event, slot, session.interested)
+  const counts = availabilityForInterval(availability, slot, session.interested)
   const clashing = new Set<string>()
   const interested = new Set(session.interested)
   const conflicts: { sessionId: string; title: string; count: number }[] = []
@@ -185,7 +185,35 @@ function meetingLink(value: string): string {
   return url.href
 }
 
-export function applyCommand(event: ForumEvent, actorId: string | null, command: Command): ForumEvent {
+export function applyForumCommand(data: ForumData, eventId: string, actorId: string | null, command: Command): ForumData {
+  const event = data.events.find(item => item.id === eventId)
+  requireValue(event, 'This event is unavailable.')
+
+  if (command.type === 'edit-availability') {
+    requireValue(actorId && data.profiles.some(profile => profile.id === actorId), 'Sign in to edit your availability.')
+    requireValue(command.ranges.length, 'Choose at least one time to edit.')
+    const ranges = command.ranges.map(({ start, end }) => ({ start, end }))
+    ranges.forEach(checkInterval)
+
+    const previous = data.availability.find(item => item.personId === actorId)
+    const calendar: Availability = {
+      personId: actorId,
+      ranges: applyAvailabilityEdit(previous?.ranges ?? [], { ranges, available: command.available }),
+      answered: mergeIntervals([...(previous?.answered ?? []), ...ranges]),
+    }
+    const availability = previous
+      ? data.availability.map(item => item.personId === actorId ? calendar : item)
+      : [...data.availability, calendar]
+    const events = event.availabilityRespondents.includes(actorId) ? data.events : data.events.map(item =>
+      item === event ? { ...event, availabilityRespondents: [...event.availabilityRespondents, actorId] } : item)
+    return { ...data, availability, events }
+  }
+
+  const next = applyCommand(event, actorId, command)
+  return { ...data, events: data.events.map(item => item === event ? next : item) }
+}
+
+export function applyCommand(event: ForumEvent, actorId: string | null, command: EventCommand): ForumEvent {
   requireValue(actorId, 'Sign in to make changes.')
   switch (command.type) {
     case 'submit': {
@@ -215,23 +243,6 @@ export function applyCommand(event: ForumEvent, actorId: string | null, command:
         text: nonempty(command.text, 'a comment'), createdAt: new Date().toISOString() }
       return replaceSession(event, { ...session, comments: [...session.comments, comment] })
     }
-    case 'vote': {
-      allowedPhase(event, 'gathering', 'planning', 'booking', 'extension')
-      const windowIds = new Set(command.edits.map(edit => edit.windowId))
-      requireValue(windowIds.size === command.edits.length && windowIds.size > 0, 'Choose distinct proposed time windows.')
-      const responses = command.edits.map(({ windowId, ranges }) => {
-        const window = event.windows.find(w => w.id === windowId)
-        requireValue(window, 'Choose a proposed time window.')
-        for (const range of ranges) {
-          checkInterval(range)
-          requireValue(contains(window, range), 'Availability must stay within the proposed window.')
-        }
-        const previous = event.availability.find(vote => vote.personId === actorId && vote.windowId === windowId)
-        return { personId: actorId, windowId, ranges: applyAvailabilityEdit(previous?.ranges ?? [], { ranges, available: command.available }) }
-      })
-      const availability = event.availability.filter(vote => vote.personId !== actorId || !windowIds.has(vote.windowId)).concat(responses)
-      return { ...event, availability }
-    }
     case 'book': {
       const message = bookingProblem(event, actorId, command.sessionId, command.slotId)
       if (message) throw new Error(message)
@@ -255,11 +266,10 @@ export function applyCommand(event: ForumEvent, actorId: string | null, command:
       checkInterval(window)
       const saved = event.windows.find(w => w.id === window.id)
       if (saved) {
-        const voted = event.availability.some(v => v.windowId === saved.id)
         const scheduled = [...event.published.slots, ...event.published.blocks, ...event.draft.slots, ...event.draft.blocks]
           .some(item => contains(saved, item))
-        if (voted || scheduled) requireValue(Date.parse(saved.start) === Date.parse(window.start) &&
-          Date.parse(saved.end) === Date.parse(window.end), 'A window with responses or programme items must keep its times.')
+        if (scheduled) requireValue(Date.parse(saved.start) === Date.parse(window.start) &&
+          Date.parse(saved.end) === Date.parse(window.end), 'A window with programme items must keep its times.')
       }
       return { ...event, windows: [...event.windows.filter(w => w.id !== window.id), window] }
     }

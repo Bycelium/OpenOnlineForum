@@ -1,6 +1,6 @@
 # Open Online Forum
 
-Open Online Forum is a browser demo for building a scientific conference together. Participants propose talks, panels, workshops, and posters. They mark the proposed times they can attend, save sessions to a personal agenda, discuss proposals, and book their own sessions into published slots. An organizer turns the responses into a programme, maps rooms to a venue, and opens the shared meeting link when the plan is ready.
+Open Online Forum is a browser demo for building a scientific conference together. Participants propose talks, panels, workshops, and posters. They share when they are available, save sessions to a personal agenda, discuss proposals, and book their own sessions into published slots. An organizer uses the conference heatmap to plan the programme, maps rooms to a venue, and opens the shared meeting link when the plan is ready.
 
 The demo opens on the Sessions list for the Forum for Aligned Scientific Incentives, a two-day example in Booking. The programme asks how to hold published work accountable through peer review, how to tell whether a field has made progress, and how researchers can earn funding through their scientific work. The demo’s people, dates, and sessions are illustrative. The invitation welcomes experiments already underway, ideas to try, and people who want to listen or discuss. See the [original forum invitation](https://www.linkedin.com/posts/mathis-federico_would-you-be-interested-in-an-online-forum-share-7535611242405646336-jrup/).
 
@@ -45,7 +45,7 @@ The app saves changes in this browser. Use the reset instructions below, then re
 
 1. Keep Mira Chen selected and open `Sessions`. Mira's unplanned talk, `Who gets credit for replication?`, has a `Choose a slot` action on its row. Select it to see the available talk slots, each audience comparison, and the `Claim slot` action.
 2. Choose Thursday at 17:00–17:30 UTC in `Main stage`, review the audience counts, and select `Claim slot`. The session now appears in that Programme slot.
-3. `Programme` offers an alternative start. Open an open talk slot, select `Who gets credit for replication?` from the booking control, then review the same audience comparison and select `Claim slot`. The session row and the Programme picker both lead to the same claim view.
+3. To start in `Programme`, select `Book this slot` under an open talk slot. Review the time, room, and audience counts for `Who gets credit for replication?`, then select `Claim slot`. If you own several eligible proposals, choose the one to book first.
 4. Open the session again to use `Move here` for another compatible open slot or `Release slot` to return it to `Unplanned`.
 
 ### Move a talk
@@ -53,13 +53,14 @@ The app saves changes in this browser. Use the reset instructions below, then re
 1. Keep Forum for Aligned Scientific Incentives selected and use `Demo profile` to choose Mira Chen.
 2. After the booking walkthrough leaves `Who gets credit for replication?` in the Thursday slot, open `Peer review after publication`, choose the Friday talk slot in Room 2, and select `Move here`.
 
-Mira's talk and `Funding based on scientific work` share three interested people in the seeded data. Moving the talk clears that audience clash. The owner can move a booking while the event is in Booking.
+`Peer review after publication` and `Funding based on scientific work` share three interested people in the seeded data. Moving the talk clears the overlap with the funding panel. The Friday slot shows its own audience clash with `How fields make progress`. The owner can move a booking while booking is open.
 
 ### Share your availability
 
-1. Open `Availability` to see the week's proposed times and the crowd's responses. Use the week arrows to see other proposed weeks. Select `View counts` to inspect responses for a time. Guests can inspect counts directly.
-2. Click or tap a 15-minute block to toggle your availability. Drag with a mouse or use `Select a range` and choose its endpoints. You can also mark the whole window available or unavailable. Each run of your available times has a check mark, and changes save automatically.
-3. The calendar and programme start in UTC. If your device uses a different time zone, use `Time zone` to switch to it or back to UTC. Saved times stay the same when you switch views.
+1. Open `Availability` and use `My availability` to edit your personal calendar. The week arrows browse any week. Use `Go to date` to jump ahead or `This week` to return to the current week.
+2. Click or tap a 15-minute block to toggle your availability. Drag with a mouse or use `Select a range` and choose its endpoints. Available times form continuous green ranges. Changes save automatically and follow your profile across conferences.
+3. Select `Conference heatmap` to see aggregate availability for people participating in the selected conference, during its proposed times. Select a time to inspect the counts. Guests can open the heatmap directly.
+4. The calendar and programme start in UTC. If your device uses a different time zone, use `Time zone` to switch to it or back to UTC. Saved times stay the same when you switch views.
 
 ### Plan an afternoon
 
@@ -68,11 +69,11 @@ Mira's talk and `Funding based on scientific work` share three interested people
 3. Add a room with `Add room`. Use `Add programme item` to add an opening, slots, and a conclusion, then choose `Add to draft` for each item. You can also select a time in the weekly heatmap and choose `Use this time` to prefill a draft item.
 4. Select `Publish slots and open booking`.
 
-Participants can keep proposing sessions and sharing availability as the organizer moves through Planning, Booking, and Extension. Organizers can add parallel slots when rooms and audience allow it. A poster hall can host several posters in one slot. After booking, map venue destinations and save a meeting link, then select `Open conference` to enter Live. Participants can keep discussing sessions after the programme goes live.
+Participants can keep proposing sessions as the organizer moves through Planning, Booking, and Extension. Organizers can add parallel slots when rooms and audience allow it. A poster hall can host several posters in one slot. After booking, map venue destinations and save a meeting link, then select `Open conference` to enter Live. Participants can keep editing their personal calendar and discussing sessions after the programme goes live.
 
 ## Demo data and reset
 
-The demo uses local browser storage. It stores the conference snapshot under `open-online-forum.conferences.v1` and the selected identity under `open-online-forum.identity.v1`. The snapshot contains all seeded events, profiles, availability, proposals, programme items, bookings, room mappings, and meeting links. The identity key contains the selected profile ID or `null` for guest mode.
+The demo uses local browser storage. It stores the conference snapshot under `open-online-forum.conferences.v1` and the selected identity under `open-online-forum.identity.v1`. The snapshot contains the events, profiles, personal availability calendars, proposals, programme items, bookings, room mappings, and meeting links. The identity key contains the selected profile ID or `null` for guest mode.
 
 To reset only this demo, open DevTools on `http://localhost:5173` and run the following in the Console.
 

@@ -2,12 +2,10 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { mainRoom, roomsRequiringDestinations } from '../core/actions'
 import { formats } from '../core/model'
-import type { ForumEvent, Format, GlobalBlock, Room, Slot } from '../core/model'
+import type { Availability, ForumEvent, Format, GlobalBlock, Room, Slot } from '../core/model'
 import { conferenceTimeZone, contains, formatDate, formatTime, parseUtcDateTime } from '../core/time'
-import { availabilityCountLabel } from './AvailabilityHeatmap'
-import { AvailabilityWeekCalendar, AvailabilityWeekCell, AvailabilityWeekGrid } from './AvailabilityWeekCalendar'
-import type { AvailabilityWeek } from './AvailabilityWeekCalendar'
-import { availabilityParticipantIds, boundaryLabels, intervalBoundaries, intervalLabel } from './availabilityTime'
+import { AvailabilityHeatmap } from './AvailabilityHeatmap'
+import { boundaryLabels, intervalBoundaries, intervalLabel } from './availabilityTime'
 import { distinctDestination } from './Programme'
 import type { ForumPanelProps } from './props'
 import './organizer.css'
@@ -99,77 +97,6 @@ function ProposedWindows({ event, dispatch }: { event: ForumEvent; dispatch: Dis
           </div>
         </form>
       )}
-    </section>
-  )
-}
-
-function OrganizerAvailabilityWeek({ week, onSelect }: {
-  week: AvailabilityWeek
-  onSelect?: (time: SelectedTime) => void
-}) {
-  const [selectedStart, setSelectedStart] = useState('')
-  const [selectedWindow, setSelectedWindow] = useState('')
-  const active = week.days.flatMap((day) => day.slots).find((quarter) => quarter.start === selectedStart)
-  const windows = active ? week.windows.filter((window) => active.windowIds.includes(window.id)) : []
-  const windowId = windows.find((window) => window.id === selectedWindow)?.id ?? windows[0]?.id
-
-  return (
-    <>
-      <AvailabilityWeekGrid week={week}>
-        <div className="availability-week-days">
-          {week.days.map((day) => (
-            <div key={day.date} className="availability-week-day">
-              {day.slots.map((quarter) => (
-                <AvailabilityWeekCell key={quarter.start} quarter={quarter} zone={conferenceTimeZone}
-                  aria-pressed={quarter.start === selectedStart}
-                  className="organizer-heatmap-quarter"
-                  onClick={() => {
-                    setSelectedStart(quarter.start === selectedStart ? '' : quarter.start)
-                    setSelectedWindow('')
-                  }}>
-                  {quarter.counts.full}
-                </AvailabilityWeekCell>
-              ))}
-            </div>
-          ))}
-        </div>
-      </AvailabilityWeekGrid>
-      <div className="organizer-heatmap-detail">
-        <div role="status">
-          {active && <><strong>{intervalLabel(active, conferenceTimeZone)} · UTC</strong> · {availabilityCountLabel(active.counts)}</>}
-        </div>
-        {active && onSelect && windowId && (
-          <div className="organizer-actions">
-            {windows.length > 1 && (
-              <label className="organizer-field">
-                <span>Proposed window for this time</span>
-                <select value={windowId} onChange={(change) => setSelectedWindow(change.currentTarget.value)}>
-                  {windows.map((window) => <option key={window.id} value={window.id}>{window.label}</option>)}
-                </select>
-              </label>
-            )}
-            <button type="button" className="organizer-text-button" onClick={() => onSelect({ windowId, start: active.start, end: active.end })}>Use this time</button>
-          </div>
-        )}
-      </div>
-    </>
-  )
-}
-
-function AvailabilityHeatmap({ event, participantIds, onSelect }: {
-  event: ForumEvent
-  participantIds: string[]
-  onSelect?: (time: SelectedTime) => void
-}) {
-  if (event.windows.length === 0) return null
-  return (
-    <section className="organizer-section" aria-labelledby="heatmap-heading">
-      <div className="organizer-section-heading">
-        <h2 id="heatmap-heading">Availability heatmap</h2>
-      </div>
-      <AvailabilityWeekCalendar event={event} participantIds={participantIds} zone={conferenceTimeZone}>
-        {(week) => <OrganizerAvailabilityWeek key={week.days[0].date} week={week} onSelect={onSelect} />}
-      </AvailabilityWeekCalendar>
     </section>
   )
 }
@@ -496,12 +423,11 @@ function Venue({ event, dispatch }: { event: ForumEvent; dispatch: Dispatch }) {
   )
 }
 
-export function Organizer({ event, profiles, actor, dispatch }: Omit<ForumPanelProps, 'zone'>) {
+export function Organizer({ event, profiles, actor, dispatch, availability }: Omit<ForumPanelProps, 'zone'> & { availability: Availability[] }) {
   const [phasePending, setPhasePending] = useState(false)
   const [selectedTime, setSelectedTime] = useState<(SelectedTime & { key: number }) | undefined>()
   const canOrganize = Boolean(actor && event.organizerIds.includes(actor.id))
   const editingProgramme = event.phase === 'planning' || event.phase === 'extension'
-  const participantIds = availabilityParticipantIds(event, profiles)
   const booked = new Set(event.bookings.map((booking) => booking.sessionId))
   const awaitingSlot = event.sessions.filter((session) => !booked.has(session.id))
   const organizerNames = profiles.filter((profile) => event.organizerIds.includes(profile.id)).map((profile) => profile.name)
@@ -533,7 +459,13 @@ export function Organizer({ event, profiles, actor, dispatch }: Omit<ForumPanelP
             </section>
           )}
           {(event.phase === 'gathering' || editingProgramme) && <ProposedWindows event={event} dispatch={dispatch} />}
-          {event.phase !== 'live' && <AvailabilityHeatmap event={event} participantIds={participantIds} onSelect={editingProgramme ? (time) => setSelectedTime((previous) => ({ ...time, key: (previous?.key ?? 0) + 1 })) : undefined} />}
+          {event.phase !== 'live' && event.windows.length > 0 && (
+            <section className="organizer-section" aria-labelledby="heatmap-heading">
+              <h2 id="heatmap-heading">Availability heatmap</h2>
+              <AvailabilityHeatmap key={event.id} event={event} zone={conferenceTimeZone} availability={availability}
+                onSelect={editingProgramme ? time => setSelectedTime(previous => ({ ...time, key: (previous?.key ?? 0) + 1 })) : undefined} />
+            </section>
+          )}
           {event.phase === 'gathering' && (
             <div className="organizer-actions">
               <button className="organizer-primary" type="button" disabled={phasePending || !event.windows.length} onClick={() => void advance('begin-planning')}>Start planning</button>

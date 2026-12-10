@@ -140,20 +140,6 @@ button.organizer-text-button:hover:not(:disabled) { text-decoration-thickness: 2
 }
 .scheduler-panel input[type='checkbox'] { accent-color: var(--scheduler-blue); margin: 0; }
 
-.organizer-heatmap-quarter { font-weight: 650; }
-.availability-week-cell.organizer-heatmap-quarter[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 2px var(--scheduler-blue);
-}
-.organizer-heatmap-detail {
-  display: flex;
-  align-items: center;
-  gap: .25rem 1rem;
-  flex-wrap: wrap;
-  color: var(--scheduler-muted);
-  font-size: .88rem;
-}
-.organizer-heatmap-detail strong { color: var(--scheduler-ink); }
-
 .organizer-venue-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .6rem; }
 .organizer-venue-row .organizer-field { flex: 1 1 14rem; }
 

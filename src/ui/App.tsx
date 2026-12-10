@@ -159,7 +159,7 @@ export default function App() {
   const [route, setRoute] = useState(readRoute)
   const currentRoute = useRef(route)
   const { page, eventId, sessionId } = route
-  const { event, events, profiles, actor, signIn, signOut, createProfile, dispatch, error, clearError } = useForum(eventId)
+  const { event, events, profiles, availability, actor, signIn, signOut, createProfile, dispatch, error, clearError } = useForum(eventId)
   const [personalTime, setPersonalTime] = useState(false)
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const dialogTrigger = useRef<HTMLElement | null>(null)
@@ -280,8 +280,8 @@ export default function App() {
           />}
           {page === 'programme' && <Programme key={JSON.stringify([event.id, sessionId])} {...panels} {...sessionActions} {...programmeActions} focusSession={sessionId} />}
           {page === 'agenda' && <Programme key={`${event.id}-agenda`} {...panels} {...sessionActions} {...programmeActions} agenda />}
-          {page === 'availability' && <Availability key={event.id} {...panels} />}
-          {page === 'organizer' && <Organizer key={event.id} {...{ event, profiles, actor, dispatch }} />}
+          {page === 'availability' && <Availability key={event.id} {...panels} availability={availability} />}
+          {page === 'organizer' && <Organizer key={event.id} {...{ event, profiles, availability, actor, dispatch }} />}
         </main>
       </div>
       {dialog?.kind === 'profile' && <Modal title="Create a local identity" close={closeDialog}>
@@ -294,7 +294,7 @@ export default function App() {
       </Modal>}
       {dialog?.kind === 'booking' && <Modal title={'slotId' in dialog.target ? 'Book this slot' : 'Choose a slot'} close={closeDialog}>
         {error && <ForumError error={error} clearError={clearError} />}
-        <SlotBooking {...panels} target={dialog.target} close={closeDialog} />
+        <SlotBooking {...panels} availability={availability} target={dialog.target} close={closeDialog} />
       </Modal>}
       {dialog?.kind === 'posters' && <Modal title="Poster slot" close={closeDialog}>
         <PosterSlot {...panels} selection={dialog.selection}
@@ -305,7 +305,7 @@ export default function App() {
         {dialog?.kind === 'session' && dialog.posterSlot && <div className="session-modal-back">
           <button type="button" className="session-thread-jump" onClick={() => programmeActions.selectPosterSlot(dialog.posterSlot!)}>Back to posters</button>
         </div>}
-        <SessionDetails {...panels} session={focusedSession} identify={() => openDialog({ kind: 'profile' })} />
+        <SessionDetails {...panels} availability={availability} session={focusedSession} identify={() => openDialog({ kind: 'profile' })} />
       </Modal>}
     </div>
   )

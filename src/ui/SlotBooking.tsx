@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { audienceForSlot, bookingProblem } from '../core/actions'
-import type { ForumEvent, Session, Slot } from '../core/model'
+import type { Availability, ForumEvent, Session, Slot } from '../core/model'
 import { formatDate } from '../core/time'
 import { CategoryLabel } from './CategoryLabel'
 import { timeRange, timeZoneLabel } from './Programme'
 import type { ForumPanelProps } from './props'
 
-type BookingProps = Pick<ForumPanelProps, 'event' | 'actor' | 'zone' | 'dispatch'>
+type BookingProps = Pick<ForumPanelProps, 'event' | 'actor' | 'zone' | 'dispatch'> & { availability: Availability[] }
 export type BookingTarget = { sessionId: string } | { slotId: string; sessionIds: string[] }
 
 function SlotTime({ slot, event, zone }: { slot: Slot; event: ForumEvent; zone: string }) {
@@ -19,8 +19,8 @@ function SlotTime({ slot, event, zone }: { slot: Slot; event: ForumEvent; zone: 
   )
 }
 
-function SlotAudience({ event, session, slot }: { event: ForumEvent; session: Session; slot: Slot }) {
-  const metrics = audienceForSlot(event, session.id, slot.id)
+function SlotAudience({ event, availability, session, slot }: Pick<BookingProps, 'event' | 'availability'> & { session: Session; slot: Slot }) {
+  const metrics = audienceForSlot(event, availability, session.id, slot.id)
   return (
     <>
       <dl className="session-thread-metrics">
@@ -35,7 +35,7 @@ function SlotAudience({ event, session, slot }: { event: ForumEvent; session: Se
   )
 }
 
-export function BookingOptions({ event, actor, zone, dispatch, session, heading, targetSlot, onClaimed, onPendingChange }: BookingProps & {
+export function BookingOptions({ event, availability, actor, zone, dispatch, session, heading, targetSlot, onClaimed, onPendingChange }: BookingProps & {
   session: Session
   heading: string
   targetSlot?: Slot
@@ -86,7 +86,7 @@ export function BookingOptions({ event, actor, zone, dispatch, session, heading,
             <div>
               {!targetSlot && <SlotTime {...{ slot, event, zone }} />}
               {active && <small>Current booking</small>}
-              <SlotAudience {...{ event, session, slot }} />
+              <SlotAudience {...{ event, availability, session, slot }} />
               {problem && !active && <small>{problem}</small>}
             </div>
             {active
