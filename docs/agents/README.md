@@ -28,6 +28,8 @@ Stored times are instants with an explicit `Z` or numeric offset. Valid interval
 
 The event has a canonical timezone. The Programme and Availability panels can display event time or the browser's local timezone. The display choice does not change stored instants or validation. Use `wallTime`, `resolveWallTime`, `formatTime`, and `formatDate` from `src/core/time.ts` instead of hand-built timezone math.
 
+The Availability calendar groups proposed windows by display date using `src/ui/availabilityTime.ts`. `src/ui/AvailabilityVote.tsx` sends quarter-hour additions and removals through the `vote` command. The command applies each edit to the participant's latest stored ranges, preserving quarters outside the edit and combining adjacent ranges. The grid distinguishes repeated clock times by UTC offset.
+
 ## Adapters, permissions, and local limits
 
 `BrowserConferenceRepository` stores one JSON snapshot in `localStorage` under `open-online-forum.conferences.v1`. It validates the saved shape before use and uses `navigator.locks` when available. `BrowserIdentityProvider` stores the selected profile ID under `open-online-forum.identity.v1`. `MemoryConferenceRepository` is the adapter used by repository tests.

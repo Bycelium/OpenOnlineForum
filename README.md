@@ -30,7 +30,7 @@ The preview command serves the generated `dist` directory. There is no database 
 
 The app saves changes in this browser. Use the reset instructions below, then reload the page. A private browser window starts with a fresh storage area.
 
-## Try two workflows
+## Try the demo
 
 ### Move a talk
 
@@ -38,6 +38,12 @@ The app saves changes in this browser. Use the reset instructions below, then re
 2. Open `Peer review after publication`, then choose the later talk slot and select `Move here`.
 
 Mira's talk and `Funding based on scientific work` share three interested people in the seeded data. Moving the talk clears that audience clash. The owner can move a booking while the event is in Booking.
+
+### Share your availability
+
+1. Open `Availability` and choose a proposed date on the calendar. Use the month arrows when the event has dates in other months.
+2. Click or tap a 15-minute block to toggle it. With a mouse, drag across consecutive blocks. You can also mark the whole window available or unavailable. Each change saves automatically.
+3. Use `Time zone` to view the calendar in event time or your local time. Saved times stay the same when you switch views.
 
 ### Plan an afternoon
 

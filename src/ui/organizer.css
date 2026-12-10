@@ -35,13 +35,13 @@
   border: 0;
 }
 
-.organizer-section, .availability-window {
+.organizer-section {
   display: grid;
   gap: .85rem;
   min-width: 0;
 }
 
-.organizer-section + .organizer-section, .availability-window + .availability-window {
+.organizer-section + .organizer-section {
   border-block-start: 1px solid var(--scheduler-line);
   padding-block-start: 1.15rem;
 }
@@ -54,7 +54,7 @@
   flex-wrap: wrap;
 }
 
-.organizer-section-heading p, .availability-window-heading p {
+.organizer-section-heading p {
   margin: .25rem 0 0;
   color: var(--scheduler-muted);
   font-size: .9rem;
@@ -86,10 +86,9 @@ button.organizer-text-button {
 }
 button.organizer-text-button:hover:not(:disabled) { text-decoration-thickness: 2px; }
 .scheduler-panel button:disabled { cursor: default; opacity: .55; }
-.scheduler-panel :is(button, input, select):focus-visible,
-.availability-options label:has(input:focus-visible) { outline: 2px solid var(--scheduler-blue); outline-offset: 3px; }
+.scheduler-panel :is(button, input, select):focus-visible { outline: 2px solid var(--scheduler-blue); outline-offset: 3px; }
 
-.organizer-form, .organizer-time-field, .organizer-form-grid, .organizer-venue-rows, .availability-list {
+.organizer-form, .organizer-time-field, .organizer-form-grid, .organizer-venue-rows {
   display: grid;
   gap: .75rem;
   min-width: 0;
@@ -133,7 +132,7 @@ button.organizer-text-button:hover:not(:disabled) { text-decoration-thickness: 2
 .organizer-list span { color: var(--scheduler-muted); }
 .organizer-draft-list li > div:first-child { display: grid; gap: .15rem; }
 
-.organizer-checkboxes, .availability-options {
+.organizer-checkboxes {
   display: flex;
   gap: .2rem 1.1rem;
   flex-wrap: wrap;
@@ -143,7 +142,7 @@ button.organizer-text-button:hover:not(:disabled) { text-decoration-thickness: 2
   min-width: 0;
 }
 .organizer-checkboxes legend { padding: 0; font-size: .9rem; font-weight: 650; }
-.organizer-checkboxes label, .availability-options label {
+.organizer-checkboxes label {
   display: inline-flex;
   align-items: center;
   min-height: 2.25rem;
@@ -151,7 +150,7 @@ button.organizer-text-button:hover:not(:disabled) { text-decoration-thickness: 2
   font-size: .9rem;
   cursor: pointer;
 }
-.scheduler-panel input:is([type='checkbox'], [type='radio']) { accent-color: var(--scheduler-blue); margin: 0; }
+.scheduler-panel input[type='checkbox'] { accent-color: var(--scheduler-blue); margin: 0; }
 
 .organizer-heatmap-select { max-width: min(100%, 26rem); }
 .organizer-heatmap { display: flex; gap: .25rem; overflow-x: auto; padding: .23rem .22rem .45rem; }
@@ -180,13 +179,8 @@ button.organizer-heatmap-cell[aria-pressed='true'] { box-shadow: 0 0 0 2px var(-
 .organizer-heatmap-detail { display: flex; align-items: center; gap: .25rem 1rem; flex-wrap: wrap; color: var(--scheduler-muted); font-size: .88rem; }
 .organizer-heatmap-detail strong { color: var(--scheduler-ink); }
 
-.organizer-venue-row, .availability-range { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .6rem; }
+.organizer-venue-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .6rem; }
 .organizer-venue-row .organizer-field { flex: 1 1 14rem; }
-.availability-ranges { display: grid; justify-items: start; gap: .35rem; }
-.availability-range { width: min(100%, 40rem); }
-.availability-range .organizer-field { flex: 1 1 8rem; }
-.scheduler-status, .availability-saved { color: var(--scheduler-muted); font-size: .9rem; }
-.availability-saved p, .availability-saved ul { margin-block: 0 .35rem; }
 
 @media (max-width: 550px) {
   .organizer-form-grid { grid-template-columns: minmax(0, 1fr); }

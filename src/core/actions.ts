@@ -1,5 +1,5 @@
 import { formats } from './model.ts'
-import type { Command, Format, ForumEvent, Interval, Phase, Round, Session, Slot } from './model.ts'
+import type { Availability, AvailabilityEdit, Command, Format, ForumEvent, Interval, Phase, Round, Session, Slot } from './model.ts'
 import { checkInterval, contains, mergeIntervals, overlaps } from './time.ts'
 
 function requireValue(condition: unknown, message: string): asserts condition {
@@ -140,6 +140,18 @@ export function availabilityForInterval(event: ForumEvent, interval: Interval, p
   return counts
 }
 
+export function applyAvailabilityEdit(ranges: Interval[], edit: AvailabilityEdit) {
+  if (edit.available) return mergeIntervals([...ranges, ...edit.ranges])
+
+  return edit.ranges.reduce((remaining, removed) => remaining.flatMap(range => {
+    if (!overlaps(removed, range)) return [range]
+    const kept: Interval[] = []
+    if (Date.parse(range.start) < Date.parse(removed.start)) kept.push({ start: range.start, end: removed.start })
+    if (Date.parse(range.end) > Date.parse(removed.end)) kept.push({ start: removed.end, end: range.end })
+    return kept
+  }), mergeIntervals(ranges))
+}
+
 export function audienceForSlot(event: ForumEvent, sessionId: string, slotId: string) {
   const session = findSession(event, sessionId)
   const slot = event.published.slots.find(s => s.id === slotId)
@@ -211,8 +223,11 @@ export function applyCommand(event: ForumEvent, actorId: string | null, command:
         checkInterval(range)
         requireValue(contains(window, range), 'Availability must stay within the proposed window.')
       }
-      const availability = event.availability.filter(v => v.personId !== actorId || v.windowId !== window.id)
-      availability.push({ personId: actorId, windowId: window.id, ranges: mergeIntervals(command.ranges) })
+      const isResponse = (vote: Availability) => vote.personId === actorId && vote.windowId === window.id
+      const previous = event.availability.find(isResponse)
+      const ranges = applyAvailabilityEdit(previous?.ranges ?? [], command)
+      const availability = event.availability.filter(vote => !isResponse(vote))
+      availability.push({ personId: actorId, windowId: window.id, ranges })
       return { ...event, availability }
     }
     case 'book': {

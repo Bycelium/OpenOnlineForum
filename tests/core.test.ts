@@ -71,18 +71,37 @@ test('votes distinguish full, partial, unavailable and unknown across windows an
   ]
   for (const window of windows) event = organize(event, { type: 'window', window })
   for (const window of windows) {
-    event = applyCommand(event, 'amy', { type: 'vote', windowId: window.id, ranges: [window] })
-    event = applyCommand(event, 'ben', { type: 'vote', windowId: window.id, ranges: [] })
+    event = applyCommand(event, 'amy', { type: 'vote', windowId: window.id, ranges: [window], available: true })
+    event = applyCommand(event, 'ben', { type: 'vote', windowId: window.id, ranges: [window], available: false })
   }
-  event = applyCommand(event, 'clara', { type: 'vote', windowId: 'late', ranges: [windows[0]] })
+  event = applyCommand(event, 'clara', { type: 'vote', windowId: 'late', ranges: [windows[0]], available: true })
   assert.deepEqual(availabilityForInterval(event, target, ['amy', 'amy', 'ben', 'clara', 'dia']),
     { full: 1, partial: 1, unavailable: 1, unknown: 1 })
-  event = applyCommand(event, 'clara', { type: 'vote', windowId: 'late', ranges: [] })
+  event = applyCommand(event, 'clara', { type: 'vote', windowId: 'late', ranges: [windows[0]], available: false })
   assert.deepEqual(availabilityForInterval(event, target, ['clara']), { full: 0, partial: 0, unavailable: 0, unknown: 1 })
-  assert.throws(() => applyCommand(event, 'amy', { type: 'vote', windowId: 'late', ranges: [target] }), /within/)
-  assert.throws(() => applyCommand(event, 'amy', { type: 'vote', windowId: 'late',
+  assert.throws(() => applyCommand(event, 'amy', { type: 'vote', windowId: 'late', ranges: [target], available: true }), /within/)
+  assert.throws(() => applyCommand(event, 'amy', { type: 'vote', windowId: 'late', available: true,
     ranges: [{ start: instant('23:46'), end: midnight }] }), /15-minute/)
   assert.equal(overlaps({ start: target.end, end: instant('00:30', '15') }, target), false)
+})
+
+test('successive quarter edits preserve disjoint ranges in the latest response', () => {
+  const initial = gathering()
+  const window = initial.windows[0]
+  const edit = (event: ForumEvent, available: boolean, ranges: Interval[]) =>
+    applyCommand(event, 'amy', { type: 'vote', windowId: window.id, available, ranges })
+  const first = range('14:00', '15:00')
+  const later = range('15:30', '15:45')
+  const both = edit(edit(initial, true, [first]), true, [later])
+  assert.deepEqual(both.availability[0].ranges, [first, later])
+
+  const split = edit(both, false, [range('14:15', '14:30')])
+  assert.deepEqual(split.availability[0].ranges, [range('14:00', '14:15'), range('14:30', '15:00'), later])
+  assert.deepEqual(edit(split, true, [range('14:15', '14:30')]).availability, both.availability)
+
+  const cleared = edit(split, false, [range('14:00', '18:00')])
+  assert.deepEqual(cleared.availability, [{ personId: 'amy', windowId: 'saturday', ranges: [] }])
+  assert.deepEqual(initial.availability, [])
 })
 
 test('wall-time conversion handles a clock gap, both repeated instants, and fractional offsets', () => {

@@ -10,6 +10,10 @@ export interface Availability {
   windowId: string
   ranges: Interval[]
 }
+export interface AvailabilityEdit {
+  ranges: Interval[]
+  available: boolean
+}
 export interface Session {
   id: string
   title: string
@@ -64,7 +68,7 @@ export type Command =
   | { type: 'submit'; title: string; description: string; format: Format; speakers: string[] }
   | { type: 'interest'; sessionId: string }
   | { type: 'comment'; sessionId: string; text: string }
-  | { type: 'vote'; windowId: string; ranges: Interval[] }
+  | ({ type: 'vote'; windowId: string } & AvailabilityEdit)
   | { type: 'book'; sessionId: string; slotId: string }
   | { type: 'release'; sessionId: string }
   | { type: 'window'; window: PollWindow }

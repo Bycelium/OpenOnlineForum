@@ -4,7 +4,7 @@ import { availabilityForInterval, mainRoom, roomsRequiringDestinations } from '.
 import { formats } from '../core/model'
 import type { ForumEvent, Format, GlobalBlock, Room, Slot } from '../core/model'
 import { contains, formatDate, formatTime, resolveWallTime } from '../core/time'
-import { boundaryLabels, intervalBoundaries, intervalLabel } from './Availability'
+import { boundaryLabels, intervalBoundaries, intervalLabel } from './availabilityTime'
 import type { ForumPanelProps } from './props'
 import './organizer.css'
 

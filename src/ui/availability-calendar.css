@@ -1,0 +1,204 @@
+.availability-layout {
+  display: grid;
+  grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(1.35rem, 3.5vw, 2.8rem);
+  padding-block-start: .35rem;
+}
+
+.availability-calendar {
+  position: relative;
+  min-width: 0;
+  padding: .7rem .8rem .85rem;
+  border: 1px solid var(--line);
+  border-block-start: 6px solid var(--accent);
+  border-radius: .5rem;
+  background: var(--page);
+  box-shadow: 0 3px 0 -1px var(--page), 0 4px 0 -1px var(--line), 0 8px 21px #1826380d;
+}
+
+.availability-calendar-binding {
+  position: absolute;
+  inset: -.7rem 24% auto;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.availability-calendar-binding::before,
+.availability-calendar-binding::after {
+  content: '';
+  width: .36rem;
+  height: .92rem;
+  border: 1px solid var(--accent);
+  border-radius: 1rem;
+  background: #dbe8f4;
+  box-shadow: 0 1px 2px #18263821;
+}
+
+.availability-calendar-heading {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  justify-items: center;
+  gap: .3rem;
+  padding-block-end: .45rem;
+}
+
+.availability-calendar-heading h2 {
+  color: var(--accent);
+  font-size: 1.18rem;
+  font-weight: 730;
+  text-align: center;
+}
+
+.availability-month-button {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: .3rem;
+  background: transparent;
+  color: var(--accent);
+}
+
+.availability-month-button[aria-disabled='true'] {
+  opacity: .36;
+  cursor: default;
+}
+
+.availability-month-button:not([aria-disabled='true']):hover { background: var(--accent-tint); }
+
+.availability-month-chevron {
+  width: .45rem;
+  height: .45rem;
+  border-block-start: 2px solid currentColor;
+  border-inline-end: 2px solid currentColor;
+  transform: translateX(-.1rem) rotate(45deg);
+}
+
+.availability-month-chevron.previous { transform: translateX(.1rem) rotate(225deg); }
+
+.availability-month {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: .18rem .24rem;
+  text-align: center;
+}
+
+.availability-month th {
+  padding: 0 0 .2rem;
+  color: var(--muted);
+  font-size: .72rem;
+  font-weight: 660;
+}
+
+.availability-month td { padding: 0; }
+
+.availability-calendar-date {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: 2.4rem;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: .3rem;
+  color: var(--muted);
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.availability-date-button {
+  border-color: #afc3d9;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-weight: 720;
+}
+
+.availability-date-button:hover {
+  border-color: var(--accent);
+  background: #dce8f4;
+}
+
+.availability-date-button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--page);
+}
+
+.availability-date-button:has(.availability-date-saved) { padding-block-end: .45rem; }
+
+.availability-date-saved {
+  position: absolute;
+  display: flex;
+  inset: auto 0 .06rem;
+  justify-content: center;
+}
+
+.availability-calendar-key {
+  display: flex;
+  align-items: center;
+  gap: .26rem;
+  margin: .42rem .16rem 0;
+  color: var(--muted);
+  font-size: .77rem;
+}
+
+.availability-calendar-key svg { color: var(--accent); }
+
+.availability-day {
+  display: grid;
+  gap: .95rem;
+  min-width: 0;
+  padding-block-start: .35rem;
+}
+
+.availability-day-heading {
+  padding-block-end: .67rem;
+  border-block-end: 1px solid var(--line);
+}
+
+.availability-day-heading h2 {
+  color: var(--accent);
+  font-size: 1.25rem;
+  font-weight: 720;
+}
+
+.availability-day-heading p {
+  margin-block-start: .25rem;
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.availability-day-window {
+  display: grid;
+  gap: .55rem;
+  min-width: 0;
+}
+
+.availability-day-window + .availability-day-window {
+  padding-block-start: .8rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.availability-day-window-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .15rem .65rem;
+  overflow-wrap: anywhere;
+}
+
+.availability-day-window-heading p {
+  color: var(--muted);
+  font-size: .86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 43rem) {
+  .availability-layout { grid-template-columns: minmax(0, 1fr); }
+  .availability-calendar { width: min(100%, 23rem); }
+}

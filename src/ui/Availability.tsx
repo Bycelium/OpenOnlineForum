@@ -1,198 +1,174 @@
-import { useState } from 'react'
-import type { FormEvent } from 'react'
-import type { Availability as Vote, Interval, PollWindow } from '../core/model'
-import { formatDate, formatTime, wallTime } from '../core/time'
+import { useMemo, useState } from 'react'
+import type { Interval, PollWindow } from '../core/model'
+import { formatTime } from '../core/time'
+import { intervalLabel, intervalsByLocalDay, localDay, offsetLabel } from './availabilityTime'
+import { AvailabilityVote } from './AvailabilityVote'
+import { Icon } from './Icon'
 import type { ForumPanelProps } from './props'
-import './organizer.css'
+import './availability-calendar.css'
 
-const quarterHour = 15 * 60 * 1_000
-const offsetFormatters = new Map<string, Intl.DateTimeFormat>()
+const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const monthFormat = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+const dayFormat = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+})
 
-export function intervalBoundaries(interval: Interval) {
-  const end = Date.parse(interval.end)
-  const boundaries: string[] = []
-  for (let instant = Date.parse(interval.start); instant < end; instant += quarterHour) {
-    boundaries.push(new Date(instant).toISOString())
-  }
-  boundaries.push(new Date(end).toISOString())
-  return boundaries
-}
+type DayWindow = { window: PollWindow; slots: Interval[] }
 
-export function intervalLabel(interval: Interval, zone: string) {
-  const startOffset = offsetLabel(interval.start, zone)
-  const endOffset = offsetLabel(interval.end, zone)
-  const changed = startOffset !== endOffset
-  const start = `${formatDate(interval.start, zone)}, ${formatTime(interval.start, zone)}${changed ? ` ${startOffset}` : ''}`
-  const endTime = `${formatTime(interval.end, zone)}${changed ? ` ${endOffset}` : ''}`
-  const sameDay = wallTime(interval.start, zone).slice(0, 10) === wallTime(interval.end, zone).slice(0, 10)
-  return `${start} – ${sameDay ? endTime : `${formatDate(interval.end, zone)}, ${endTime}`}`
-}
-
-function offsetLabel(instant: string, zone: string) {
-  let formatter = offsetFormatters.get(zone)
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat('en', {
-      timeZone: zone, timeZoneName: 'shortOffset', hour: 'numeric', minute: 'numeric',
-    })
-    offsetFormatters.set(zone, formatter)
-  }
-  return formatter.formatToParts(Date.parse(instant)).find((part) => part.type === 'timeZoneName')?.value ?? ''
-}
-
-export function boundaryLabels(boundaries: string[], zone: string) {
-  const localTimes = boundaries.map((instant) => wallTime(instant, zone))
-  const repeats = new Set<string>()
-  const seen = new Set<string>()
-  for (const local of localTimes) {
-    if (seen.has(local)) repeats.add(local)
-    seen.add(local)
-  }
-  const date = localTimes[0]?.slice(0, 10)
-  return boundaries.map((instant, index) => {
-    const local = localTimes[index]
-    const dateLabel = local.slice(0, 10) === date ? '' : `${formatDate(instant, zone)}, `
-    return `${dateLabel}${formatTime(instant, zone)}${repeats.has(local) ? ` ${offsetLabel(instant, zone)}` : ''}`
-  })
-}
-
-type Response = 'yes' | 'no' | 'partial'
-
-const responses: { value: Response; label: string }[] = [
-  { value: 'yes', label: 'Available' },
-  { value: 'partial', label: 'Partly available' },
-  { value: 'no', label: 'Unavailable' },
-]
-
-function responseFor(vote: Vote | undefined, window: PollWindow): Response | '' {
-  if (!vote) return ''
-  if (vote.ranges.length === 0) return 'no'
-  if (vote.ranges.length === 1 && Date.parse(vote.ranges[0].start) === Date.parse(window.start) && Date.parse(vote.ranges[0].end) === Date.parse(window.end)) {
-    return 'yes'
-  }
-  return 'partial'
-}
-
-function AvailabilityWindow({ window, vote, zone, canRespond, save }: {
-  window: PollWindow
-  vote?: Vote
-  zone: string
-  canRespond: boolean
-  save: (ranges: Interval[]) => Promise<boolean>
-}) {
-  const boundaries = intervalBoundaries(window)
-  const labels = boundaryLabels(boundaries, zone)
-  const initial = responseFor(vote, window)
-  const [response, setResponse] = useState<Response | ''>(initial)
-  const [ranges, setRanges] = useState<Interval[]>(initial === 'partial' && vote ? vote.ranges.map(({ start, end }) => ({
-    start: new Date(start).toISOString(),
-    end: new Date(end).toISOString(),
-  })) : [])
-  const [saved, setSaved] = useState(false)
-  const [saving, setSaving] = useState(false)
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!response || saving) return
-    const available = response === 'yes' ? [{ start: window.start, end: window.end }] : []
-    setSaving(true)
-    try {
-      setSaved(await save(response === 'partial' ? ranges : available))
-    } finally {
-      setSaving(false)
+function proposedDates(windows: PollWindow[], zone: string) {
+  const dates = new Map<string, DayWindow[]>()
+  const sorted = [...windows].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+  for (const window of sorted) {
+    for (const [day, slots] of intervalsByLocalDay(window, zone)) {
+      const entry = { window, slots }
+      const proposals = dates.get(day)
+      if (proposals) proposals.push(entry)
+      else dates.set(day, [entry])
     }
   }
+  return dates
+}
 
-  function updateRange(index: number, key: 'start' | 'end', value: string) {
-    setSaved(false)
-    setRanges(ranges.map((range, itemIndex) => {
-      if (itemIndex !== index) return range
-      if (key === 'end') return { ...range, end: value }
-      const nextBoundary = boundaries[boundaries.indexOf(value) + 1]
-      return { start: value, end: Date.parse(value) < Date.parse(range.end) ? range.end : nextBoundary }
-    }))
-  }
+function calendarDate(day: string) {
+  return new Date(day + 'T00:00:00Z')
+}
 
-  function addRange() {
-    setSaved(false)
-    setRanges([...ranges, { start: boundaries[0], end: boundaries[1] }])
+function monthWeeks(month: string) {
+  const first = calendarDate(month + '-01')
+  const end = new Date(first)
+  end.setUTCMonth(end.getUTCMonth() + 1, 0)
+  const offset = (first.getUTCDay() + 6) % 7
+  const dayCount = end.getUTCDate()
+  return Array.from({ length: Math.ceil((offset + dayCount) / 7) }, (_, week) =>
+    weekdays.map((_, index) => {
+      const number = week * 7 + index + 1 - offset
+      if (number < 1 || number > dayCount) return null
+      return { number, date: month + '-' + String(number).padStart(2, '0') }
+    }),
+  )
+}
+
+function windowTimeLabel(interval: Interval, zone: string) {
+  const { start, end } = interval
+  if (localDay(start, zone) !== localDay(end, zone) || offsetLabel(start, zone) !== offsetLabel(end, zone)) {
+    return intervalLabel(interval, zone)
   }
+  return `${formatTime(start, zone)}–${formatTime(end, zone)}`
+}
+
+function MonthCalendar({ month, previous, next, dates, day, selectDay, goToMonth, saved }: {
+  month: string
+  previous: string | undefined
+  next: string | undefined
+  dates: Map<string, DayWindow[]>
+  day: string
+  selectDay: (date: string) => void
+  goToMonth: (month: string | undefined) => void
+  saved: Set<string>
+}) {
+  const savedInMonth = [...dates].some(([date, proposals]) =>
+    date.startsWith(month) && proposals.some(({ window }) => saved.has(window.id)),
+  )
 
   return (
-    <form className="availability-window" onSubmit={submit}>
-      <header className="availability-window-heading">
-        <h2>{window.label}</h2>
-        <p>{intervalLabel(window, zone)}</p>
+    <div className="availability-calendar">
+      <div className="availability-calendar-binding" aria-hidden="true" />
+      <header className="availability-calendar-heading">
+        <button type="button" className="availability-month-button" aria-label="Previous proposed month"
+          aria-disabled={!previous} onClick={() => goToMonth(previous)}>
+          <span className="availability-month-chevron previous" aria-hidden="true" />
+        </button>
+        <h2 id="availability-month" aria-live="polite">{monthFormat.format(calendarDate(month + '-01'))}</h2>
+        <button type="button" className="availability-month-button" aria-label="Next proposed month"
+          aria-disabled={!next} onClick={() => goToMonth(next)}>
+          <span className="availability-month-chevron" aria-hidden="true" />
+        </button>
       </header>
-      {canRespond ? (
-        <>
-          <fieldset className="availability-options" disabled={saving}>
-            <legend className="scheduler-visually-hidden">Availability for {window.label}</legend>
-            {responses.map(({ value, label }) => (
-              <label key={value}>
-                <input name={`availability-${window.id}`} type="radio" value={value} checked={response === value} onChange={() => {
-                  setSaved(false)
-                  setResponse(value)
-                  if (value === 'partial' && ranges.length === 0) addRange()
-                }} />
-                <span>{label}</span>
-              </label>
-            ))}
-          </fieldset>
-          {response === 'partial' && (
-            <div className="availability-ranges">
-              {ranges.map((range, index) => (
-                <div className="availability-range" key={index}>
-                  <label className="organizer-field">
-                    <span>Available from</span>
-                    <select value={range.start} disabled={saving} onChange={(event) => updateRange(index, 'start', event.target.value)}>
-                      {boundaries.slice(0, -1).map((instant, option) => <option key={instant} value={instant}>{labels[option]}</option>)}
-                    </select>
-                  </label>
-                  <label className="organizer-field">
-                    <span>Available until</span>
-                    <select value={range.end} disabled={saving} onChange={(event) => updateRange(index, 'end', event.target.value)}>
-                      {boundaries.map((instant, option) => Date.parse(instant) > Date.parse(range.start) && <option key={instant} value={instant}>{labels[option]}</option>)}
-                    </select>
-                  </label>
-                  {ranges.length > 1 && <button type="button" className="organizer-text-button" disabled={saving} aria-label={`Remove availability time ${index + 1}`} onClick={() => {
-                    setSaved(false)
-                    setRanges(ranges.filter((_, itemIndex) => itemIndex !== index))
-                  }}>Remove</button>}
-                </div>
-              ))}
-              <button type="button" className="organizer-text-button" disabled={saving} onClick={addRange}>Add time range</button>
-            </div>
-          )}
-          <div className="organizer-actions">
-            <button className="organizer-secondary" disabled={saving || !response || (response === 'partial' && ranges.length === 0)} type="submit">Save availability</button>
-            <div className="scheduler-status" role="status">{saved && 'Saved.'}</div>
-          </div>
-        </>
-      ) : vote && (
-        <div className="availability-saved">
-          <p>{responses.find(({ value }) => value === initial)?.label}</p>
-          {initial === 'partial' && <ul>{vote.ranges.map((range) => <li key={range.start}>{intervalLabel(range, zone)}</li>)}</ul>}
-        </div>
-      )}
-    </form>
+      <table className="availability-month" aria-labelledby="availability-month">
+        <thead>
+          <tr>{weekdays.map(weekday => (
+            <th key={weekday} scope="col">
+              <span aria-hidden="true">{weekday.slice(0, 3)}</span>
+              <span className="forum-sr-only">{weekday}</span>
+            </th>
+          ))}</tr>
+        </thead>
+        <tbody>
+          {monthWeeks(month).map((week, index) => (
+            <tr key={index}>
+              {week.map((cell, column) => {
+                if (!cell) return <td key={column} />
+                const { number, date } = cell
+                const proposals = dates.get(date)
+                if (!proposals) return <td key={column}><span className="availability-calendar-date">{number}</span></td>
+                const savedCount = proposals.filter(({ window }) => saved.has(window.id)).length
+                const label = `${dayFormat.format(calendarDate(date))}, ${proposals.length} proposed ${proposals.length === 1 ? 'window' : 'windows'}`
+                return (
+                  <td key={column}>
+                    <button type="button" className="availability-calendar-date availability-date-button"
+                      aria-label={label + (savedCount ? `, response saved for ${savedCount}` : '')}
+                      aria-pressed={date === day} aria-controls="availability-selected-day"
+                      onClick={() => selectDay(date)}>
+                      {number}
+                      {savedCount > 0 && <span className="availability-date-saved" aria-hidden="true"><Icon name="check" size={12} /></span>}
+                    </button>
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {savedInMonth && <p className="availability-calendar-key"><Icon name="check" size={14} /> Response saved</p>}
+    </div>
   )
 }
 
 export function Availability({ event, actor, dispatch, zone }: ForumPanelProps) {
-  const windows = [...event.windows].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
-  const isLive = event.phase === 'live'
+  const [selection, setSelection] = useState<{ eventId: string; instant: string }>()
+  const dates = useMemo(() => proposedDates(event.windows, zone), [event.windows, zone])
+  const days = [...dates.keys()].sort()
+  const requestedDay = selection?.eventId === event.id ? localDay(selection.instant, zone) : undefined
+  const day = requestedDay && dates.has(requestedDay) ? requestedDay : days[0]
+  const months = [...new Set(days.map(date => date.slice(0, 7)))]
+  const month = day?.slice(0, 7)
+  const monthIndex = months.indexOf(month)
+  const votes = new Map(event.availability.filter(vote => vote.personId === actor?.id).map(vote => [vote.windowId, vote]))
+  const notice = event.phase === 'live' ? 'Availability is closed.' : !actor ? 'Choose a demo profile to respond.' : null
+
+  function selectDay(date: string) {
+    const window = dates.get(date)?.[0]
+    if (window) setSelection({ eventId: event.id, instant: window.slots[0].start })
+  }
+
+  function goToMonth(target: string | undefined) {
+    const date = target && days.find(candidate => candidate.startsWith(target))
+    if (date) selectDay(date)
+  }
 
   return (
-    <section className="scheduler-panel" aria-label="Availability">
-      {isLive && <p className="scheduler-empty">Availability is closed.</p>}
-      {!actor && !isLive && windows.length > 0 && <p className="scheduler-empty">Choose a demo profile to respond.</p>}
-      {windows.length === 0 ? <p className="scheduler-empty">No proposed times.</p> : (
-        <div className="availability-list">
-          {windows.map((window) => (
-            <AvailabilityWindow key={`${event.id}:${window.id}:${actor?.id ?? ''}:${zone}`} window={window} zone={zone}
-              vote={event.availability.find((vote) => vote.windowId === window.id && vote.personId === actor?.id)}
-              canRespond={Boolean(actor) && !isLive} save={(ranges) => dispatch({ type: 'vote', windowId: window.id, ranges })} />
-          ))}
+    <section className="availability-panel" aria-label="Availability">
+      {!day ? <p className="forum-empty">No proposed times.</p> : (
+        <div className="availability-layout">
+          <MonthCalendar month={month} previous={months[monthIndex - 1]} next={months[monthIndex + 1]}
+            dates={dates} day={day} selectDay={selectDay} goToMonth={goToMonth} saved={new Set(votes.keys())} />
+          <section className="availability-day" id="availability-selected-day" aria-labelledby="availability-day-heading">
+            <header className="availability-day-heading">
+              <h2 id="availability-day-heading">{dayFormat.format(calendarDate(day))}</h2>
+              {notice && <p>{notice}</p>}
+            </header>
+            {dates.get(day)?.map(({ window, slots }) => (
+              <article className="availability-day-window" key={`${event.id}:${window.id}:${actor?.id ?? ''}`}>
+                <header className="availability-day-window-heading">
+                  <h3>{window.label}</h3>
+                  <p>{windowTimeLabel(window, zone)}</p>
+                </header>
+                <AvailabilityVote window={window} day={day} daySlots={slots} zone={zone} vote={votes.get(window.id)}
+                  canRespond={Boolean(actor) && event.phase !== 'live'}
+                  save={edit => dispatch({ type: 'vote', windowId: window.id, ...edit })} />
+              </article>
+            ))}
+          </section>
         </div>
       )}
     </section>
