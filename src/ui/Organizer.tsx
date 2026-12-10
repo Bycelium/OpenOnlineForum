@@ -2,19 +2,11 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { availabilityForInterval, mainRoom, roomsRequiringDestinations } from '../core/actions'
 import { formats } from '../core/model'
-import type { ForumEvent, Format, GlobalBlock, Phase, Room, Slot } from '../core/model'
+import type { ForumEvent, Format, GlobalBlock, Room, Slot } from '../core/model'
 import { contains, formatDate, formatTime, resolveWallTime } from '../core/time'
 import { boundaryLabels, intervalBoundaries, intervalLabel } from './Availability'
 import type { ForumPanelProps } from './props'
 import './organizer.css'
-
-const phaseNames: Record<Phase, string> = {
-  gathering: 'Gathering',
-  planning: 'Planning',
-  booking: 'Booking',
-  extension: 'Extension',
-  live: 'Live',
-}
 
 const formatNames: Record<Format, string> = {
   talk: 'Talk',
@@ -95,22 +87,19 @@ function ProposedWindows({ event, dispatch }: { event: ForumEvent; dispatch: Dis
   return (
     <section className="organizer-section" aria-labelledby="proposed-windows-heading">
       <div className="organizer-section-heading">
-        <div>
-          <h3 id="proposed-windows-heading">Proposed windows</h3>
-          <p>Participants can share when they’re free within each window.</p>
-        </div>
-        {!editing && <button className="organizer-secondary" type="button" onClick={() => setEditing(true)}>+ Propose a window</button>}
+        <h2 id="proposed-windows-heading">Proposed windows</h2>
+        {!editing && <button className="organizer-secondary" type="button" onClick={() => setEditing(true)}>Propose a window</button>}
       </div>
-      {windows.length > 0 ? (
+      {windows.length > 0 && (
         <ul className="organizer-list">
           {windows.map((window) => <li key={window.id}><strong>{window.label}</strong><span>{intervalLabel(window, event.timezone)}</span></li>)}
         </ul>
-      ) : !editing && <p className="scheduler-empty">Add the first window to start collecting availability.</p>}
+      )}
       {editing && (
         <form className="organizer-form" onSubmit={addWindow}>
           <label className="organizer-field">
-            <span>Window name <span className="organizer-optional">Optional</span></span>
-            <input name="label" type="text" placeholder="Saturday afternoon" />
+            <span>Window name (optional)</span>
+            <input name="label" type="text" />
           </label>
           <div className="organizer-form-grid">
             <DateTimeField label="Start" name="start" zone={event.timezone} />
@@ -150,27 +139,23 @@ function AvailabilityHeatmap({ event, participantIds, onSelect }: {
     <section className="organizer-section" aria-labelledby="heatmap-heading">
       <div className="organizer-section-heading">
         <div>
-          <h3 id="heatmap-heading">Availability heatmap</h3>
-          <p>Each square shows how many people can attend for that quarter hour.</p>
+          <h2 id="heatmap-heading">Availability heatmap</h2>
+          <p>{respondents} / {participantIds.length} responded</p>
         </div>
-        <label className="organizer-field organizer-heatmap-select">
+        {windows.length > 1 ? <label className="organizer-field organizer-heatmap-select">
           <span className="scheduler-visually-hidden">Window to inspect</span>
           <select value={window.id} onChange={(change) => { setWindowId(change.target.value); setSelectedStart('') }}>
-            {windows.map((item) => <option key={item.id} value={item.id}>{item.label} · {formatDate(item.start, event.timezone)}</option>)}
+            {windows.map((item) => <option key={item.id} value={item.id}>{item.label} · {intervalLabel(item, event.timezone)}</option>)}
           </select>
-        </label>
+        </label> : <p>{intervalLabel(window, event.timezone)}</p>}
       </div>
-      <div className="organizer-heatmap-meta">
-        <span>{intervalLabel(window, event.timezone)}</span>
-        <span>{respondents} / {participantIds.length} responded</span>
-      </div>
-      <div className="organizer-heatmap" aria-label={`Availability during ${window.label}`}>
+      <div className="organizer-heatmap" role="group" aria-label={`15-minute availability for ${window.label}`}>
         {cells.map(({ start, end, label, counts }) => {
           const intensity = counts.full === 0 ? 0 : Math.ceil(counts.full / Math.max(1, participantIds.length) * 4)
           const description = `${intervalLabel({ start, end }, event.timezone)}. ${counts.full} available, ${counts.unavailable} unavailable, ${counts.unknown} unanswered.`
           return (
             <div key={start} className="organizer-heatmap-unit">
-              <button type="button" className={`organizer-heatmap-cell intensity-${intensity}`} title={description} aria-label={description} aria-pressed={start === selectedStart} onClick={() => setSelectedStart(start)}>{counts.full}</button>
+              <button type="button" className={`organizer-heatmap-cell intensity-${intensity}`} aria-label={description} aria-pressed={start === selectedStart} onClick={() => setSelectedStart(start)}>{counts.full}</button>
               <span aria-hidden="true" className="organizer-heatmap-time">{label}</span>
             </div>
           )
@@ -214,11 +199,8 @@ function Rooms({ event, dispatch }: { event: ForumEvent; dispatch: Dispatch }) {
   return (
     <section className="organizer-section" aria-labelledby="organizer-rooms-heading">
       <div className="organizer-section-heading">
-        <div>
-          <h3 id="organizer-rooms-heading">Programme rooms</h3>
-          <p>Use rooms for talks, panels and workshops. A poster hall can host several posters in one slot.</p>
-        </div>
-        {!editing && <button type="button" className="organizer-secondary" onClick={() => { setKind('room'); setEditing(true) }}>+ Add room</button>}
+        <h2 id="organizer-rooms-heading">Rooms</h2>
+        {!editing && <button type="button" className="organizer-secondary" onClick={() => { setKind('room'); setEditing(true) }}>Add room</button>}
       </div>
       {event.rooms.length > 0 && (
         <ul className="organizer-list">
@@ -346,7 +328,7 @@ function ProgrammeItemForm({ event, initialTime, item, busy, onSave, onCancel }:
       ) : (
         <>
           <label className="organizer-field"><span>Title</span><input value={title} placeholder={blockNames[kind]} onChange={(change) => setTitle(change.target.value)} /></label>
-          <p className="organizer-hint">{kind === 'break' ? 'All rooms close during the break.' : `Everyone meets in ${mainRoom(event)?.name ?? 'Main stage'}.`}</p>
+          <p className="organizer-hint">{kind === 'break' ? 'All rooms closed' : mainRoom(event)?.name ?? 'Main stage'}</p>
         </>
       )}
       <div className="organizer-actions">
@@ -403,10 +385,10 @@ function DraftProgramme({ event, dispatch, selectedTime, clearSelected }: {
     <section className="organizer-section" aria-labelledby="draft-programme-heading">
       <div className="organizer-section-heading">
         <div>
-          <h3 id="draft-programme-heading">{extension ? 'Next capacity round' : 'Draft programme'}</h3>
-          <p>{extension ? 'Publish the round to make its new slots available together.' : 'Add an opening, room slots and a conclusion. Add plenaries and breaks where needed.'}</p>
+          <h2 id="draft-programme-heading">{extension ? 'Capacity round' : 'Draft programme'}</h2>
+          {!extension && !items.length && <p>Requires an opening, a slot and a conclusion.</p>}
         </div>
-        {!editing && <button type="button" className="organizer-secondary" disabled={!event.windows.length} onClick={() => setForm('new')}>+ Add programme item</button>}
+        {!editing && <button type="button" className="organizer-secondary" disabled={!event.windows.length} onClick={() => setForm('new')}>Add programme item</button>}
       </div>
       {items.length > 0 && (
         <ul className="organizer-list organizer-draft-list">
@@ -424,14 +406,15 @@ function DraftProgramme({ event, dispatch, selectedTime, clearSelected }: {
           ))}
         </ul>
       )}
-      {extension && publishedClosing && <p className="organizer-hint">Current conclusion · {intervalLabel(publishedClosing, event.timezone)}. Adding capacity beyond it moves the conclusion to the end of the programme.</p>}
+      {extension && publishedClosing && <p className="organizer-hint">Current conclusion · {intervalLabel(publishedClosing, event.timezone)}. Extending the programme moves the conclusion to the end.</p>}
       {editing && (
         <ProgrammeItemForm key={selectedTime ? `time-${selectedTime.key}` : currentItem?.id ?? 'new'} event={event} initialTime={selectedTime} item={currentItem} busy={pending}
           onSave={(item) => void changeDraft(item)} onCancel={() => { setForm(null); clearSelected() }} />
       )}
-      <div className="organizer-actions organizer-section-footer">
-        <button type="button" className="organizer-primary" disabled={pending || editing || !items.length} onClick={() => void finishRound('publish')}>{extension ? 'Publish capacity round' : 'Publish slots and open booking'}</button>
-        {extension && !items.length && <button type="button" className="organizer-secondary" disabled={pending || editing} onClick={() => void finishRound('end-empty-extension')}>End empty round</button>}
+      <div className="organizer-actions">
+        {extension && !items.length
+          ? <button type="button" className="organizer-secondary" disabled={pending || editing} onClick={() => void finishRound('end-empty-extension')}>End empty round</button>
+          : <button type="button" className="organizer-primary" disabled={pending || editing || !items.length} onClick={() => void finishRound('publish')}>{extension ? 'Publish capacity round' : 'Publish slots and open booking'}</button>}
       </div>
     </section>
   )
@@ -472,7 +455,8 @@ function Venue({ event, dispatch }: { event: ForumEvent; dispatch: Dispatch }) {
   const [pending, setPending] = useState(false)
   const live = event.phase === 'live'
   const requiredRooms = roomsRequiringDestinations(event)
-  const ready = [...requiredRooms].every((id) => event.rooms.find((room) => room.id === id)?.destination.trim()) && event.meetingUrl
+  const rooms = event.rooms.filter((room) => requiredRooms.has(room.id))
+  const ready = rooms.length === requiredRooms.size && rooms.every((room) => room.destination.trim()) && event.meetingUrl
 
   async function openConference() {
     setPending(true)
@@ -485,29 +469,21 @@ function Venue({ event, dispatch }: { event: ForumEvent; dispatch: Dispatch }) {
 
   return (
     <section className="organizer-section" aria-labelledby="venue-heading">
-      <div className="organizer-section-heading">
-        <div>
-          <h3 id="venue-heading">Conference venue</h3>
-          <p>{live ? 'The shared link and venue room names are visible on the live programme.' : 'Match the programme’s rooms to names in the venue and save the shared meeting link.'}</p>
-        </div>
-      </div>
+      <h2 id="venue-heading">Venue</h2>
       {live ? (
         <ul className="organizer-list">
-          {event.rooms.map((room) => <li key={room.id}><strong>{room.name}</strong><span>{room.destination}</span></li>)}
-          <li><strong>Shared meeting link</strong><a href={event.meetingUrl} target="_blank" rel="noreferrer">Join conference ↗</a></li>
+          {rooms.map((room) => <li key={room.id}><strong>{room.name}</strong><span>{room.destination}</span></li>)}
         </ul>
       ) : (
         <>
           <div className="organizer-venue-rows">
-            {event.rooms.map((room) => <SaveVenueField key={room.id} label={room.name} kind="text" value={room.destination} save={(destination) => dispatch({ type: 'map-room', roomId: room.id, destination })} />)}
+            {rooms.map((room) => <SaveVenueField key={room.id} label={room.name} kind="text" value={room.destination} save={(destination) => dispatch({ type: 'map-room', roomId: room.id, destination })} />)}
             <SaveVenueField label="Shared meeting link" kind="url" value={event.meetingUrl} save={(url) => dispatch({ type: 'meeting', url })} />
           </div>
-          {event.phase === 'booking' && (
-            <div className="organizer-section-footer organizer-freeze">
-              <div><strong>Ready to open?</strong><p>Opening the conference freezes the programme and shares the meeting link.</p></div>
-              <button type="button" className="organizer-primary" disabled={pending || !ready} onClick={() => void openConference()}>Open conference</button>
-            </div>
-          )}
+          <div className="organizer-freeze">
+            <p>{ready ? 'Opening freezes the programme and publishes the meeting link.' : 'Save the venue room names and meeting link to open the conference.'}</p>
+            <button type="button" className="organizer-primary" disabled={pending || !ready} onClick={() => void openConference()}>Open conference</button>
+          </div>
         </>
       )}
     </section>
@@ -518,9 +494,7 @@ export function Organizer({ event, profiles, actor, dispatch }: ForumPanelProps)
   const [phasePending, setPhasePending] = useState(false)
   const [selectedTime, setSelectedTime] = useState<(SelectedTime & { key: number }) | undefined>()
   const canOrganize = Boolean(actor && event.organizerIds.includes(actor.id))
-  const phases = Object.keys(phaseNames) as Phase[]
   const editingProgramme = event.phase === 'planning' || event.phase === 'extension'
-  const hasProgramme = ['booking', 'extension', 'live'].includes(event.phase)
   const participantIds = [...new Set([...profiles.map((profile) => profile.id), ...event.availability.map((vote) => vote.personId)])]
   const booked = new Set(event.bookings.map((booking) => booking.sessionId))
   const awaitingSlot = event.sessions.filter((session) => !booked.has(session.id))
@@ -536,49 +510,38 @@ export function Organizer({ event, profiles, actor, dispatch }: ForumPanelProps)
   }
 
   return (
-    <section className="scheduler-panel organizer-panel" aria-labelledby="organizer-heading">
-      <header className="scheduler-heading">
-        <h2 id="organizer-heading">Organizer desk</h2>
-        <p>Event time zone <span className="scheduler-timezone">{event.timezone}</span></p>
-      </header>
-      <ol className="organizer-phases" aria-label="Event phases">
-        {phases.map((phase) => <li key={phase} aria-current={phase === event.phase ? 'step' : undefined}>{phaseNames[phase]}</li>)}
-      </ol>
+    <section className="scheduler-panel" aria-label="Organizer">
       {!canOrganize ? (
         <p className="scheduler-empty">{organizerNames.length ? `Switch to ${new Intl.ListFormat('en', { type: 'disjunction' }).format(organizerNames)} to manage this event.` : 'An organizer profile can manage this event.'}</p>
-      ) : <>
-      {event.phase === 'gathering' && (
-        <div className="organizer-phase-action">
-          <p>Propose dates and check when participants can join.</p>
-          <button className="organizer-primary" type="button" disabled={phasePending || !event.windows.length} onClick={() => void advance('begin-planning')}>Start planning</button>
-        </div>
-      )}
-      {hasProgramme && (
-        <div className="organizer-phase-action">
-          <p>{event.phase === 'live' ? 'The programme is frozen.' : `${event.bookings.length} sessions booked across ${event.published.slots.length} published slots. Booking stays open during capacity rounds.`}</p>
-          {event.phase === 'booking' && <button className="organizer-secondary" type="button" disabled={phasePending} onClick={() => void advance('begin-extension')}>Start next capacity round</button>}
-        </div>
-      )}
-      {(event.phase === 'booking' || event.phase === 'extension') && (
-        <section className="organizer-section" aria-labelledby="awaiting-slot-heading">
-          <div className="organizer-section-heading">
-            <div><h3 id="awaiting-slot-heading">Awaiting slots ({awaitingSlot.length})</h3></div>
-          </div>
-          {awaitingSlot.length ? (
-            <ul className="organizer-list">{awaitingSlot.map((session) => <li key={session.id}><strong>{session.title}</strong><span>{formatNames[session.format]}</span></li>)}</ul>
-          ) : <p className="scheduler-empty">Every submitted session has a slot.</p>}
-        </section>
-      )}
-      {(event.phase === 'gathering' || editingProgramme) && <ProposedWindows event={event} dispatch={dispatch} />}
-      {event.phase !== 'live' && <AvailabilityHeatmap event={event} participantIds={participantIds} onSelect={editingProgramme ? (time) => setSelectedTime((previous) => ({ ...time, key: (previous?.key ?? 0) + 1 })) : undefined} />}
-      {editingProgramme && (
+      ) : (
         <>
-          <Rooms event={event} dispatch={dispatch} />
-          <DraftProgramme event={event} dispatch={dispatch} selectedTime={selectedTime} clearSelected={() => setSelectedTime(undefined)} />
+          {(event.phase === 'booking' || event.phase === 'extension') && (
+            <section className="organizer-section" aria-labelledby="awaiting-slot-heading">
+              <div className="organizer-section-heading">
+                <h2 id="awaiting-slot-heading">Awaiting slots ({awaitingSlot.length})</h2>
+                {event.phase === 'booking' && <button className="organizer-secondary" type="button" disabled={phasePending} onClick={() => void advance('begin-extension')}>Start next capacity round</button>}
+              </div>
+              {awaitingSlot.length > 0 && (
+                <ul className="organizer-list">{awaitingSlot.map((session) => <li key={session.id}><strong>{session.title}</strong><span>{formatNames[session.format]}</span></li>)}</ul>
+              )}
+            </section>
+          )}
+          {(event.phase === 'gathering' || editingProgramme) && <ProposedWindows event={event} dispatch={dispatch} />}
+          {event.phase !== 'live' && <AvailabilityHeatmap event={event} participantIds={participantIds} onSelect={editingProgramme ? (time) => setSelectedTime((previous) => ({ ...time, key: (previous?.key ?? 0) + 1 })) : undefined} />}
+          {event.phase === 'gathering' && (
+            <div className="organizer-actions">
+              <button className="organizer-primary" type="button" disabled={phasePending || !event.windows.length} onClick={() => void advance('begin-planning')}>Start planning</button>
+            </div>
+          )}
+          {editingProgramme && (
+            <>
+              <Rooms event={event} dispatch={dispatch} />
+              <DraftProgramme event={event} dispatch={dispatch} selectedTime={selectedTime} clearSelected={() => setSelectedTime(undefined)} />
+            </>
+          )}
+          {(event.phase === 'booking' || event.phase === 'live') && <Venue event={event} dispatch={dispatch} />}
         </>
       )}
-      {hasProgramme && <Venue event={event} dispatch={dispatch} />}
-      </>}
     </section>
   )
 }

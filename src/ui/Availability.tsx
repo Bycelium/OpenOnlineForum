@@ -119,12 +119,10 @@ function AvailabilityWindow({ window, vote, zone, canRespond, save }: {
 
   return (
     <form className="availability-window" onSubmit={submit}>
-      <div className="availability-window-heading">
-        <div>
-          <h3>{window.label}</h3>
-          <p>{intervalLabel(window, zone)}</p>
-        </div>
-      </div>
+      <header className="availability-window-heading">
+        <h2>{window.label}</h2>
+        <p>{intervalLabel(window, zone)}</p>
+      </header>
       {canRespond ? (
         <>
           <fieldset className="availability-options" disabled={saving}>
@@ -162,12 +160,12 @@ function AvailabilityWindow({ window, vote, zone, canRespond, save }: {
                   }}>Remove</button>}
                 </div>
               ))}
-              <button type="button" className="organizer-text-button" disabled={saving} onClick={addRange}>+ Add another time</button>
+              <button type="button" className="organizer-text-button" disabled={saving} onClick={addRange}>Add time range</button>
             </div>
           )}
           <div className="organizer-actions">
             <button className="organizer-secondary" disabled={saving || !response || (response === 'partial' && ranges.length === 0)} type="submit">Save availability</button>
-            <div className="scheduler-status" role="status">{saved && 'Availability saved.'}</div>
+            <div className="scheduler-status" role="status">{saved && 'Saved.'}</div>
           </div>
         </>
       ) : vote && (
@@ -185,13 +183,10 @@ export function Availability({ event, actor, dispatch, zone }: ForumPanelProps) 
   const isLive = event.phase === 'live'
 
   return (
-    <section className="scheduler-panel" aria-labelledby="availability-heading">
-      <header className="scheduler-heading">
-        <h2 id="availability-heading">Your availability</h2>
-        <p>{isLive ? 'The programme is live and availability is closed.' : 'Share when you can join the proposed event times.'} <span className="scheduler-timezone">{zone}</span></p>
-      </header>
-      {!actor && !isLive && <p className="scheduler-empty">Choose a demo profile to share your availability.</p>}
-      {windows.length === 0 ? <p className="scheduler-empty">The organizer hasn’t proposed any times yet.</p> : (
+    <section className="scheduler-panel" aria-label="Availability">
+      {isLive && <p className="scheduler-empty">Availability is closed.</p>}
+      {!actor && !isLive && windows.length > 0 && <p className="scheduler-empty">Choose a demo profile to respond.</p>}
+      {windows.length === 0 ? <p className="scheduler-empty">No proposed times.</p> : (
         <div className="availability-list">
           {windows.map((window) => (
             <AvailabilityWindow key={`${event.id}:${window.id}:${actor?.id ?? ''}:${zone}`} window={window} zone={zone}

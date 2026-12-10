@@ -34,16 +34,16 @@ The app saves changes in this browser. Use the reset instructions below, then re
 
 ### Move a talk
 
-1. Keep the event selector on Forum for Aligned Scientific Incentives and use the profile menu to choose Mira Chen.
+1. Keep Forum for Aligned Scientific Incentives selected and use `Demo profile` to choose Mira Chen.
 2. Open `Peer review after publication`, then choose the later talk slot and select `Move here`.
 
 Mira's talk and `Funding based on scientific work` share three interested people in the seeded data. Moving the talk clears that audience clash. The owner can move a booking while the event is in Booking.
 
 ### Plan an afternoon
 
-1. Use the event selector to choose Community Data Roundtable. Use the profile menu to choose Asha Raman, then open `Organizer`.
-2. Select `+ Propose a window`, save it, and select `Start planning`.
-3. Add a room with `+ Add room`. Use `+ Add programme item` to add an opening, slots, and a conclusion, then choose `Add to draft` for each item.
+1. Use `Switch event` to choose Community Data Roundtable. Use `Demo profile` to choose Asha Raman, then open `Organizer`.
+2. Select `Propose a window`, save it, and select `Start planning`.
+3. Add a room with `Add room`. Use `Add programme item` to add an opening, slots, and a conclusion, then choose `Add to draft` for each item.
 4. Select `Publish slots and open booking`.
 
 Participants can keep proposing sessions and sharing availability as the organizer moves through Planning, Booking, and Extension. Organizers can add parallel slots when rooms and audience allow it. A poster hall can host several posters in one slot. After booking, map venue destinations and save a meeting link, then select `Open conference` to enter Live. Participants can keep discussing sessions after the programme goes live.

@@ -78,7 +78,7 @@ export function SessionForm({ profiles, actor, dispatch, close }: Pick<ForumPane
         </label>)}</div>
       </fieldset>
       <div className="forum-form-actions">
-        <button className="forum-button primary" disabled={saving}>Submit proposal <Icon name="arrow" size={15} /></button>
+        <button className="forum-button primary" disabled={saving}>Submit proposal</button>
         <button type="button" className="forum-button subtle" onClick={close}>Cancel</button>
       </div>
     </form>
@@ -112,7 +112,7 @@ function BookingOptions({ event, actor, zone, dispatch, session }: Pick<ForumPan
       <h3>{activeBooking ? 'Manage booking' : 'Book a slot'}</h3>
       <p>Audience estimates use the availability and agendas of people who saved this session.</p>
       {compatible.length > 0 ? (
-        <ul className="forum-availability-list">{compatible.map(slot => {
+        <ul className="forum-booking-list">{compatible.map(slot => {
           const active = activeBooking?.slotId === slot.id
           const room = event.rooms.find(item => item.id === slot.roomId)
           const problem = bookingProblem(event, actor?.id ?? null, session.id, slot.id)
@@ -167,7 +167,7 @@ export function SessionDetails({ event, profiles, actor, zone, dispatch, session
   return (
     <>
       <div className="forum-session-overview">
-        <span className={`forum-format ${session.format}`}>{label(session.format)}</span>
+        <span>{label(session.format)}</span>
         {slot
           ? <p>{formatDate(slot.start, zone)} · {timeRange(slot, zone)}</p>
           : <p>Unscheduled</p>}
@@ -179,7 +179,7 @@ export function SessionDetails({ event, profiles, actor, zone, dispatch, session
         {event.phase !== 'live' ? <button type="button" className="forum-button" aria-pressed={interested} onClick={() => {
           if (actor) void dispatch({ type: 'interest', sessionId: session.id })
           else identify()
-        }}><Icon name="bookmark" size={16} />{interested ? 'Saved to my agenda' : 'Add to my agenda'}</button> : interested && <p>Saved to my agenda</p>}
+        }}>{interested ? 'Saved to my agenda' : 'Add to my agenda'}</button> : interested && <p>Saved to my agenda</p>}
         <p>{session.interested.length} interested</p>
       </div>
       <BookingOptions {...{ event, actor, zone, dispatch, session }} />
@@ -191,7 +191,7 @@ export function SessionDetails({ event, profiles, actor, zone, dispatch, session
             <time dateTime={item.createdAt}>{formatDate(item.createdAt, zone)} · {displayTime(item.createdAt, zone)}</time>
             <p>{item.text}</p>
           </li>)}
-        </ul> : <p>No comments yet.</p>}
+        </ul> : null}
         {actor ? <form className="forum-comment-form" onSubmit={post}>
           <label className="forum-sr-only" htmlFor="forum-discussion">Your comment</label>
           <textarea id="forum-discussion" placeholder="Add a comment" rows={2} value={comment} required maxLength={2000} onChange={change => setComment(change.currentTarget.value)} />
