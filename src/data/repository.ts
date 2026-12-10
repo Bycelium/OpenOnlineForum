@@ -1,5 +1,6 @@
 import { formats } from '../core/model.ts'
 import type { ForumEvent, Profile } from '../core/model.ts'
+import { refreshAssemblyCopy } from './assemblyCopyMigration.ts'
 
 export type ForumData = { events: ForumEvent[]; profiles: Profile[] }
 type Change = (data: ForumData) => ForumData
@@ -103,7 +104,9 @@ export class BrowserConferenceRepository implements ConferenceRepository {
     const value = readJson(raw, 'conference data')
     if (!snapshot(value) || !(value as ForumData).events.length)
       throw new Error('Saved conference data has an unreadable structure.')
-    return value as ForumData
+    const saved = value as ForumData
+    refreshAssemblyCopy(saved.events, this.seed.events)
+    return saved
   }
 
   async update(change: Change): Promise<ForumData> {

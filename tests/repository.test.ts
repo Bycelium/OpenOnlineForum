@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BrowserConferenceRepository, BrowserIdentityProvider, MemoryConferenceRepository } from '../src/data/repository.ts'
 import type { ForumData } from '../src/data/repository.ts'
+import { seed as demoSeed } from '../src/data/seed.ts'
 
 class TestStorage implements Storage {
   private entries = new Map<string, string>()
@@ -50,6 +51,64 @@ test('browser repositories read latest changes and concurrently preserve updates
   assert.deepEqual(two.read(), one.read())
   await assert.rejects(one.update(() => { throw new Error('booking rejected') }), /rejected/)
   assert.equal(two.read().profiles.length, 3)
+})
+
+test('saved Assembly snapshots refresh original copy while preserving participant and programme changes', async () => {
+  const storage = new TestStorage()
+  const key = 'open-online-forum.conferences.v1'
+  const expected = add('visitor')(structuredClone(demoSeed))
+  const assembly = expected.events.find(event => event.id === 'assembly')!
+  const featured = assembly.sessions.find(session => session.id === 'public-research')!
+  const panel = assembly.sessions.find(session => session.id === 'community-archives')!
+  const closing = assembly.published.blocks.find(block => block.id === 'closing')!
+  const originalTitle = 'Research that others can run'
+  const originalDescription = 'A case study in turning a one-off analysis into a reproducible research package. We’ll trace the choices that made a climate dataset and its processing pipeline usable by another lab.'
+  const originalComment = 'I’d like to hear how the team handled versioning for the input datasets.'
+
+  assembly.phase = 'extension'
+  assembly.meetingUrl = 'https://meeting.example.org/'
+  assembly.bookings.find(booking => booking.sessionId === featured.id)!.slotId = 'talk-later'
+  featured.interested = ['visitor']
+  featured.comments.push({ id: 'visitor-comment', personId: 'visitor', text: originalComment, createdAt: '2027-08-10T15:30:00Z' })
+  panel.description = 'A local rewrite of the panel description.'
+  assembly.sessions.push({
+    id: 'visitor-session', ownerId: 'visitor', title: originalTitle, description: originalDescription,
+    format: 'talk', interested: [], speakers: [], comments: [],
+  })
+  closing.start = '2027-09-20T18:00:00Z'
+  closing.end = '2027-09-20T18:30:00Z'
+  assembly.draft.blocks.push({
+    id: 'draft-closing', kind: 'closing', title: 'Closing plenary',
+    start: '2027-09-20T18:30:00Z', end: '2027-09-20T19:00:00Z',
+  })
+  expected.events.find(event => event.id === 'roundtable')!.title = 'A custom roundtable title'
+
+  const saved = structuredClone(expected)
+  const savedAssembly = saved.events.find(event => event.id === 'assembly')!
+  savedAssembly.title = 'Open Science Assembly'
+  savedAssembly.description = 'A working meeting on reproducible research, shared infrastructure, and the communities that sustain them.'
+  const savedFeatured = savedAssembly.sessions.find(session => session.id === featured.id)!
+  savedFeatured.title = originalTitle
+  savedFeatured.description = originalDescription
+  savedFeatured.comments[0].text = originalComment
+  savedAssembly.sessions.find(session => session.id === panel.id)!.title = 'Who maintains the open record?'
+  savedAssembly.published.blocks.find(block => block.id === 'opening')!.title = 'Opening plenary'
+  savedAssembly.published.blocks.find(block => block.id === 'closing')!.title = 'Closing plenary'
+  storage.setItem(key, JSON.stringify(saved))
+
+  const repo = new BrowserConferenceRepository(storage, demoSeed)
+  assert.deepEqual(repo.read(), expected)
+  assert.deepEqual(repo.read(), expected)
+  assert.equal(storage.getItem(key), JSON.stringify(saved))
+
+  await repo.update(data => {
+    const current = data.events.find(event => event.id === 'assembly')!
+    current.published.blocks.find(block => block.id === 'closing')!.title = 'Local wrap-up'
+    return data
+  })
+  closing.title = 'Local wrap-up'
+  assert.deepEqual(JSON.parse(storage.getItem(key)!), expected)
+  assert.deepEqual(new BrowserConferenceRepository(storage, demoSeed).read(), expected)
 })
 
 test('unreadable saves raise errors and are preserved when an update fails', async () => {

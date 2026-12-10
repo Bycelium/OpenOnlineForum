@@ -20,7 +20,7 @@ Events move through Gathering, Planning, Booking, Extension, and Live.
 - Extension lets an organizer add a window and draft another capacity round. Publishing preserves existing bookings and can move the closing later when the new programme extends the event. When the draft is empty, the Organizer UI offers `End empty round`, which returns the event to Booking through the `end-empty-extension` command. A non-empty extension must be published or its draft items removed first.
 - Live follows Open conference. A valid HTTP or HTTPS meeting link and a destination for every room used by a published slot are required. The first standard room also needs a destination because it hosts plenaries. Booked simultaneous sessions in different logical rooms cannot share a destination, compared case-insensitively. Multiple posters can share one poster-hall slot because that is one logical room with poster capacity. Live closes proposals, availability, booking, and programme changes.
 
-Organizing commands also require the current profile to appear in the event's `organizerIds`. The seeded organizer for Open Science Assembly is Asha. Community Data Roundtable has Asha and Rafael.
+Organizing commands also require the current profile to appear in the event's `organizerIds`. The seeded organizer for the Forum for Aligned Scientific Incentives is Asha. Community Data Roundtable has Asha and Rafael.
 
 ## Time and timezone rules
 

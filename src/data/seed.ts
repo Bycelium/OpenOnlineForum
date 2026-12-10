@@ -15,50 +15,50 @@ const dayTwo = (time: string) => `2027-09-17T${time}:00Z`
 
 const sessions: Session[] = [
   {
-    id: 'public-research', title: 'Research that others can run', format: 'talk', ownerId: 'mira',
+    id: 'public-research', title: 'Peer review after publication', format: 'talk', ownerId: 'mira',
     speakers: ['noor'], interested: ['mira', 'jules', 'lea', 'sam', 'asha'],
-    description: 'A case study in turning a one-off analysis into a reproducible research package. We’ll trace the choices that made a climate dataset and its processing pipeline usable by another lab.',
+    description: 'A reader spots a coding error that changes a paper’s main result. Follow the critique through public review, an author response, and a possible correction. Who should check the evidence and keep readers informed?',
     comments: [{
       id: 'availability-note', personId: 'jules', createdAt: '2027-08-09T15:30:00Z',
-      text: 'I’d like to hear how the team handled versioning for the input datasets.',
+      text: 'If the authors and reviewer disagree about whether the error changes the conclusion, who should assess the revised analysis?',
     }],
   },
   {
-    id: 'community-archives', title: 'Who maintains the open record?', format: 'panel', ownerId: 'rafael',
+    id: 'community-archives', title: 'Funding based on scientific work', format: 'panel', ownerId: 'rafael',
     speakers: ['lea', 'jules'], interested: ['mira', 'jules', 'sam', 'noor'],
-    description: 'Repository maintainers and community archivists discuss what it takes to preserve research data after a grant ends, and how institutions can share that responsibility.',
+    description: 'How should a funding panel weigh a tool that other labs use, a careful study that rules out a hypothesis, and a polished proposal for future work? Discuss how researchers can earn funding through their work and how teams early in their careers could qualify.',
     comments: [],
   },
   {
-    id: 'workflow-lab', title: 'Build a reproducible workflow', format: 'workshop', ownerId: 'asha',
+    id: 'workflow-lab', title: 'Test a claim of progress', format: 'workshop', ownerId: 'asha',
     speakers: ['rafael'], interested: ['jules', 'noor'],
-    description: 'Bring a small analysis script. We’ll work through a sequence of practical steps for pinning dependencies, recording inputs, and checking whether someone else can repeat the run.',
+    description: 'Compare three studies of a method for teaching reading. Identify what each adds, check whether the studies measure the same outcome, and write down what evidence would show that the field has learned something new.',
     comments: [],
   },
   {
-    id: 'metadata', title: 'Community metadata in the wild', format: 'poster', ownerId: 'lea',
+    id: 'metadata', title: 'Tracking published critiques', format: 'poster', ownerId: 'lea',
     speakers: [], interested: ['asha', 'sam'],
-    description: 'A visual comparison of metadata choices made by community biodiversity projects and their impact on reuse across regional collections.',
+    description: 'Compare timelines from a public critique to an author response or correction. For each example, look at what readers can see from the original paper and where they can find questions that are still open.',
     comments: [],
   },
   {
-    id: 'citations', title: 'Citing software across disciplines', format: 'talk', ownerId: 'jules',
+    id: 'citations', title: 'How fields make progress', format: 'talk', ownerId: 'jules',
     speakers: [], interested: ['rafael', 'asha', 'noor'],
-    description: 'An analysis of software citations across published research and a proposal for making contribution and reuse easier to track.',
+    description: 'Use river-flood forecasts to ask what counts as scientific progress. Compare how models predict floods on the same historical record and ask whether any gains carry over to rivers the models have never seen.',
     comments: [],
   },
   {
-    id: 'data-stewards', title: 'A playbook for data stewards', format: 'workshop', ownerId: 'noor',
+    id: 'data-stewards', title: 'Design a funding pilot', format: 'workshop', ownerId: 'noor',
     speakers: [], interested: ['asha', 'rafael', 'lea'],
-    description: 'Work in small groups to design a workable handoff checklist for a real research dataset, covering consent, documentation, maintenance, and access.',
+    description: 'Draft a rule for awarding a small grant based on completed work, then score two sample applications. Decide what evidence applicants could submit and how to check whether the rule favors teams that already have funding.',
     comments: [],
   },
 ]
 
 const assembly: ForumEvent = {
   id: 'assembly',
-  title: 'Open Science Assembly',
-  description: 'A working meeting on reproducible research, shared infrastructure, and the communities that sustain them.',
+  title: 'Forum for Aligned Scientific Incentives',
+  description: 'Explore peer review after publication, how to tell whether a field has made progress, and how scientific work can earn funding. Bring an idea or an experiment you’re already running, or join to listen and discuss.',
   timezone: 'America/New_York',
   organizerIds: ['asha'],
   phase: 'booking',
@@ -83,10 +83,10 @@ const assembly: ForumEvent = {
   ],
   published: {
     blocks: [
-      { id: 'opening', title: 'Opening plenary', kind: 'opening', start: dayOne('13:00'), end: dayOne('13:30') },
+      { id: 'opening', title: 'Ideas worth testing', kind: 'opening', start: dayOne('13:00'), end: dayOne('13:30') },
       { id: 'coffee', title: 'Coffee break', kind: 'break', start: dayOne('14:30'), end: dayOne('15:00') },
       { id: 'lunch', title: 'Midday break', kind: 'break', start: dayOne('16:00'), end: dayOne('17:00') },
-      { id: 'closing', title: 'Closing plenary', kind: 'closing', start: dayTwo('16:00'), end: dayTwo('16:30') },
+      { id: 'closing', title: 'What should we try next?', kind: 'closing', start: dayTwo('16:00'), end: dayTwo('16:30') },
     ],
     slots: [
       { id: 'talk-first', roomId: 'assembly-room', format: 'talk', capacity: 1, start: dayOne('13:30'), end: dayOne('14:00') },

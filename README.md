@@ -2,7 +2,9 @@
 
 Open Online Forum is a browser demo for building a scientific conference together. Participants propose talks, panels, workshops, and posters. They mark the proposed times they can attend, save sessions to a personal agenda, discuss proposals, and book their own sessions into published slots. An organizer turns the responses into a programme, maps rooms to a venue, and opens the shared meeting link when the plan is ready.
 
-The demo starts with two events. Open Science Assembly is in booking and has a published two-day programme. Community Data Roundtable is in gathering and is useful for trying the early organizer flow. The seeded organizer is Asha Raman. The default local identity is Mira Chen.
+The demo opens on the Forum for Aligned Scientific Incentives, a two-day example in Booking. The programme asks how to hold published work accountable through peer review, how to tell whether a field has made progress, and how researchers can earn funding through their scientific work. The demo’s people, dates, and sessions are illustrative. The invitation welcomes experiments already underway, ideas to try, and people who want to listen or discuss. See the [original forum invitation](https://www.linkedin.com/posts/mathis-federico_would-you-be-interested-in-an-online-forum-share-7535611242405646336-jrup/).
+
+Community Data Roundtable is a practice event in Gathering for trying the early organizer workflow. Asha Raman is an organizer in both examples. The default local identity is Mira Chen.
 
 ## Run it locally
 
@@ -32,10 +34,10 @@ The app saves changes in this browser. Use the reset instructions below, then re
 
 ### Move a talk
 
-1. Keep the event selector on Open Science Assembly and use the profile menu to choose Mira Chen.
-2. Open `Research that others can run`, then choose the later talk slot and select `Move here`.
+1. Keep the event selector on Forum for Aligned Scientific Incentives and use the profile menu to choose Mira Chen.
+2. Open `Peer review after publication`, then choose the later talk slot and select `Move here`.
 
-Mira's talk and `Who maintains the open record?` share three interested people in the seeded data. Moving the talk clears that audience clash. The owner can move a booking while the event is in Booking.
+Mira's talk and `Funding based on scientific work` share three interested people in the seeded data. Moving the talk clears that audience clash. The owner can move a booking while the event is in Booking.
 
 ### Plan an afternoon
 
