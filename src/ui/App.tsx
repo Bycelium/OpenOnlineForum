@@ -43,13 +43,43 @@ function EventHeading({ event, zone, zoneControl }: { event: ForumEvent; zone: s
 
   return (
     <section className="forum-event-heading" aria-labelledby="event-title">
-      <h1 id="event-title">{event.title}</h1>
-      {event.description && <p className="forum-event-description">{event.description}</p>}
-      <ul className="forum-event-meta">
-        <li className="forum-phase">{phaseLabels[event.phase]}</li>
-        {dates && <li>{scheduled.length > 0 ? 'Example dates · ' : 'Proposed dates · '}{dates}</li>}
-        <li>{zoneControl ?? displayZone(zone)}</li>
-      </ul>
+      <div className="forum-event-content">
+        <h1 id="event-title">{event.title}</h1>
+        {event.description && <p className="forum-event-description">{event.description}</p>}
+        <ul className="forum-event-meta">
+          <li className="forum-phase">{phaseLabels[event.phase]}</li>
+          {dates && <li>{scheduled.length > 0 ? 'Example dates · ' : 'Proposed dates · '}{dates}</li>}
+          <li>{zoneControl ?? displayZone(zone)}</li>
+        </ul>
+      </div>
+      <svg className="forum-event-art" viewBox="0 0 406 257" preserveAspectRatio="xMaxYMid meet" aria-hidden="true" focusable="false">
+        <defs>
+          <pattern id="forum-event-grid" width="27" height="27" patternUnits="userSpaceOnUse">
+            <path d="M27 0H0v27" fill="none" stroke="#b8d4ed" strokeWidth=".6" opacity=".42" />
+          </pattern>
+        </defs>
+        <path d="M93 0h313v257H93Z" fill="url(#forum-event-grid)" />
+        <g fill="none" stroke="#c6def4" strokeWidth=".9">
+          <path d="M279 17v224M165 129h228M199 49l160 160M199 209 359 49" opacity=".65" />
+          <circle cx="279" cy="129" r="108" opacity=".65" />
+          <circle cx="279" cy="129" r="84" opacity=".64" />
+          <circle cx="279" cy="129" r="60" opacity=".58" />
+          <circle cx="279" cy="129" r="35" opacity=".65" />
+          <path d="m279 21 76 32 32 76-32 76-76 32-76-32-32-76 32-76Z" />
+          <path d="m279 45 59 143-143-59 143-59-59 143-59-143 143 59-143 59Z" opacity=".72" />
+        </g>
+        <g fill="#e5f1fc">
+          <circle cx="279" cy="129" r="5" />
+          <circle cx="279" cy="21" r="2.3" />
+          <circle cx="355" cy="53" r="2.3" />
+          <circle cx="387" cy="129" r="2.3" />
+          <circle cx="355" cy="205" r="2.3" />
+          <circle cx="279" cy="237" r="2.3" />
+          <circle cx="203" cy="205" r="2.3" />
+          <circle cx="171" cy="129" r="2.3" />
+          <circle cx="203" cy="53" r="2.3" />
+        </g>
+      </svg>
     </section>
   )
 }

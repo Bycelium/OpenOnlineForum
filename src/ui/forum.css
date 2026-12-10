@@ -123,7 +123,31 @@ textarea { resize: vertical; }
 .forum-picker-menu small { display: block; color: var(--muted); }
 .forum-picker-menu svg { flex: none; }
 
-.forum-event-heading { padding-block: clamp(1.25rem, 3vw, 2.5rem) clamp(.85rem, 2vw, 1.4rem); }
+.forum-event-heading {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  min-height: 16rem;
+  margin-block: clamp(.85rem, 2.5vw, 1.8rem) .55rem;
+  padding: clamp(1.15rem, 3.1vw, 2.2rem);
+  padding-inline-end: min(27%, 18rem);
+  overflow: hidden;
+  border-radius: .55rem;
+  background: var(--accent);
+  color: #fff;
+}
+
+.forum-event-art {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: min(42%, 25.375rem);
+  height: 100%;
+  pointer-events: none;
+}
+
+.forum-event-content { min-width: 0; }
 
 .forum-event-heading h1 {
   font-size: clamp(1.85rem, 4.1vw + .25rem, 3.25rem);
@@ -138,8 +162,8 @@ textarea { resize: vertical; }
 
 .forum-event-description {
   margin-block-start: .55rem;
-  max-width: 80ch;
-  color: var(--muted);
+  max-width: 66ch;
+  color: #e4eff9;
   font-size: clamp(.93rem, 1.25vw, 1.05rem);
 }
 
@@ -151,20 +175,22 @@ textarea { resize: vertical; }
   margin: .8rem 0 0;
   padding: 0;
   list-style: none;
-  color: var(--muted);
+  color: #dbe9f6;
   font-size: .86rem;
 }
 
 .forum-event-meta > li { min-width: 0; max-width: 100%; }
-.forum-phase { color: var(--accent); font-weight: 680; }
+.forum-phase { color: #fff; font-weight: 680; }
 
 .forum-timezone-control select {
   max-width: 100%;
   min-height: 1.9rem;
   padding: .2rem .35rem;
-  color: var(--muted);
+  color: var(--accent);
   font-size: inherit;
 }
+
+.forum-timezone-control select:focus-visible { outline-color: #e5f1fc; }
 
 .forum-nav {
   display: flex;
@@ -473,7 +499,14 @@ textarea { resize: vertical; }
   border: 0;
 }
 
+@media (max-width: 54rem) {
+  .forum-event-heading { padding-inline-end: clamp(1.15rem, 3.1vw, 2.2rem); }
+  .forum-event-art { opacity: .21; }
+}
+
 @media (max-width: 40rem) {
+  .forum-event-heading { min-height: auto; }
+  .forum-event-art { width: min(86%, 21rem); }
   .forum-filters { flex-direction: column; align-items: flex-start; }
   .forum-filter-fields { width: 100%; margin-inline-start: 0; }
   .forum-filter-fields > label:first-child { flex: 1; min-width: 7rem; }
