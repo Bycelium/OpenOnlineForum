@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { applyCommand, audienceForSlot, availabilityForInterval, bookingProblem } from '../src/core/actions.ts'
+import type { Command, ForumEvent, Format, Interval, Round, Session, Slot } from '../src/core/model.ts'
+import { checkInterval, overlaps, resolveWallTime, wallTime } from '../src/core/time.ts'
+
+const instant = (time: string, day = '14') => `2026-11-${day}T${time}:00.000Z`
+const range = (from: string, until: string, day?: string): Interval =>
+  ({ start: instant(from, day), end: instant(until, day) })
+const slot = (id: string, roomId = 'main', start = '15:00', end = '16:00', format: Format = 'talk'): Slot =>
+  ({ id, roomId, format, capacity: format === 'poster' ? 2 : 1, ...range(start, end) })
+const session = (id: string, ownerId: string, format: Format = 'talk'): Session =>
+  ({ id, ownerId, format, title: id, description: 'Session description', speakers: [], interested: [], comments: [] })
+const firstRound = (): Round => ({
+  blocks: [
+    { id: 'open', kind: 'opening', title: 'Welcome', ...range('14:45', '15:00') },
+    { id: 'close', kind: 'closing', title: 'Conclusion', ...range('16:00', '16:15') },
+  ],
+  slots: [slot('first'), slot('second', 'east'), slot('posters', 'hall', '15:00', '16:00', 'poster')],
+})
+function gathering(): ForumEvent {
+  return {
+    id: 'forum', title: 'Forum', description: '', timezone: 'UTC', organizerIds: ['organizer'],
+    meetingUrl: '', phase: 'gathering',
+    windows: [{ id: 'saturday', label: 'Saturday', ...range('14:00', '18:00') }],
+    availability: [], sessions: [session('a', 'amy'), session('b', 'ben'), session('c', 'clara')],
+    rooms: [
+      { id: 'main', name: 'Main', kind: 'room', formats: ['talk', 'panel'], destination: '' },
+      { id: 'east', name: 'East', kind: 'room', formats: ['talk'], destination: '' },
+      { id: 'hall', name: 'Poster hall', kind: 'poster-hall', formats: ['poster'], destination: '' },
+    ],
+    published: { slots: [], blocks: [] }, draft: { slots: [], blocks: [] }, bookings: [],
+  }
+}
+const organize = (event: ForumEvent, command: Command) => applyCommand(event, 'organizer', command)
+function booking(): ForumEvent {
+  const planning = organize(gathering(), { type: 'begin-planning' })
+  const draft = organize(planning, { type: 'draft', round: firstRound() })
+  return organize(draft, { type: 'publish' })
+}
+
+test('participant commands bind ownership, interest and discussion to the current identity', () => {
+  const original = gathering()
+  const submit: Command = { type: 'submit', title: '  Open maps ', description: 'Field notes', format: 'workshop',
+    speakers: ['amy', 'ben', 'ben'] }
+  assert.throws(() => applyCommand(original, null, submit), /Sign in/)
+  const submitted = applyCommand(original, 'amy', submit)
+  const added = submitted.sessions.at(-1)!
+  assert.equal(added.title, 'Open maps')
+  assert.equal(added.ownerId, 'amy')
+  assert.deepEqual(added.speakers, ['ben'])
+  assert.equal(original.sessions.length, 3)
+  const cmd = { type: 'interest', sessionId: added.id } as const
+  const interested = applyCommand(submitted, 'clara', cmd)
+  assert.deepEqual(interested.sessions.at(-1)!.interested, ['clara'])
+  assert.deepEqual(applyCommand(interested, 'clara', cmd).sessions.at(-1)!.interested, [])
+  const discussed = applyCommand(interested, 'ben', { type: 'comment', sessionId: added.id, text: '   Count me in   ' })
+  assert.equal(discussed.sessions.at(-1)!.comments[0].personId, 'ben')
+  assert.equal(discussed.sessions.at(-1)!.comments[0].text, 'Count me in')
+  assert.throws(() => applyCommand(original, 'amy', { type: 'begin-planning' }), /organizer/)
+  assert.throws(() => applyCommand(original, 'amy', { type: 'comment', sessionId: 'foreign', text: 'hello' }), /event/)
+})
+
+test('votes distinguish full, partial, unavailable and unknown across windows and midnight', () => {
+  let event = gathering()
+  const midnight = instant('00:00', '15')
+  const target = { start: instant('23:45'), end: instant('00:15', '15') }
+  const windows = [
+    { id: 'late', label: 'Late', start: instant('23:30'), end: midnight },
+    { id: 'early', label: 'Early', start: midnight, end: instant('00:30', '15') },
+  ]
+  for (const window of windows) event = organize(event, { type: 'window', window })
+  for (const window of windows) {
+    event = applyCommand(event, 'amy', { type: 'vote', windowId: window.id, ranges: [window] })
+    event = applyCommand(event, 'ben', { type: 'vote', windowId: window.id, ranges: [] })
+  }
+  event = applyCommand(event, 'clara', { type: 'vote', windowId: 'late', ranges: [windows[0]] })
+  assert.deepEqual(availabilityForInterval(event, target, ['amy', 'amy', 'ben', 'clara', 'dia']),
+    { full: 1, partial: 1, unavailable: 1, unknown: 1 })
+  event = applyCommand(event, 'clara', { type: 'vote', windowId: 'late', ranges: [] })
+  assert.deepEqual(availabilityForInterval(event, target, ['clara']), { full: 0, partial: 0, unavailable: 0, unknown: 1 })
+  assert.throws(() => applyCommand(event, 'amy', { type: 'vote', windowId: 'late', ranges: [target] }), /within/)
+  assert.throws(() => applyCommand(event, 'amy', { type: 'vote', windowId: 'late',
+    ranges: [{ start: instant('23:46'), end: midnight }] }), /15-minute/)
+  assert.equal(overlaps({ start: target.end, end: instant('00:30', '15') }, target), false)
+})
+
+test('wall-time conversion handles a clock gap, both repeated instants, and fractional offsets', () => {
+  assert.deepEqual(resolveWallTime('2026-03-08T02:15', 'America/New_York'), [])
+  assert.deepEqual(resolveWallTime('2026-11-01T01:30', 'America/New_York'),
+    ['2026-11-01T05:30:00.000Z', '2026-11-01T06:30:00.000Z'])
+  assert.deepEqual(resolveWallTime('2026-04-05T01:45', 'Australia/Lord_Howe'),
+    ['2026-04-04T14:45:00.000Z', '2026-04-04T15:15:00.000Z'])
+  assert.equal(wallTime(instant('23:45'), 'Asia/Kathmandu'), '2026-11-15T05:30')
+  assert.deepEqual(resolveWallTime('2026-02-30T00:00', 'UTC'), [])
+  assert.throws(() => checkInterval({ start: '2026-11-14T15:00', end: instant('16:00') }), /exact instants/)
+})
+
+test('publishing validates room compatibility, capacity, global boundaries and room contention atomically', () => {
+  const planning = organize(gathering(), { type: 'begin-planning' })
+  const candidate = firstRound()
+  const save = (round: Round) => organize(planning, { type: 'draft', round })
+  assert.equal(save(candidate).published.slots.length, 0)
+  assert.throws(() => save({ ...candidate, slots: [slot('bad', 'hall')] }), /support/)
+  assert.throws(() => save({ ...candidate, slots: [{ ...slot('bad'), capacity: 2 }] }), /one session/)
+  const publish = (round: Round) => organize(save(round), { type: 'publish' })
+  assert.throws(() => publish({ ...candidate, blocks: candidate.blocks.slice(0,1) }), /opening and one closing/)
+  assert.throws(() => publish({ ...candidate, slots: [slot('clash', 'main', '14:45', '15:15')] }), /Global block/)
+  assert.throws(() => publish({ ...candidate, slots: [...candidate.slots, slot('duplicate room')] }), /same room/)
+  const withBreak = structuredClone(candidate)
+  withBreak.blocks.push({ ...range('16:15', '16:30'), id: 'break', kind: 'break', title: 'Break' })
+  assert.throws(() => publish(withBreak), /closing must come last/)
+  assert.equal(publish(candidate).phase, 'booking')
+})
+
+test('booking enforces ownership, published capacity and co-presenter overlap, including atomic moves', () => {
+  let event = booking()
+  event.sessions[0].speakers = ['clara']
+  event = applyCommand(event, 'amy', { type: 'book', sessionId: 'a', slotId: 'first' })
+  assert.match(bookingProblem(event, 'clara', 'c', 'second')!, /presenter/)
+  assert.match(bookingProblem(event, 'ben', 'b', 'first')!, /full/)
+  assert.match(bookingProblem(event, 'ben', 'a', 'second')!, /owner/)
+  assert.match(bookingProblem(event, 'amy', 'a', 'posters')!, /format/)
+  event = applyCommand(event, 'amy', { type: 'book', sessionId: 'a', slotId: 'second' })
+  event = applyCommand(event, 'ben', { type: 'book', sessionId: 'b', slotId: 'first' })
+  assert.throws(() => applyCommand(event, 'amy', { type: 'book', sessionId: 'a', slotId: 'first' }), /full/)
+  assert.equal(event.bookings.find(b => b.sessionId === 'a')!.slotId, 'second')
+  assert.throws(() => applyCommand(event, 'organizer', { type: 'release', sessionId: 'a' }), /owner/)
+  event = applyCommand(event, 'amy', { type: 'release', sessionId: 'a' })
+  assert.equal(event.bookings.length, 1)
+})
+
+test('poster capacity counts claims and shared audience is unique across parallel sessions', () => {
+  let event = booking()
+  for (const id of ['dan', 'eve', 'fay']) event.sessions.push(session(id, id, 'poster'))
+  for (const id of ['dan', 'eve']) event = applyCommand(event, id, { type: 'book', sessionId: id, slotId: 'posters' })
+  assert.match(bookingProblem(event, 'fay', 'fay', 'posters')!, /full/)
+  for (const [id, people] of [['a', ['kim','lee']], ['dan', ['kim']], ['eve', ['kim','lee']]] as const) {
+    for (const person of people) event = applyCommand(event, person, { type: 'interest', sessionId: id })
+  }
+  const result = audienceForSlot(event, 'a', 'first')
+  assert.equal(result.unknown, 2)
+  assert.equal(result.clashing, 2)
+  assert.deepEqual(result.conflicts, [{ sessionId: 'dan', title: 'dan', count: 1 }, { sessionId: 'eve', title: 'eve', count: 2 }])
+})
+
+test('additional capacity publishes together, preserves bookings, and moves closing to the final day', () => {
+  const initial = booking()
+  let event = organize(initial, { type: 'begin-extension' })
+  event = applyCommand(event, 'amy', { type: 'book', sessionId: 'a', slotId: 'first' })
+  event = organize(event, { type: 'window', window: { id: 'extra', label: 'Sunday', ...range('12:00', '15:00', '15') } })
+  const extra = { ...slot('extra'), ...range('12:00', '13:00', '15') }
+  event = organize(event, { type: 'draft', round: { slots: [extra], blocks: [] } })
+  assert.match(bookingProblem(event, 'ben', 'b', extra.id)!, /published/)
+  assert.deepEqual(event.published.blocks, initial.published.blocks)
+  const next = organize(event, { type: 'publish' })
+  assert.deepEqual(next.bookings, event.bookings)
+  assert.deepEqual(next.draft, { slots: [], blocks: [] })
+  assert.equal(next.published.blocks.find(b => b.id === 'close')!.end, instant('13:15', '15'))
+  assert.equal(bookingProblem(next, 'ben', 'b', extra.id), null)
+})
+
+test('an empty capacity round can end without changing bookings or discarding proposed windows', () => {
+  let event = organize(booking(), { type: 'begin-extension' })
+  event = applyCommand(event, 'amy', { type: 'book', sessionId: 'a', slotId: 'first' })
+  event = organize(event, { type: 'window', window: { id: 'next', label: 'Next window', ...range('12:00', '15:00', '15') } })
+  const end = { type: 'end-empty-extension' } as const
+  assert.throws(() => applyCommand(event, 'amy', end), /organizer/)
+  const withDraft = organize(event, { type: 'draft', round: { slots: [{ ...slot('extra'), ...range('12:00', '13:00', '15') }], blocks: [] } })
+  assert.throws(() => organize(withDraft, end), /Remove the draft programme items/)
+  assert.deepEqual(organize(event, end), { ...event, phase: 'booking' })
+})
+
+test('freeze requires the common meeting URL and mapped rooms, then locks programme changes', () => {
+  let event = booking()
+  assert.throws(() => organize(event, { type: 'freeze' }), /URL/)
+  assert.throws(() => organize(event, { type: 'meeting', url: 'javascript:alert(1)' }), /HTTP/)
+  event = organize(event, { type: 'meeting', url: 'https://example.org/forum' })
+  assert.throws(() => organize(event, { type: 'freeze' }), /Main/)
+  for (const room of event.rooms) event = organize(event, { type: 'map-room', roomId: room.id, destination: room.name })
+  event = organize(event, { type: 'freeze' })
+  assert.equal(event.phase, 'live')
+  assert.throws(() => organize(event, { type: 'begin-extension' }), /phase/)
+  assert.throws(() => applyCommand(event, 'amy', { type: 'interest', sessionId: 'a' }), /phase/)
+  assert.match(bookingProblem(event, 'amy', 'a', 'first')!, /closed/)
+})
+
+test('freeze requires the configured main room for plenaries even without its own slots', () => {
+  const booked = booking()
+  const posterOnly = { ...booked, published: { ...booked.published, slots: booked.published.slots.filter(s => s.format === 'poster') } }
+  let event = organize(posterOnly, { type: 'meeting', url: 'https://example.org/forum' })
+  event = organize(event, { type: 'map-room', roomId: 'hall', destination: 'Poster gallery' })
+  assert.throws(() => organize(event, { type: 'freeze' }), /Main/)
+  const withMain = organize(event, { type: 'map-room', roomId: 'main', destination: 'Main stage' })
+  assert.equal(organize(withMain, { type: 'freeze' }).phase, 'live')
+
+  const posterHall = event.rooms.find(room => room.id === 'hall')!
+  const planning = organize({ ...gathering(), rooms: [posterHall] }, { type: 'begin-planning' })
+  const draft = organize(planning, { type: 'draft', round: posterOnly.published })
+  const published = organize(draft, { type: 'publish' })
+  const venueReady = organize(published, { type: 'meeting', url: event.meetingUrl })
+  assert.equal(organize(venueReady, { type: 'freeze' }).phase, 'live')
+})
+
+test('freeze rejects overlapping bookings mapped to the same breakout destination across logical rooms', () => {
+  let event = organize(booking(), { type: 'meeting', url: 'https://example.org/forum' })
+  for (const room of event.rooms) {
+    const destination = room.id === 'east' ? 'north wing' : 'North Wing'
+    event = organize(event, { type: 'map-room', roomId: room.id, destination })
+  }
+  event = applyCommand(event, 'amy', { type: 'book', sessionId: 'a', slotId: 'first' })
+  event = applyCommand(event, 'ben', { type: 'book', sessionId: 'b', slotId: 'second' })
+  assert.throws(() => organize(event, { type: 'freeze' }), /North Wing/)
+  event = organize(event, { type: 'map-room', roomId: 'east', destination: 'East Wing' })
+  assert.equal(organize(event, { type: 'freeze' }).phase, 'live')
+})

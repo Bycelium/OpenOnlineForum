@@ -1,0 +1,55 @@
+# Agent guide
+
+## Entry points
+
+The browser starts at `index.html`, which mounts `src/main.tsx` into `#root`.
+
+`src/main.tsx` wires the seed data to `BrowserConferenceRepository` and `BrowserIdentityProvider`, then provides them through `ForumContext`. `src/app/useForum.ts` selects the event and actor, persists commands, and turns errors into UI messages.
+
+The user-facing shell lives in `src/ui/App.tsx`. Its three panels are `src/ui/Programme.tsx`, `src/ui/Availability.tsx`, and `src/ui/Organizer.tsx`. Session dialogs and profile creation live in `src/ui/Session.tsx`.
+
+Domain rules belong in `src/core/actions.ts`. Shared types live in `src/core/model.ts`. Wall-clock conversion, quarter-hour validation, interval containment, and overlap checks live in `src/core/time.ts`. Seed scenarios are in `src/data/seed.ts`. Browser and in-memory adapters are in `src/data/repository.ts`.
+
+## Phase invariants
+
+Events move through Gathering, Planning, Booking, Extension, and Live.
+
+- Gathering accepts proposals, interests, comments, availability votes, windows, and rooms. An organizer needs at least one window to start planning.
+- Planning accepts programme drafts. Every item must fit inside a proposed window and use a unique ID. Slots must use a known room and compatible format. Blocks such as openings, breaks, plenaries, and closings do not have rooms. A publishable draft has at least one slot, exactly one opening, exactly one closing, no global-block overlap, no same-room slot overlap, and the opening before every item with the closing after every item. The first standard room is the plenary location. The Programme view labels plenaries as `Main stage` when no standard room exists.
+- Booking exposes published slots to session owners. Owners can book or move only their own sessions. Formats must match, capacities apply, and presenters cannot overlap themselves across bookings. Participants can add or remove interest until the event becomes Live.
+- Extension lets an organizer add a window and draft another capacity round. Publishing preserves existing bookings and can move the closing later when the new programme extends the event. When the draft is empty, the Organizer UI offers `End empty round`, which returns the event to Booking through the `end-empty-extension` command. A non-empty extension must be published or its draft items removed first.
+- Live follows Open conference. A valid HTTP or HTTPS meeting link and a destination for every room used by a published slot are required. The first standard room also needs a destination because it hosts plenaries. Booked simultaneous sessions in different logical rooms cannot share a destination, compared case-insensitively. Multiple posters can share one poster-hall slot because that is one logical room with poster capacity. Live closes proposals, availability, booking, and programme changes.
+
+Organizing commands also require the current profile to appear in the event's `organizerIds`. The seeded organizer for Open Science Assembly is Asha. Community Data Roundtable has Asha and Rafael.
+
+## Time and timezone rules
+
+Stored times are instants with an explicit `Z` or numeric offset. Valid intervals start and end on 15-minute boundaries and must have a positive duration. Organizer date fields are entered as wall time in the event timezone and converted to instants. The conversion handles nonexistent clock times, repeated times during a clock change, and fractional offsets.
+
+The event has a canonical timezone. The Programme and Availability panels can display event time or the browser's local timezone. The display choice does not change stored instants or validation. Use `wallTime`, `resolveWallTime`, `formatTime`, and `formatDate` from `src/core/time.ts` instead of hand-built timezone math.
+
+## Adapters, permissions, and local limits
+
+`BrowserConferenceRepository` stores one JSON snapshot in `localStorage` under `open-online-forum.conferences.v1`. It validates the saved shape before use and uses `navigator.locks` when available. `BrowserIdentityProvider` stores the selected profile ID under `open-online-forum.identity.v1`. `MemoryConferenceRepository` is the adapter used by repository tests.
+
+The browser adapter is shared only between tabs in the same browser storage area. The `storage` event refreshes another tab, while the app has no server synchronization, authentication, authorization service, conflict resolution, or durable multi-user backend. The local profile form validates an ATproto-style handle and creates a local profile. It does not resolve or publish an ATproto identity.
+
+Keep permission checks in `applyCommand`. UI affordances can hide actions, but the core must enforce actor sign-in, session ownership, organizer membership, phase availability, room compatibility, capacity, and presenter conflicts.
+
+## Checks
+
+Run the repository's checks from the project root.
+
+```sh
+pnpm check
+pnpm test
+pnpm build
+```
+
+`tests/core.test.ts` covers identity-bound commands, availability categories, timezone edge cases, programme validation, booking ownership and conflicts, extension rounds, and freezing. `tests/repository.test.ts` covers cloning, failed updates, concurrent browser adapters, invalid saved data, and identity persistence. Add a core test when changing a rule. Add a repository test when changing persistence or validation.
+
+## A practical change recipe
+
+Trace one booking from the [`Move here` button](../../src/ui/Session.tsx) through the [`dispatch` function](../../src/app/useForum.ts), the [`book` branch](../../src/core/actions.ts), and [`BrowserConferenceRepository.update`](../../src/data/repository.ts). The updated event returns through the hook and renders in [`Programme`](../../src/ui/Programme.tsx) and the session dialog.
+
+Before changing booking behavior, add or update a focused case in `tests/core.test.ts`. Run `pnpm test` and `pnpm check`. Then run `pnpm build` and exercise the matching control in the browser. Persistence changes also need a case in `tests/repository.test.ts`.
