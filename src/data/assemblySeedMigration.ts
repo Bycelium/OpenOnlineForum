@@ -35,6 +35,12 @@ const originalAssembly = {
       description: 'Work in small groups to design a workable handoff checklist for a real research dataset, covering consent, documentation, maintenance, and access.',
     },
   ],
+  rooms: [
+    { id: 'assembly-room', name: 'Assembly Room' },
+    { id: 'field-station', name: 'Field Station' },
+    { id: 'methods-lab', name: 'Methods Lab' },
+    { id: 'poster-gallery', name: 'Poster Gallery' },
+  ],
   blocks: [
     { id: 'opening', kind: 'opening', title: 'Opening plenary' },
     { id: 'closing', kind: 'closing', title: 'Closing plenary' },
@@ -69,6 +75,12 @@ export function refreshAssemblyDefaults(saved: ForumEvent[], seed: ForumEvent[])
       const newComment = replacement.comments.find(item => item.id === originalComment.id)
       if (comment?.text === originalComment.text && newComment) comment.text = newComment.text
     }
+  }
+
+  for (const original of originalAssembly.rooms) {
+    const room = assembly.rooms.find(item => item.id === original.id)
+    const replacement = current.rooms.find(item => item.id === original.id)
+    if (room?.name === original.name && replacement) room.name = replacement.name
   }
 
   for (const original of originalAssembly.blocks) {

@@ -75,10 +75,10 @@ const assembly: ForumEvent = {
   ],
   sessions,
   rooms: [
-    { id: 'assembly-room', name: 'Assembly Room', kind: 'room', formats: ['talk', 'panel'], destination: 'Main stage' },
-    { id: 'field-station', name: 'Field Station', kind: 'room', formats: ['panel', 'workshop'], destination: 'Breakout room 1' },
-    { id: 'methods-lab', name: 'Methods Lab', kind: 'room', formats: ['talk', 'workshop'], destination: 'Breakout room 2' },
-    { id: 'poster-gallery', name: 'Poster Gallery', kind: 'poster-hall', formats: ['poster'], destination: 'Breakout hall' },
+    { id: 'assembly-room', name: 'Main', kind: 'room', formats: ['talk', 'panel'], destination: 'Main stage' },
+    { id: 'field-station', name: 'Panel 1', kind: 'room', formats: ['panel', 'workshop'], destination: 'Breakout room 1' },
+    { id: 'methods-lab', name: 'Panel 2', kind: 'room', formats: ['talk', 'workshop'], destination: 'Breakout room 2' },
+    { id: 'poster-gallery', name: 'Panel 3', kind: 'poster-hall', formats: ['poster'], destination: 'Breakout hall' },
   ],
   published: {
     blocks: [

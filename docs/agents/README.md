@@ -34,7 +34,7 @@ Participant Availability and the Organizer heatmap use the shared weekly grid in
 
 ## Adapters, permissions, and local limits
 
-`BrowserConferenceRepository` stores one JSON snapshot in `localStorage` under `open-online-forum.conferences.v1`. It validates the saved shape before use and uses `navigator.locks` when available. `BrowserIdentityProvider` stores the selected profile ID under `open-online-forum.identity.v1`. `MemoryConferenceRepository` is the adapter used by repository tests.
+`BrowserConferenceRepository` stores one JSON snapshot in `localStorage` under `open-online-forum.conferences.v1`. It validates the saved shape before use and uses `navigator.locks` when available. Saved flagship room labels that match their original defaults are refreshed by room ID when read. The next save persists the refreshed labels. Custom labels, room assignments, and venue destinations are preserved. `BrowserIdentityProvider` stores the selected profile ID under `open-online-forum.identity.v1`. `MemoryConferenceRepository` is the adapter used by repository tests.
 
 The browser adapter is shared only between tabs in the same browser storage area. The `storage` event refreshes another tab, while the app has no server synchronization, authentication, authorization service, conflict resolution, or durable multi-user backend. The local profile form validates an ATproto-style handle and creates a local profile. It does not resolve or publish an ATproto identity.
 

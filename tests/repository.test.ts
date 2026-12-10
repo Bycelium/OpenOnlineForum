@@ -111,6 +111,38 @@ test('saved Assembly snapshots refresh original copy while preserving participan
   assert.deepEqual(new BrowserConferenceRepository(storage, demoSeed).read(), expected)
 })
 
+test('saved flagship rooms refresh their original labels and preserve custom room data', async () => {
+  const storage = new TestStorage()
+  const key = 'open-online-forum.conferences.v1'
+  const repo = new BrowserConferenceRepository(storage, demoSeed)
+  const expected = repo.read()
+  const [assembly] = expected.events
+  assert.deepEqual(assembly.rooms.map(({ id, name }) => [id, name]), [
+    ['assembly-room', 'Main'], ['field-station', 'Panel 1'],
+    ['methods-lab', 'Panel 2'], ['poster-gallery', 'Panel 3'],
+  ])
+  assembly.rooms[0].destination = 'Custom venue room'
+  assembly.draft.slots.push({ ...assembly.published.slots[0], id: 'local-draft' })
+  assembly.bookings[0].slotId = 'talk-later'
+
+  const legacy = structuredClone(expected)
+  const [savedAssembly] = legacy.events
+  savedAssembly.rooms[0].name = 'Assembly Room'
+  savedAssembly.rooms[1].name = 'Field Station'
+  savedAssembly.rooms[2].name = 'Methods Lab'
+  savedAssembly.rooms[3].name = 'Poster Gallery'
+  storage.setItem(key, JSON.stringify(legacy))
+  assert.deepEqual(repo.read(), expected)
+  assert.equal(storage.getItem(key), JSON.stringify(legacy))
+
+  savedAssembly.rooms[1].name = 'Working Group Room'
+  assembly.rooms[1].name = 'Working Group Room'
+  storage.setItem(key, JSON.stringify(legacy))
+  assert.deepEqual(repo.read(), expected)
+  await repo.update(add('visitor'))
+  assert.deepEqual(JSON.parse(storage.getItem(key)!), add('visitor')(expected))
+})
+
 test('legacy event timezones leave saved instants and participant changes intact', async () => {
   const storage = new TestStorage()
   const key = 'open-online-forum.conferences.v1'
