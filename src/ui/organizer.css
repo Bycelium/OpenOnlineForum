@@ -23,18 +23,6 @@
   color: var(--scheduler-muted);
 }
 
-.scheduler-visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 .organizer-section {
   display: grid;
   gap: .85rem;
@@ -152,31 +140,18 @@ button.organizer-text-button:hover:not(:disabled) { text-decoration-thickness: 2
 }
 .scheduler-panel input[type='checkbox'] { accent-color: var(--scheduler-blue); margin: 0; }
 
-.organizer-heatmap-select { max-width: min(100%, 26rem); }
-.organizer-heatmap { display: flex; gap: .25rem; overflow-x: auto; padding: .23rem .22rem .45rem; }
-.organizer-heatmap-unit { display: grid; justify-items: center; gap: .2rem; flex: 0 0 auto; }
-button.organizer-heatmap-cell {
-  display: grid;
-  place-items: center;
-  min-width: 2.5rem;
-  width: 100%;
-  min-height: 2.5rem;
-  padding: .2rem;
-  border: 1px solid var(--scheduler-control-line);
-  border-radius: .2rem;
-  background: var(--scheduler-page);
-  color: var(--scheduler-blue);
-  font: inherit;
-  font-weight: 650;
-  cursor: pointer;
+.organizer-heatmap-quarter { font-weight: 650; }
+.availability-week-cell.organizer-heatmap-quarter[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--scheduler-blue);
 }
-button.organizer-heatmap-cell.intensity-1 { background: color-mix(in srgb, var(--scheduler-blue) 8%, var(--scheduler-page)); }
-button.organizer-heatmap-cell.intensity-2 { background: color-mix(in srgb, var(--scheduler-blue) 22%, var(--scheduler-page)); }
-button.organizer-heatmap-cell.intensity-3 { background: color-mix(in srgb, var(--scheduler-blue) 36%, var(--scheduler-page)); }
-button.organizer-heatmap-cell.intensity-4 { background: var(--scheduler-blue); color: var(--scheduler-page); }
-button.organizer-heatmap-cell[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--scheduler-blue); }
-.organizer-heatmap-time { padding-inline: .15rem; color: var(--scheduler-muted); font-size: .75rem; white-space: nowrap; }
-.organizer-heatmap-detail { display: flex; align-items: center; gap: .25rem 1rem; flex-wrap: wrap; color: var(--scheduler-muted); font-size: .88rem; }
+.organizer-heatmap-detail {
+  display: flex;
+  align-items: center;
+  gap: .25rem 1rem;
+  flex-wrap: wrap;
+  color: var(--scheduler-muted);
+  font-size: .88rem;
+}
 .organizer-heatmap-detail strong { color: var(--scheduler-ink); }
 
 .organizer-venue-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .6rem; }
@@ -184,5 +159,4 @@ button.organizer-heatmap-cell[aria-pressed='true'] { box-shadow: 0 0 0 2px var(-
 
 @media (max-width: 550px) {
   .organizer-form-grid { grid-template-columns: minmax(0, 1fr); }
-  .organizer-heatmap-select { width: 100%; }
 }

@@ -1,5 +1,5 @@
 import { formats } from './model.ts'
-import type { Availability, AvailabilityEdit, Command, Format, ForumEvent, Interval, Phase, Round, Session, Slot } from './model.ts'
+import type { AvailabilityEdit, Command, Format, ForumEvent, Interval, Phase, Round, Session, Slot } from './model.ts'
 import { checkInterval, contains, mergeIntervals, overlaps } from './time.ts'
 
 function requireValue(condition: unknown, message: string): asserts condition {
@@ -217,17 +217,19 @@ export function applyCommand(event: ForumEvent, actorId: string | null, command:
     }
     case 'vote': {
       allowedPhase(event, 'gathering', 'planning', 'booking', 'extension')
-      const window = event.windows.find(w => w.id === command.windowId)
-      requireValue(window, 'Choose a proposed time window.')
-      for (const range of command.ranges) {
-        checkInterval(range)
-        requireValue(contains(window, range), 'Availability must stay within the proposed window.')
-      }
-      const isResponse = (vote: Availability) => vote.personId === actorId && vote.windowId === window.id
-      const previous = event.availability.find(isResponse)
-      const ranges = applyAvailabilityEdit(previous?.ranges ?? [], command)
-      const availability = event.availability.filter(vote => !isResponse(vote))
-      availability.push({ personId: actorId, windowId: window.id, ranges })
+      const windowIds = new Set(command.edits.map(edit => edit.windowId))
+      requireValue(windowIds.size === command.edits.length && windowIds.size > 0, 'Choose distinct proposed time windows.')
+      const responses = command.edits.map(({ windowId, ranges }) => {
+        const window = event.windows.find(w => w.id === windowId)
+        requireValue(window, 'Choose a proposed time window.')
+        for (const range of ranges) {
+          checkInterval(range)
+          requireValue(contains(window, range), 'Availability must stay within the proposed window.')
+        }
+        const previous = event.availability.find(vote => vote.personId === actorId && vote.windowId === windowId)
+        return { personId: actorId, windowId, ranges: applyAvailabilityEdit(previous?.ranges ?? [], { ranges, available: command.available }) }
+      })
+      const availability = event.availability.filter(vote => vote.personId !== actorId || !windowIds.has(vote.windowId)).concat(responses)
       return { ...event, availability }
     }
     case 'book': {

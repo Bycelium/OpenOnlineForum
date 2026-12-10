@@ -1,0 +1,45 @@
+:is(.availability-week-cell, .availability-heatmap-legend span)[data-intensity] {
+  background: #f0f4f8;
+  color: #253851;
+}
+
+:is(.availability-week-cell, .availability-heatmap-legend span)[data-intensity='0'][data-answered='false'] {
+  background: repeating-linear-gradient(135deg, #f8fafc 0 4px, #e8eef5 4px 5px);
+}
+
+:is(.availability-week-cell, .availability-heatmap-legend span)[data-intensity='1'] { background: #dbeaf9; }
+:is(.availability-week-cell, .availability-heatmap-legend span)[data-intensity='2'] { background: #acceed; }
+:is(.availability-week-cell, .availability-heatmap-legend span)[data-intensity='3'] { background: #6fa5d8; }
+:is(.availability-week-cell, .availability-heatmap-legend span)[data-intensity='4'] { background: #2c6499; color: #fff; }
+
+.availability-heatmap-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem .9rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: .78rem;
+}
+
+.availability-heatmap-legend li {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .18rem;
+}
+
+.availability-heatmap-legend li:not(.availability-heatmap-scale) { gap: .35rem; }
+
+.availability-heatmap-legend span {
+  display: inline-block;
+  width: .85rem;
+  height: .75rem;
+  border: 1px solid #9cb3cc;
+  border-radius: .13rem;
+}
+
+.availability-heatmap-scale span:first-of-type { margin-inline-start: .15rem; }
+.availability-heatmap-scale span:last-of-type { margin-inline-end: .15rem; }

@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { availabilityForInterval, mainRoom, roomsRequiringDestinations } from '../core/actions'
+import { mainRoom, roomsRequiringDestinations } from '../core/actions'
 import { formats } from '../core/model'
 import type { ForumEvent, Format, GlobalBlock, Room, Slot } from '../core/model'
 import { conferenceTimeZone, contains, formatDate, formatTime, parseUtcDateTime } from '../core/time'
-import { boundaryLabels, intervalBoundaries, intervalLabel } from './availabilityTime'
+import { availabilityCountLabel } from './AvailabilityHeatmap'
+import { AvailabilityWeekCalendar, AvailabilityWeekCell, AvailabilityWeekGrid } from './AvailabilityWeekCalendar'
+import type { AvailabilityWeek } from './AvailabilityWeekCalendar'
+import { availabilityParticipantIds, boundaryLabels, intervalBoundaries, intervalLabel } from './availabilityTime'
 import type { ForumPanelProps } from './props'
 import './organizer.css'
 
@@ -99,57 +102,73 @@ function ProposedWindows({ event, dispatch }: { event: ForumEvent; dispatch: Dis
   )
 }
 
+function OrganizerAvailabilityWeek({ week, onSelect }: {
+  week: AvailabilityWeek
+  onSelect?: (time: SelectedTime) => void
+}) {
+  const [selectedStart, setSelectedStart] = useState('')
+  const [selectedWindow, setSelectedWindow] = useState('')
+  const active = week.days.flatMap((day) => day.slots).find((quarter) => quarter.start === selectedStart)
+  const windows = active ? week.windows.filter((window) => active.windowIds.includes(window.id)) : []
+  const windowId = windows.find((window) => window.id === selectedWindow)?.id ?? windows[0]?.id
+
+  return (
+    <>
+      <AvailabilityWeekGrid week={week}>
+        <div className="availability-week-days">
+          {week.days.map((day) => (
+            <div key={day.date} className="availability-week-day">
+              {day.slots.map((quarter) => (
+                <AvailabilityWeekCell key={quarter.start} quarter={quarter} zone={conferenceTimeZone}
+                  aria-pressed={quarter.start === selectedStart}
+                  className="organizer-heatmap-quarter"
+                  onClick={() => {
+                    setSelectedStart(quarter.start === selectedStart ? '' : quarter.start)
+                    setSelectedWindow('')
+                  }}>
+                  {quarter.counts.full}
+                </AvailabilityWeekCell>
+              ))}
+            </div>
+          ))}
+        </div>
+      </AvailabilityWeekGrid>
+      <div className="organizer-heatmap-detail">
+        <div role="status">
+          {active && <><strong>{intervalLabel(active, conferenceTimeZone)} · UTC</strong> · {availabilityCountLabel(active.counts)}</>}
+        </div>
+        {active && onSelect && windowId && (
+          <div className="organizer-actions">
+            {windows.length > 1 && (
+              <label className="organizer-field">
+                <span>Proposed window for this time</span>
+                <select value={windowId} onChange={(change) => setSelectedWindow(change.currentTarget.value)}>
+                  {windows.map((window) => <option key={window.id} value={window.id}>{window.label}</option>)}
+                </select>
+              </label>
+            )}
+            <button type="button" className="organizer-text-button" onClick={() => onSelect({ windowId, start: active.start, end: active.end })}>Use this time</button>
+          </div>
+        )}
+      </div>
+    </>
+  )
+}
+
 function AvailabilityHeatmap({ event, participantIds, onSelect }: {
   event: ForumEvent
   participantIds: string[]
   onSelect?: (time: SelectedTime) => void
 }) {
-  const windows = orderedWindows(event)
-  const [windowId, setWindowId] = useState('')
-  const [selectedStart, setSelectedStart] = useState('')
-  const window = windows.find((item) => item.id === windowId) ?? windows[0]
-  if (!window) return null
-  const boundaries = intervalBoundaries(window)
-  const labels = boundaryLabels(boundaries, conferenceTimeZone)
-  const cells = boundaries.slice(0, -1).map((start, index) => {
-    const end = boundaries[index + 1]
-    return { start, end, label: labels[index], counts: availabilityForInterval(event, { start, end }, participantIds) }
-  })
-  const active = cells.find((cell) => cell.start === selectedStart)
-  const respondents = new Set(event.availability.filter((vote) => vote.windowId === window.id).map((vote) => vote.personId)).size
-
+  if (event.windows.length === 0) return null
   return (
     <section className="organizer-section" aria-labelledby="heatmap-heading">
       <div className="organizer-section-heading">
-        <div>
-          <h2 id="heatmap-heading">Availability heatmap</h2>
-          <p>{respondents} / {participantIds.length} responded</p>
-        </div>
-        {windows.length > 1 ? <label className="organizer-field organizer-heatmap-select">
-          <span className="scheduler-visually-hidden">Window to inspect</span>
-          <select value={window.id} onChange={(change) => { setWindowId(change.target.value); setSelectedStart('') }}>
-            {windows.map((item) => <option key={item.id} value={item.id}>{item.label} · {intervalLabel(item, conferenceTimeZone)}</option>)}
-          </select>
-        </label> : <p>{intervalLabel(window, conferenceTimeZone)}</p>}
+        <h2 id="heatmap-heading">Availability heatmap</h2>
       </div>
-      <div className="organizer-heatmap" role="group" aria-label={`15-minute availability for ${window.label}`}>
-        {cells.map(({ start, end, label, counts }) => {
-          const intensity = counts.full === 0 ? 0 : Math.ceil(counts.full / Math.max(1, participantIds.length) * 4)
-          const description = `${intervalLabel({ start, end }, conferenceTimeZone)}. ${counts.full} available, ${counts.unavailable} unavailable, ${counts.unknown} unanswered.`
-          return (
-            <div key={start} className="organizer-heatmap-unit">
-              <button type="button" className={`organizer-heatmap-cell intensity-${intensity}`} aria-label={description} aria-pressed={start === selectedStart} onClick={() => setSelectedStart(start)}>{counts.full}</button>
-              <span aria-hidden="true" className="organizer-heatmap-time">{label}</span>
-            </div>
-          )
-        })}
-      </div>
-      {active && (
-        <div className="organizer-heatmap-detail">
-          <div role="status"><strong>{intervalLabel(active, conferenceTimeZone)}</strong> · {active.counts.full} available · {active.counts.unavailable} unavailable · {active.counts.unknown} unanswered</div>
-          {onSelect && <button type="button" className="organizer-text-button" onClick={() => onSelect({ windowId: window.id, start: active.start, end: active.end })}>Use this time</button>}
-        </div>
-      )}
+      <AvailabilityWeekCalendar event={event} participantIds={participantIds} zone={conferenceTimeZone}>
+        {(week) => <OrganizerAvailabilityWeek key={week.days[0].date} week={week} onSelect={onSelect} />}
+      </AvailabilityWeekCalendar>
     </section>
   )
 }
@@ -264,7 +283,7 @@ function ProgrammeItemForm({ event, initialTime, item, busy, onSave, onCancel }:
       <div className="organizer-form-grid">
         <label className="organizer-field">
           <span>Programme item</span>
-          <select value={kind} onChange={(change) => { setKind(change.target.value as ItemKind); setTitle('') }}>
+          <select value={kind} autoFocus={Boolean(initialTime)} onChange={(change) => { setKind(change.target.value as ItemKind); setTitle('') }}>
             <option value="slot">Room slot</option>
             {blockChoices.map((kind) => <option key={kind} value={kind}>{blockNames[kind]}</option>)}
           </select>
@@ -333,7 +352,7 @@ function DraftProgramme({ event, dispatch, selectedTime, clearSelected }: {
   const extension = event.phase === 'extension'
   const items = [...event.draft.slots, ...event.draft.blocks].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
   const editing = form !== null || selectedTime !== undefined
-  const currentItem = form === 'new' || form === null ? undefined : form
+  const currentItem = selectedTime || form === 'new' || form === null ? undefined : form
   const publishedClosing = event.published.blocks.find((block) => block.kind === 'closing')
 
   async function changeDraft(item: DraftItem, remove = false) {
@@ -478,7 +497,7 @@ export function Organizer({ event, profiles, actor, dispatch }: Omit<ForumPanelP
   const [selectedTime, setSelectedTime] = useState<(SelectedTime & { key: number }) | undefined>()
   const canOrganize = Boolean(actor && event.organizerIds.includes(actor.id))
   const editingProgramme = event.phase === 'planning' || event.phase === 'extension'
-  const participantIds = [...new Set([...profiles.map((profile) => profile.id), ...event.availability.map((vote) => vote.personId)])]
+  const participantIds = availabilityParticipantIds(event, profiles)
   const booked = new Set(event.bookings.map((booking) => booking.sessionId))
   const awaitingSlot = event.sessions.filter((session) => !booked.has(session.id))
   const organizerNames = profiles.filter((profile) => event.organizerIds.includes(profile.id)).map((profile) => profile.name)

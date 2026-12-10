@@ -67,7 +67,7 @@ export type Command =
   | { type: 'submit'; title: string; description: string; format: Format; speakers: string[] }
   | { type: 'interest'; sessionId: string }
   | { type: 'comment'; sessionId: string; text: string }
-  | ({ type: 'vote'; windowId: string } & AvailabilityEdit)
+  | { type: 'vote'; available: boolean; edits: { windowId: string; ranges: Interval[] }[] }
   | { type: 'book'; sessionId: string; slotId: string }
   | { type: 'release'; sessionId: string }
   | { type: 'window'; window: PollWindow }

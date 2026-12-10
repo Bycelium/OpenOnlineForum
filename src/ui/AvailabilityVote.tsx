@@ -1,155 +1,299 @@
-import { useMemo, useRef, useState } from 'react'
-import type { PointerEvent } from 'react'
+import { useRef, useState } from 'react'
+import type { KeyboardEvent, PointerEvent } from 'react'
 import { applyAvailabilityEdit } from '../core/actions'
-import type { Availability, AvailabilityEdit, Interval, PollWindow } from '../core/model'
-import { contains, formatDate, mergeIntervals, wallTime } from '../core/time'
-import { offsetLabel } from './availabilityTime'
+import type { Command, Interval, PollWindow } from '../core/model'
+import { contains, formatTime, mergeIntervals } from '../core/time'
+import { availabilityCountLabel } from './AvailabilityHeatmap'
+import { AvailabilityWeekCell, AvailabilityWeekGrid } from './AvailabilityWeekCalendar'
+import { intervalLabel } from './availabilityTime'
+import type { AvailabilityQuarter, AvailabilityWeek } from './availabilityTime'
+import { Icon } from './Icon'
+import type { ForumPanelProps } from './props'
 import './availabilityVote.css'
 
-interface Quarter {
-  slot: Interval
-  index: number
-  minute: string
-  label: string
-}
+type Vote = Extract<Command, { type: 'vote' }>
+type RangeStart = { anchor: number; available: boolean }
+type Drag = RangeStart & { pointerId: number; end: number }
+type Mode = 'edit' | 'range' | 'inspect'
 
-interface Hour {
-  time: string
-  offset: string
-  quarters: Quarter[]
-}
-
-function quarterHours(slots: Interval[], zone: string) {
-  const hours: Hour[] = []
-
-  slots.forEach((slot, index) => {
-    const start = wallTime(slot.start, zone)
-    const end = wallTime(slot.end, zone)
-    const offset = offsetLabel(slot.start, zone)
-    const hourTime = `${start.slice(11, 13)}:00`
-    const nextDate = start.slice(0, 10) === end.slice(0, 10) ? '' : `${formatDate(slot.end, zone)}, `
-    const label = `Available from ${start.slice(11)} ${offset} to ${nextDate}${end.slice(11)} ${offsetLabel(slot.end, zone)}`
-    const quarter = { slot, index, minute: start.slice(14), label }
-    const hour = hours.at(-1)
-    if (hour?.time === hourTime && hour.offset === offset) hour.quarters.push(quarter)
-    else hours.push({ time: hourTime, offset, quarters: [quarter] })
+function voteFor(ranges: Interval[], available: boolean, windows: PollWindow[]): Vote {
+  const merged = mergeIntervals(ranges)
+  const edits = windows.flatMap(window => {
+    const start = Date.parse(window.start)
+    const end = Date.parse(window.end)
+    const covered = merged.flatMap(range => {
+      const from = Math.max(start, Date.parse(range.start))
+      const until = Math.min(end, Date.parse(range.end))
+      if (from >= until) return []
+      return [{ start: new Date(from).toISOString(), end: new Date(until).toISOString() }]
+    })
+    return covered.length ? [{ windowId: window.id, ranges: covered }] : []
   })
-
-  return hours
+  return { type: 'vote', available, edits }
 }
 
-interface Paint {
-  pointer: number
-  anchor: number
-  end: number
-  available: boolean
+function inRange(position: number, anchor: number, end: number) {
+  return Math.min(anchor, end) <= position && position <= Math.max(anchor, end)
 }
 
-function QuarterHours({ slots, zone, ranges, canRespond, commit }: {
-  slots: Interval[]
+function WeekVote({ week, zone, canRespond, ranges, commit, status }: {
+  week: AvailabilityWeek
   zone: string
-  ranges: Interval[]
   canRespond: boolean
-  commit: (edit: AvailabilityEdit) => void
+  ranges: Interval[]
+  commit: (ranges: Interval[], available: boolean) => void
+  status: string
 }) {
-  const hours = useMemo(() => quarterHours(slots, zone), [slots, zone])
-  const painting = useRef<Paint | null>(null)
-  const [preview, setPreview] = useState<Paint | null>(null)
+  const grid = useRef<HTMLDivElement>(null)
+  const pointer = useRef<Drag | null>(null)
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const [mode, setMode] = useState<Mode>('edit')
+  const [rangeStart, setRangeStart] = useState<RangeStart | null>(null)
+  const [rangeEnd, setRangeEnd] = useState<number | null>(null)
+  const [focused, setFocused] = useState<number | null>(null)
+  const [windowId, setWindowId] = useState('')
+  const slots = week.days.flatMap((day, index) => day.slots.map(quarter => ({
+    quarter, position: index * week.rowCount + quarter.row,
+  })))
+  const activePosition = focused ?? slots[0]?.position
+  const inspected = slots.find(slot => slot.position === focused)?.quarter
+  const wholeWindow = week.windows.find(window => window.id === windowId) ?? week.windows[0]
+  const activeMode = canRespond ? mode : 'inspect'
 
-  function isAvailable(slot: Interval) {
-    return ranges.some(range => contains(range, slot))
+  function isAvailable(quarter: AvailabilityQuarter) {
+    return ranges.some(range => contains(range, quarter))
   }
 
-  function updatePaint(paint: Paint | null) {
-    painting.current = paint
-    setPreview(paint)
+  function commitRange(anchor: number, end: number, available: boolean) {
+    commit(slots.filter(slot => inRange(slot.position, anchor, end)).map(slot => ({
+      start: slot.quarter.start, end: slot.quarter.end,
+    })), available)
   }
 
-  function startPaint(event: PointerEvent<HTMLDivElement>) {
-    if (!canRespond || event.pointerType !== 'mouse' || event.button !== 0) return
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-quarter]')
-    if (!button) return
+  function setActiveMode(next: Mode) {
+    setMode(next)
+    setRangeStart(null)
+    setRangeEnd(null)
+  }
 
-    const anchor = Number(button.dataset.index)
+  function choose(quarter: AvailabilityQuarter, position: number) {
+    setFocused(position)
+    if (activeMode === 'inspect') return
+    if (activeMode === 'edit') {
+      commitRange(position, position, !isAvailable(quarter))
+    } else if (rangeStart) {
+      commitRange(rangeStart.anchor, position, rangeStart.available)
+      setActiveMode('edit')
+    } else {
+      setRangeStart({ anchor: position, available: !isAvailable(quarter) })
+      setRangeEnd(position)
+    }
+  }
+
+  function focusCell(position: number) {
+    grid.current?.querySelector<HTMLButtonElement>(`[data-vote-position="${position}"]`)?.focus()
+  }
+
+  function moveFocus(event: KeyboardEvent<HTMLButtonElement>, position: number) {
+    const { key } = event
+    if (key === 'Escape' && activeMode === 'range') {
+      event.preventDefault()
+      setActiveMode('edit')
+      return
+    }
+    const day = Math.floor(position / week.rowCount)
+    const row = position % week.rowCount
+    const times = week.days[day].slots
+    const index = times.findIndex(slot => slot.row === row)
+    let next: number | undefined
+    switch (key) {
+      case 'ArrowUp':
+      case 'ArrowDown': {
+        const slot = times[index + (key === 'ArrowUp' ? -1 : 1)]
+        if (slot) next = day * week.rowCount + slot.row
+        break
+      }
+      case 'ArrowLeft':
+      case 'ArrowRight': {
+        const direction = key === 'ArrowLeft' ? -1 : 1
+        for (let candidate = day + direction; candidate >= 0 && candidate < week.days.length; candidate += direction) {
+          const nearest = week.days[candidate].slots.reduce<AvailabilityQuarter | undefined>((closest, slot) =>
+            !closest || Math.abs(slot.row - row) < Math.abs(closest.row - row) ? slot : closest, undefined)
+          if (!nearest) continue
+          next = candidate * week.rowCount + nearest.row
+          break
+        }
+        break
+      }
+      case 'Home':
+        next = day * week.rowCount + times[0].row
+        break
+      case 'End':
+        next = day * week.rowCount + times[times.length - 1].row
+        break
+      default:
+        return
+    }
+    event.preventDefault()
+    if (next !== undefined) focusCell(next)
+  }
+
+  function dragPosition(event: PointerEvent<HTMLDivElement>) {
+    const day = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-vote-day]')
+    if (!day || !event.currentTarget.contains(day)) return
+    const bounds = day.getBoundingClientRect()
+    const row = Math.floor((event.clientY - bounds.top) * week.rowCount / bounds.height)
+    return Number(day.dataset.voteDay) * week.rowCount + Math.min(Math.max(0, row), week.rowCount - 1)
+  }
+
+  function startDrag(event: PointerEvent<HTMLDivElement>) {
+    if (activeMode !== 'edit' || event.pointerType !== 'mouse' || event.button !== 0) return
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-vote-position]')
+    const slot = slots.find(candidate => candidate.position === Number(button?.dataset.votePosition))
+    if (!slot || !button) return
     event.preventDefault()
     button.focus({ preventScroll: true })
     event.currentTarget.setPointerCapture(event.pointerId)
-    updatePaint({ pointer: event.pointerId, anchor, end: anchor, available: !isAvailable(slots[anchor]) })
+    const next = { pointerId: event.pointerId, anchor: slot.position, end: slot.position, available: !isAvailable(slot.quarter) }
+    pointer.current = next
+    setDrag(next)
   }
 
-  function movePaint(event: PointerEvent<HTMLDivElement>) {
-    const paint = painting.current
-    if (paint?.pointer !== event.pointerId) return
-    const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('button[data-quarter]')
-    if (!cell || !event.currentTarget.contains(cell)) return
-
-    const end = Number(cell.dataset.index)
-    if (end !== paint.end) updatePaint({ ...paint, end })
+  function moveDrag(event: PointerEvent<HTMLDivElement>) {
+    const current = pointer.current
+    if (current?.pointerId !== event.pointerId) return
+    const end = dragPosition(event)
+    if (end === undefined || end === current.end) return
+    const next = { ...current, end }
+    pointer.current = next
+    setDrag(next)
   }
 
-  function finishPaint(event: PointerEvent<HTMLDivElement>) {
-    const paint = painting.current
-    if (paint?.pointer !== event.pointerId) return
-    updatePaint(null)
-    const first = Math.min(paint.anchor, paint.end)
-    const last = Math.max(paint.anchor, paint.end)
-    commit({ ranges: mergeIntervals(slots.slice(first, last + 1)), available: paint.available })
+  function clearDrag(event: PointerEvent<HTMLDivElement>) {
+    if (pointer.current?.pointerId !== event.pointerId) return
+    pointer.current = null
+    setDrag(null)
   }
 
-  function cancelPaint(event: PointerEvent<HTMLDivElement>) {
-    if (painting.current?.pointer === event.pointerId) updatePaint(null)
+  function finishDrag(event: PointerEvent<HTMLDivElement>) {
+    const current = pointer.current
+    if (current?.pointerId !== event.pointerId) return
+    commitRange(current.anchor, current.end, current.available)
+    clearDrag(event)
   }
 
-  function pressed({ index, slot }: Quarter) {
-    if (preview && index >= Math.min(preview.anchor, preview.end) && index <= Math.max(preview.anchor, preview.end)) {
-      return preview.available
-    }
-    return isAvailable(slot)
-  }
-
+  const selection = drag ?? (rangeStart && { ...rangeStart, end: rangeEnd ?? rangeStart.anchor })
   return (
-    <div className="availability-vote-hours" onPointerDown={startPaint} onPointerMove={movePaint}
-      onPointerUp={finishPaint} onPointerCancel={cancelPaint} onLostPointerCapture={cancelPaint}>
-      {hours.map((hour) => {
-        const repeated = hours.some(other => other !== hour && other.time === hour.time)
-        const heading = repeated ? `${hour.time} ${hour.offset}` : hour.time
-        return (
-          <div className="availability-vote-hour" key={hour.quarters[0].slot.start} role="group" aria-label={heading}>
-            <span className="availability-vote-hour-label" aria-hidden="true">{hour.time}{repeated && <small>{hour.offset}</small>}</span>
-            {hour.quarters.map(quarter => (
-              <button className="availability-vote-quarter" key={quarter.slot.start} type="button"
-                data-quarter={quarter.slot.start} data-index={quarter.index} aria-label={quarter.label}
-                title={quarter.label} aria-pressed={pressed(quarter)} disabled={!canRespond}
-                style={{ gridColumn: 2 + Math.floor(Number(quarter.minute) / 15) }}
-                onClick={() => commit({ ranges: [quarter.slot], available: !isAvailable(quarter.slot) })}>
-                <span>:{quarter.minute}</span>
+    <>
+      <div className="availability-week-actions availability-vote-controls">
+        {canRespond && (
+          <>
+            <div className="availability-vote-actions">
+              <button type="button" className="forum-button" aria-pressed={activeMode === 'range'}
+                onClick={() => setActiveMode(activeMode === 'range' ? 'edit' : 'range')}>
+                Select a range
               </button>
-            ))}
+              <button type="button" className="forum-button" aria-pressed={activeMode === 'inspect'}
+                onClick={() => setActiveMode(activeMode === 'inspect' ? 'edit' : 'inspect')}>View counts</button>
+              <span className="availability-vote-key"><span className="availability-personal-mark" aria-hidden="true"><Icon name="check" size={10} /></span> Your availability</span>
+            </div>
+            <p className="availability-vote-help">
+              {activeMode === 'range' ? rangeStart ? 'Choose the other end of the range.' : 'Choose the first time in the range.'
+                : activeMode === 'inspect' ? 'Choose a time to see its response counts.'
+                  : <>
+                    <span className="availability-vote-help-touch">Tap a time to mark or clear it.</span>
+                    <span className="availability-vote-help-mouse">Click or drag to mark or clear times.</span>
+                    {' '}Use arrow keys to move between times.
+                  </>}
+            </p>
+          </>
+        )}
+        <p className="availability-vote-detail">
+          {inspected
+            ? <><strong>{intervalLabel(inspected, zone)}</strong> · {availabilityCountLabel(inspected.counts)}</>
+            : !canRespond && 'Choose a time to see its response counts.'}
+        </p>
+      </div>
+      <AvailabilityWeekGrid week={week}>
+        <div className="availability-week-days availability-vote-grid" ref={grid} role="group" aria-label="Proposed times"
+          onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={finishDrag}
+          onPointerCancel={clearDrag} onLostPointerCapture={clearDrag}>
+          {week.days.map(({ date, slots: times }, day) => {
+            const cells = times.map(quarter => {
+              const position = day * week.rowCount + quarter.row
+              const available = isAvailable(quarter)
+              const inSelection = selection && inRange(position, selection.anchor, selection.end)
+              return { quarter, position, available, marked: inSelection ? selection.available : available, clearing: inSelection && !selection.available }
+            })
+            const ends = new Map<number, string>()
+            let start = 0
+            cells.forEach(({ quarter, marked }, index) => {
+              if (!marked) return
+              const previous = cells[index - 1]
+              if (!previous?.marked || previous.quarter.end !== quarter.start || previous.quarter.row + 1 !== quarter.row) start = index
+              ends.set(start, quarter.end)
+            })
+            return (
+              <div className="availability-week-day" key={date} data-vote-day={day}>
+                {cells.map(({ quarter, position, available, marked, clearing }, index) => {
+                  const end = ends.get(index)
+                  return (
+                    <AvailabilityWeekCell key={quarter.start} quarter={quarter} zone={zone}
+                      data-vote-position={position} data-marked={marked || undefined} data-clearing={clearing || undefined}
+                      tabIndex={position === activePosition ? 0 : -1} aria-pressed={canRespond ? available : undefined}
+                      onFocus={() => { setFocused(position); if (rangeStart) setRangeEnd(position) }}
+                      onPointerEnter={() => { if (rangeStart) setRangeEnd(position) }}
+                      onKeyDown={event => moveFocus(event, position)}
+                      onClick={() => choose(quarter, position)}>
+                      {end && <span className="availability-vote-run" aria-hidden="true">
+                        <Icon name="check" size={11} />
+                        <span>{formatTime(quarter.start, zone)}–{formatTime(end, zone)}</span>
+                      </span>}
+                    </AvailabilityWeekCell>
+                  )
+                })}
+              </div>
+            )
+          })}
+        </div>
+      </AvailabilityWeekGrid>
+      {canRespond && wholeWindow && (
+        <div className="availability-week-actions availability-vote-whole">
+          {week.windows.length > 1 && <label>Proposed window
+            <select value={wholeWindow.id} onChange={event => setWindowId(event.currentTarget.value)}>
+              {week.windows.map(window => <option key={window.id} value={window.id}>{window.label} · {intervalLabel(window, zone)}</option>)}
+            </select>
+          </label>}
+          <div className="availability-vote-actions">
+            <button type="button" className="forum-button" onClick={() => commit([wholeWindow], true)}>Whole window available</button>
+            <button type="button" className="forum-button" onClick={() => commit([wholeWindow], false)}>Whole window unavailable</button>
           </div>
-        )
-      })}
-    </div>
+          <p className="availability-vote-status" role="status">{status}</p>
+        </div>
+      )}
+    </>
   )
 }
 
-export function AvailabilityVote({ window, day, daySlots, zone, vote, canRespond, save }: {
-  window: PollWindow
-  day: string
-  daySlots: Interval[]
-  zone: string
-  vote?: Availability
-  canRespond: boolean
-  save: (edit: AvailabilityEdit) => Promise<boolean>
+export function AvailabilityVote({ event, actor, dispatch, zone, week }: Pick<ForumPanelProps, 'event' | 'actor' | 'dispatch' | 'zone'> & {
+  week: AvailabilityWeek
 }) {
-  const pending = useRef<AvailabilityEdit[]>([])
-  const [edits, setEdits] = useState<AvailabilityEdit[]>([])
+  const pending = useRef<Vote[]>([])
+  const [edits, setEdits] = useState<Vote[]>([])
   const [status, setStatus] = useState('')
-  const ranges = edits.reduce(applyAvailabilityEdit, vote?.ranges ?? [])
+  const canRespond = Boolean(actor) && event.phase !== 'live'
+  const byWindow = new Map(event.availability.filter(vote => vote.personId === actor?.id).map(vote => [vote.windowId, vote.ranges]))
+  for (const edit of edits) {
+    for (const { windowId, ranges } of edit.edits) {
+      byWindow.set(windowId, applyAvailabilityEdit(byWindow.get(windowId) ?? [], { ranges, available: edit.available }))
+    }
+  }
+  const ranges = mergeIntervals([...byWindow.values()].flat())
 
   async function persist() {
     let failed = false
     while (pending.current.length) {
-      const saved = await save(pending.current[0]).catch(() => false)
+      const saved = await dispatch(pending.current[0]).catch(() => false)
       if (!saved) failed = true
       pending.current.shift()
       setEdits([...pending.current])
@@ -157,39 +301,16 @@ export function AvailabilityVote({ window, day, daySlots, zone, vote, canRespond
     setStatus(failed ? 'Some changes could not be saved.' : 'Availability saved.')
   }
 
-  function commit(edit: AvailabilityEdit) {
+  function commit(ranges: Interval[], available: boolean) {
     if (!canRespond) return
-    pending.current.push(edit)
+    const command = voteFor(ranges, available, event.windows)
+    if (!command.edits.length) return
+    pending.current.push(command)
     setEdits([...pending.current])
     if (pending.current.length > 1) return
     setStatus('Saving availability…')
     void persist()
   }
 
-  const wholeWindow = { start: window.start, end: window.end }
-  let response = 'No response yet.'
-  if (vote || edits.length) {
-    if (ranges.length === 0) response = 'Unavailable for the whole window.'
-    else if (ranges.some(range => contains(range, window))) response = 'Available for the whole window.'
-    else response = 'Partly available.'
-  }
-
-  return (
-    <div className="availability-vote">
-      {canRespond && (
-        <>
-          <div className="availability-vote-actions">
-            <button type="button" className="forum-button" onClick={() => commit({ ranges: [wholeWindow], available: true })}>Whole window available</button>
-            <button type="button" className="forum-button" onClick={() => commit({ ranges: [wholeWindow], available: false })}>Whole window unavailable</button>
-          </div>
-          <p className="availability-vote-help">
-            <span className="availability-vote-help-touch">Tap quarters to mark your availability in blue.</span>
-            <span className="availability-vote-help-mouse">Click or drag across quarters to mark your availability in blue.</span>
-          </p>
-        </>
-      )}
-      <QuarterHours key={`${day}:${zone}:${canRespond}`} slots={daySlots} zone={zone} ranges={ranges} canRespond={canRespond} commit={commit} />
-      <p className="availability-vote-status" role="status">{status ? `${status} ` : ''}{response}</p>
-    </div>
-  )
+  return <WeekVote key={`${week.days[0]?.date}:${zone}`} {...{ week, zone, canRespond, ranges, commit, status }} />
 }
