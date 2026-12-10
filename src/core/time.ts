@@ -1,5 +1,7 @@
 import type { Interval } from './model.ts'
 
+export const conferenceTimeZone = 'UTC'
+
 const quarter = 15 * 60_000
 const offsetFormatters = new Map<string, Intl.DateTimeFormat>()
 
@@ -18,6 +20,14 @@ function localParts(instant: Date, zone: string): Record<string, string> {
 export function wallTime(instant: string, zone: string): string {
   const p = localParts(new Date(instant), zone)
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`
+}
+
+export function parseUtcDateTime(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null
+  const timestamp = Date.parse(`${value}:00Z`)
+  if (!Number.isFinite(timestamp)) return null
+  const instant = new Date(timestamp).toISOString()
+  return instant.slice(0, 16) === value ? instant : null
 }
 
 /** An empty list identifies a clock gap. Two entries identify a repeated wall time. */

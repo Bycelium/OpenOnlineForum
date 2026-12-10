@@ -51,7 +51,6 @@ export interface ForumEvent {
   id: string
   title: string
   description: string
-  timezone: string
   organizerIds: string[]
   phase: Phase
   windows: PollWindow[]

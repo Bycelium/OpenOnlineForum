@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { applyCommand, audienceForSlot, availabilityForInterval, bookingProblem } from '../src/core/actions.ts'
 import type { Command, ForumEvent, Format, Interval, Round, Session, Slot } from '../src/core/model.ts'
-import { checkInterval, overlaps, resolveWallTime, wallTime } from '../src/core/time.ts'
+import { checkInterval, overlaps, parseUtcDateTime, resolveWallTime, wallTime } from '../src/core/time.ts'
 
 const instant = (time: string, day = '14') => `2026-11-${day}T${time}:00.000Z`
 const range = (from: string, until: string, day?: string): Interval =>
@@ -20,7 +20,7 @@ const firstRound = (): Round => ({
 })
 function gathering(): ForumEvent {
   return {
-    id: 'forum', title: 'Forum', description: '', timezone: 'UTC', organizerIds: ['organizer'],
+    id: 'forum', title: 'Forum', description: '', organizerIds: ['organizer'],
     meetingUrl: '', phase: 'gathering',
     windows: [{ id: 'saturday', label: 'Saturday', ...range('14:00', '18:00') }],
     availability: [], sessions: [session('a', 'amy'), session('b', 'ben'), session('c', 'clara')],
@@ -104,14 +104,21 @@ test('successive quarter edits preserve disjoint ranges in the latest response',
   assert.deepEqual(initial.availability, [])
 })
 
-test('wall-time conversion handles a clock gap, both repeated instants, and fractional offsets', () => {
+test('viewer wall times handle a clock gap, both repeated instants, and fractional offsets', () => {
   assert.deepEqual(resolveWallTime('2026-03-08T02:15', 'America/New_York'), [])
   assert.deepEqual(resolveWallTime('2026-11-01T01:30', 'America/New_York'),
     ['2026-11-01T05:30:00.000Z', '2026-11-01T06:30:00.000Z'])
   assert.deepEqual(resolveWallTime('2026-04-05T01:45', 'Australia/Lord_Howe'),
     ['2026-04-04T14:45:00.000Z', '2026-04-04T15:15:00.000Z'])
   assert.equal(wallTime(instant('23:45'), 'Asia/Kathmandu'), '2026-11-15T05:30')
-  assert.deepEqual(resolveWallTime('2026-02-30T00:00', 'UTC'), [])
+})
+
+test('organizer date fields resolve directly to valid UTC instants', () => {
+  assert.equal(parseUtcDateTime('2026-03-08T02:15'), '2026-03-08T02:15:00.000Z')
+  assert.equal(parseUtcDateTime('2028-02-29T23:45'), '2028-02-29T23:45:00.000Z')
+  assert.equal(parseUtcDateTime('2026-02-29T00:00'), null)
+  assert.equal(parseUtcDateTime('2026-11-14T24:00'), null)
+  assert.equal(parseUtcDateTime('2026-11-14T15:00-05:00'), null)
   assert.throws(() => checkInterval({ start: '2026-11-14T15:00', end: instant('16:00') }), /exact instants/)
 })
 

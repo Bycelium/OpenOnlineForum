@@ -17,7 +17,7 @@ class TestStorage implements Storage {
 const seed = (): ForumData => ({
   profiles: [{ id: 'a', name: 'Amy', handle: 'amy.test' }],
   events: [{
-    id: 'e', title: 'Local gathering', description: '', phase: 'gathering', timezone: 'UTC', organizerIds: ['a'],
+    id: 'e', title: 'Local gathering', description: '', phase: 'gathering', organizerIds: ['a'],
     windows: [], availability: [], sessions: [], rooms: [], published: { slots: [], blocks: [] },
     draft: { slots: [], blocks: [] }, bookings: [], meetingUrl: '',
   }],
@@ -111,14 +111,43 @@ test('saved Assembly snapshots refresh original copy while preserving participan
   assert.deepEqual(new BrowserConferenceRepository(storage, demoSeed).read(), expected)
 })
 
+test('legacy event timezones leave saved instants and participant changes intact', async () => {
+  const storage = new TestStorage()
+  const key = 'open-online-forum.conferences.v1'
+  const expected = add('visitor')(structuredClone(demoSeed))
+  const [assembly, roundtable] = expected.events
+  assembly.windows[0].start = '2027-09-16T09:00:00-04:00'
+  assembly.bookings[0].slotId = 'talk-later'
+  assembly.availability.push({
+    personId: 'visitor', windowId: 'assembly-one', ranges: [{
+      start: '2027-09-16T15:00:00Z', end: '2027-09-16T16:00:00Z',
+    }],
+  })
+  roundtable.sessions[0].title = 'Locally edited session title'
+  const legacy = JSON.stringify({ ...expected, events: [
+    { ...assembly, timezone: 'America/New_York' },
+    { ...roundtable, timezone: 'Europe/London' },
+  ] })
+  storage.setItem(key, legacy)
+  new BrowserIdentityProvider(storage, null).select('visitor')
+
+  const repo = new BrowserConferenceRepository(storage, demoSeed)
+  assert.deepEqual(repo.read(), expected)
+  assert.equal(storage.getItem(key), legacy)
+
+  await repo.update(add('new-person'))
+  assert.deepEqual(JSON.parse(storage.getItem(key)!), add('new-person')(expected))
+  assert.equal(new BrowserIdentityProvider(storage, null).current(), 'visitor')
+})
+
 test('unreadable saves raise errors and are preserved when an update fails', async () => {
   const storage = new TestStorage()
   const repo = new BrowserConferenceRepository(storage, seed())
   await repo.update(add('b'))
   const key = storage.key(0)!
-  const invalidZone = seed()
-  invalidZone.events[0].timezone = 'Invalid/Zone'
-  for (const raw of ['{', 'null', '{"events":[{}],"profiles":[]}', '{"events":[],"profiles":[]}', JSON.stringify(invalidZone)]) {
+  const invalidWindow = seed()
+  invalidWindow.events[0].windows.push({ id: 'invalid', label: 'Invalid window', start: 'no instant', end: '2027-09-16T13:00:00Z' })
+  for (const raw of ['{', 'null', '{"events":[{}],"profiles":[]}', '{"events":[],"profiles":[]}', JSON.stringify(invalidWindow)]) {
     storage.setItem(key, raw)
     assert.throws(() => repo.read(), /unreadable/)
     await assert.rejects(repo.update(add('b')), /unreadable/)

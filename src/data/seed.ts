@@ -59,7 +59,6 @@ const assembly: ForumEvent = {
   id: 'assembly',
   title: 'Forum for Aligned Scientific Incentives',
   description: 'Explore peer review after publication, how to tell whether a field has made progress, and how scientific work can earn funding. Bring an idea or an experiment you’re already running, or join to listen and discuss.',
-  timezone: 'America/New_York',
   organizerIds: ['asha'],
   phase: 'booking',
   windows: [
@@ -113,7 +112,6 @@ const roundtable: ForumEvent = {
   id: 'roundtable',
   title: 'Community Data Roundtable',
   description: 'A forum for communities setting the rules for how their data is collected, shared, and reused.',
-  timezone: 'Europe/London',
   organizerIds: ['asha', 'rafael'],
   phase: 'gathering',
   windows: [

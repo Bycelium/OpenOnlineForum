@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { availabilityForInterval, mainRoom, roomsRequiringDestinations } from '../core/actions'
 import { formats } from '../core/model'
 import type { ForumEvent, Format, GlobalBlock, Room, Slot } from '../core/model'
-import { contains, formatDate, formatTime, resolveWallTime } from '../core/time'
+import { conferenceTimeZone, contains, formatDate, formatTime, parseUtcDateTime } from '../core/time'
 import { boundaryLabels, intervalBoundaries, intervalLabel } from './availabilityTime'
 import type { ForumPanelProps } from './props'
 import './organizer.css'
@@ -31,29 +31,6 @@ function orderedWindows(event: ForumEvent) {
   return [...event.windows].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
 }
 
-function DateTimeField({ label, zone, name }: { label: string; zone: string; name: string }) {
-  const [local, setLocal] = useState('')
-  const instants = resolveWallTime(local, zone)
-  const labels = boundaryLabels(instants, zone)
-
-  return (
-    <div className="organizer-time-field">
-      <label className="organizer-field">
-        <span>{label}</span>
-        <input name={`${name}-local`} type="datetime-local" step={900} value={local} required onChange={(event) => setLocal(event.target.value)} />
-      </label>
-      {instants.length > 1 ? (
-        <label className="organizer-field">
-          <span>{label} during the clock change</span>
-          <select name={name}>
-            {instants.map((instant, index) => <option value={instant} key={instant}>{labels[index]}</option>)}
-          </select>
-        </label>
-      ) : <input type="hidden" name={name} value={instants[0] ?? ''} />}
-    </div>
-  )
-}
-
 function ProposedWindows({ event, dispatch }: { event: ForumEvent; dispatch: Dispatch }) {
   const [editing, setEditing] = useState(false)
   const [pending, setPending] = useState(false)
@@ -64,10 +41,10 @@ function ProposedWindows({ event, dispatch }: { event: ForumEvent; dispatch: Dis
     submission.preventDefault()
     if (pending) return
     const fields = new FormData(submission.currentTarget)
-    const start = String(fields.get('start') ?? '')
-    const end = String(fields.get('end') ?? '')
+    const start = parseUtcDateTime(String(fields.get('start') ?? ''))
+    const end = parseUtcDateTime(String(fields.get('end') ?? ''))
     if (!start || !end) {
-      setError('A time falls in a clock change. Choose an available local time.')
+      setError('Enter a valid start and end in UTC.')
       return
     }
     if (Date.parse(start) >= Date.parse(end)) {
@@ -77,7 +54,7 @@ function ProposedWindows({ event, dispatch }: { event: ForumEvent; dispatch: Dis
     setError('')
     setPending(true)
     try {
-      const label = String(fields.get('label') ?? '').trim() || formatDate(start, event.timezone)
+      const label = String(fields.get('label') ?? '').trim() || formatDate(start, conferenceTimeZone)
       if (await dispatch({ type: 'window', window: { id: crypto.randomUUID(), start, end, label } })) setEditing(false)
     } finally {
       setPending(false)
@@ -92,7 +69,7 @@ function ProposedWindows({ event, dispatch }: { event: ForumEvent; dispatch: Dis
       </div>
       {windows.length > 0 && (
         <ul className="organizer-list">
-          {windows.map((window) => <li key={window.id}><strong>{window.label}</strong><span>{intervalLabel(window, event.timezone)}</span></li>)}
+          {windows.map((window) => <li key={window.id}><strong>{window.label}</strong><span>{intervalLabel(window, conferenceTimeZone)}</span></li>)}
         </ul>
       )}
       {editing && (
@@ -102,8 +79,14 @@ function ProposedWindows({ event, dispatch }: { event: ForumEvent; dispatch: Dis
             <input name="label" type="text" />
           </label>
           <div className="organizer-form-grid">
-            <DateTimeField label="Start" name="start" zone={event.timezone} />
-            <DateTimeField label="End" name="end" zone={event.timezone} />
+            <label className="organizer-field">
+              <span>Start (UTC)</span>
+              <input name="start" type="datetime-local" step={900} required />
+            </label>
+            <label className="organizer-field">
+              <span>End (UTC)</span>
+              <input name="end" type="datetime-local" step={900} required />
+            </label>
           </div>
           {error && <p className="organizer-error" role="alert">{error}</p>}
           <div className="organizer-actions">
@@ -127,7 +110,7 @@ function AvailabilityHeatmap({ event, participantIds, onSelect }: {
   const window = windows.find((item) => item.id === windowId) ?? windows[0]
   if (!window) return null
   const boundaries = intervalBoundaries(window)
-  const labels = boundaryLabels(boundaries, event.timezone)
+  const labels = boundaryLabels(boundaries, conferenceTimeZone)
   const cells = boundaries.slice(0, -1).map((start, index) => {
     const end = boundaries[index + 1]
     return { start, end, label: labels[index], counts: availabilityForInterval(event, { start, end }, participantIds) }
@@ -145,14 +128,14 @@ function AvailabilityHeatmap({ event, participantIds, onSelect }: {
         {windows.length > 1 ? <label className="organizer-field organizer-heatmap-select">
           <span className="scheduler-visually-hidden">Window to inspect</span>
           <select value={window.id} onChange={(change) => { setWindowId(change.target.value); setSelectedStart('') }}>
-            {windows.map((item) => <option key={item.id} value={item.id}>{item.label} · {intervalLabel(item, event.timezone)}</option>)}
+            {windows.map((item) => <option key={item.id} value={item.id}>{item.label} · {intervalLabel(item, conferenceTimeZone)}</option>)}
           </select>
-        </label> : <p>{intervalLabel(window, event.timezone)}</p>}
+        </label> : <p>{intervalLabel(window, conferenceTimeZone)}</p>}
       </div>
       <div className="organizer-heatmap" role="group" aria-label={`15-minute availability for ${window.label}`}>
         {cells.map(({ start, end, label, counts }) => {
           const intensity = counts.full === 0 ? 0 : Math.ceil(counts.full / Math.max(1, participantIds.length) * 4)
-          const description = `${intervalLabel({ start, end }, event.timezone)}. ${counts.full} available, ${counts.unavailable} unavailable, ${counts.unknown} unanswered.`
+          const description = `${intervalLabel({ start, end }, conferenceTimeZone)}. ${counts.full} available, ${counts.unavailable} unavailable, ${counts.unknown} unanswered.`
           return (
             <div key={start} className="organizer-heatmap-unit">
               <button type="button" className={`organizer-heatmap-cell intensity-${intensity}`} aria-label={description} aria-pressed={start === selectedStart} onClick={() => setSelectedStart(start)}>{counts.full}</button>
@@ -163,7 +146,7 @@ function AvailabilityHeatmap({ event, participantIds, onSelect }: {
       </div>
       {active && (
         <div className="organizer-heatmap-detail">
-          <div role="status"><strong>{intervalLabel(active, event.timezone)}</strong> · {active.counts.full} available · {active.counts.unavailable} unavailable · {active.counts.unknown} unanswered</div>
+          <div role="status"><strong>{intervalLabel(active, conferenceTimeZone)}</strong> · {active.counts.full} available · {active.counts.unavailable} unavailable · {active.counts.unknown} unanswered</div>
           {onSelect && <button type="button" className="organizer-text-button" onClick={() => onSelect({ windowId: window.id, start: active.start, end: active.end })}>Use this time</button>}
         </div>
       )}
@@ -256,7 +239,7 @@ function ProgrammeItemForm({ event, initialTime, item, busy, onSave, onCancel }:
   const window = windows.find((window) => window.id === windowId)
   if (!window) return <p className="scheduler-empty">Propose a time window to add programme items.</p>
   const boundaries = intervalBoundaries(window)
-  const labels = boundaryLabels(boundaries, event.timezone)
+  const labels = boundaryLabels(boundaries, conferenceTimeZone)
   const startOptions = boundaries.slice(0, -1)
   const start = startOptions.find((instant) => Date.parse(instant) === Date.parse(startTime)) ?? startOptions[0]
   const endOptions = boundaries.filter((instant) => Date.parse(instant) > Date.parse(start))
@@ -289,17 +272,17 @@ function ProgrammeItemForm({ event, initialTime, item, busy, onSave, onCancel }:
         <label className="organizer-field">
           <span>Proposed window</span>
           <select value={windowId} onChange={(change) => { setWindowId(change.target.value); setStartTime(''); setEndTime('') }}>
-            {windows.map((window) => <option key={window.id} value={window.id}>{window.label} · {intervalLabel(window, event.timezone)}</option>)}
+            {windows.map((window) => <option key={window.id} value={window.id}>{window.label} · {intervalLabel(window, conferenceTimeZone)}</option>)}
           </select>
         </label>
         <label className="organizer-field">
-          <span>From</span>
+          <span>From (UTC)</span>
           <select value={start} onChange={(change) => setStartTime(change.target.value)}>
             {startOptions.map((instant, index) => <option key={instant} value={instant}>{labels[index]}</option>)}
           </select>
         </label>
         <label className="organizer-field">
-          <span>Until</span>
+          <span>Until (UTC)</span>
           <select value={end} onChange={(change) => setEndTime(change.target.value)}>
             {endOptions.map((instant) => <option key={instant} value={instant}>{labels[boundaries.indexOf(instant)]}</option>)}
           </select>
@@ -396,17 +379,17 @@ function DraftProgramme({ event, dispatch, selectedTime, clearSelected }: {
             <li key={item.id}>
               <div>
                 <strong>{'title' in item ? item.title : `${formatNames[item.format]} · ${event.rooms.find((room) => room.id === item.roomId)?.name ?? ''}`}</strong>
-                <span>{intervalLabel(item, event.timezone)}{'format' in item && item.format === 'poster' ? ` · ${item.capacity} posters` : ''}</span>
+                <span>{intervalLabel(item, conferenceTimeZone)}{'format' in item && item.format === 'poster' ? ` · ${item.capacity} posters` : ''}</span>
               </div>
               <div className="organizer-actions">
-                <button className="organizer-text-button" type="button" disabled={pending} aria-label={`Edit ${'title' in item ? item.title : `${formatNames[item.format]} slot`} at ${formatTime(item.start, event.timezone)}`} onClick={() => { clearSelected(); setForm(item) }}>Edit</button>
-                <button className="organizer-text-button" type="button" disabled={pending} aria-label={`Remove ${'title' in item ? item.title : `${formatNames[item.format]} slot`} at ${formatTime(item.start, event.timezone)}`} onClick={() => void changeDraft(item, true)}>Remove</button>
+                <button className="organizer-text-button" type="button" disabled={pending} aria-label={`Edit ${'title' in item ? item.title : `${formatNames[item.format]} slot`} at ${formatTime(item.start, conferenceTimeZone)}`} onClick={() => { clearSelected(); setForm(item) }}>Edit</button>
+                <button className="organizer-text-button" type="button" disabled={pending} aria-label={`Remove ${'title' in item ? item.title : `${formatNames[item.format]} slot`} at ${formatTime(item.start, conferenceTimeZone)}`} onClick={() => void changeDraft(item, true)}>Remove</button>
               </div>
             </li>
           ))}
         </ul>
       )}
-      {extension && publishedClosing && <p className="organizer-hint">Current conclusion · {intervalLabel(publishedClosing, event.timezone)}. Extending the programme moves the conclusion to the end.</p>}
+      {extension && publishedClosing && <p className="organizer-hint">Current conclusion · {intervalLabel(publishedClosing, conferenceTimeZone)}. Extending the programme moves the conclusion to the end.</p>}
       {editing && (
         <ProgrammeItemForm key={selectedTime ? `time-${selectedTime.key}` : currentItem?.id ?? 'new'} event={event} initialTime={selectedTime} item={currentItem} busy={pending}
           onSave={(item) => void changeDraft(item)} onCancel={() => { setForm(null); clearSelected() }} />
@@ -490,7 +473,7 @@ function Venue({ event, dispatch }: { event: ForumEvent; dispatch: Dispatch }) {
   )
 }
 
-export function Organizer({ event, profiles, actor, dispatch }: ForumPanelProps) {
+export function Organizer({ event, profiles, actor, dispatch }: Omit<ForumPanelProps, 'zone'>) {
   const [phasePending, setPhasePending] = useState(false)
   const [selectedTime, setSelectedTime] = useState<(SelectedTime & { key: number }) | undefined>()
   const canOrganize = Boolean(actor && event.organizerIds.includes(actor.id))

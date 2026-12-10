@@ -24,9 +24,9 @@ Organizing commands also require the current profile to appear in the event's `o
 
 ## Time and timezone rules
 
-Stored times are instants with an explicit `Z` or numeric offset. Valid intervals start and end on 15-minute boundaries and must have a positive duration. Organizer date fields are entered as wall time in the event timezone and converted to instants. The conversion handles nonexistent clock times, repeated times during a clock change, and fractional offsets.
+All events use UTC as their schedule reference. Stored times are instants with an explicit `Z` or numeric offset. Organizer date fields use UTC, and valid intervals start and end on 15-minute boundaries and must have a positive duration. Existing saved instants keep their original timing.
 
-The event has a canonical timezone. The Programme and Availability panels can display event time or the browser's local timezone. The display choice does not change stored instants or validation. Use `wallTime`, `resolveWallTime`, `formatTime`, and `formatDate` from `src/core/time.ts` instead of hand-built timezone math.
+The Programme and Availability panels and participant dialogs display UTC by default. A participant can switch to the browser's local timezone when it differs from UTC. The display choice leaves stored instants and validation intact. Use the shared conversion and formatting functions in `src/core/time.ts` for clock times and dates.
 
 The Availability calendar groups proposed windows by display date using `src/ui/availabilityTime.ts`. `src/ui/AvailabilityVote.tsx` sends quarter-hour additions and removals through the `vote` command. The command applies each edit to the participant's latest stored ranges, preserving quarters outside the edit and combining adjacent ranges. The grid distinguishes repeated clock times by UTC offset.
 

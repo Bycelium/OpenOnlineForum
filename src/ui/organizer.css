@@ -88,7 +88,7 @@ button.organizer-text-button:hover:not(:disabled) { text-decoration-thickness: 2
 .scheduler-panel button:disabled { cursor: default; opacity: .55; }
 .scheduler-panel :is(button, input, select):focus-visible { outline: 2px solid var(--scheduler-blue); outline-offset: 3px; }
 
-.organizer-form, .organizer-time-field, .organizer-form-grid, .organizer-venue-rows {
+.organizer-form, .organizer-form-grid, .organizer-venue-rows {
   display: grid;
   gap: .75rem;
   min-width: 0;

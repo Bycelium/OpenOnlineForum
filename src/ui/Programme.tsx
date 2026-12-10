@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { mainRoom } from '../core/actions'
 import { formats } from '../core/model'
 import type { ForumEvent, GlobalBlock, Interval, Profile, Room, Session, Slot } from '../core/model'
-import { formatDate, formatTime, overlaps, resolveWallTime, wallTime } from '../core/time'
+import { conferenceTimeZone, formatDate, formatTime, overlaps, resolveWallTime, wallTime } from '../core/time'
 import { Icon } from './Icon'
 import type { ForumPanelProps } from './props'
 
@@ -16,9 +16,13 @@ export function label(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1)
 }
 
+export function timeZoneLabel(zone: string) {
+  return zone === conferenceTimeZone ? conferenceTimeZone : `Your time (${zone.replaceAll('_', ' ')})`
+}
+
 export function displayTime(instant: string, zone: string) {
   const clock = formatTime(instant, zone)
-  if (resolveWallTime(wallTime(instant, zone), zone).length < 2) return clock
+  if (zone === conferenceTimeZone || resolveWallTime(wallTime(instant, zone), zone).length < 2) return clock
   const offset = new Intl.DateTimeFormat('en', {
     timeZone: zone, timeZoneName: 'shortOffset',
   }).formatToParts(new Date(instant)).find(part => part.type === 'timeZoneName')?.value

@@ -5,7 +5,7 @@ import { formats } from '../core/model'
 import type { Format, Profile, Session } from '../core/model'
 import { formatDate } from '../core/time'
 import { Icon } from './Icon'
-import { creditedSpeakers, displayTime, label, RoomLabel, timeRange } from './Programme'
+import { creditedSpeakers, displayTime, label, RoomLabel, timeRange, timeZoneLabel } from './Programme'
 import type { ForumPanelProps } from './props'
 
 export function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
@@ -120,7 +120,7 @@ function BookingOptions({ event, actor, zone, dispatch, session }: Pick<ForumPan
           return (
             <li key={slot.id} className="forum-slot-card">
               <div>
-                <strong>{formatDate(slot.start, zone)} · {timeRange(slot, zone)}</strong>
+                <strong>{formatDate(slot.start, zone)} · {timeRange(slot, zone)} · {timeZoneLabel(zone)}</strong>
                 <small>{room?.name}{active && ' · Current booking'}</small>
                 <dl className="forum-slot-metrics">
                   <div><dt>Fully available</dt><dd>{metrics.full}</dd></div>
@@ -169,7 +169,7 @@ export function SessionDetails({ event, profiles, actor, zone, dispatch, session
       <div className="forum-session-overview">
         <span>{label(session.format)}</span>
         {slot
-          ? <p>{formatDate(slot.start, zone)} · {timeRange(slot, zone)}</p>
+          ? <p>{formatDate(slot.start, zone)} · {timeRange(slot, zone)} · {timeZoneLabel(zone)}</p>
           : <p>Unscheduled</p>}
         <RoomLabel room={room} live={event.phase === 'live'} />
       </div>

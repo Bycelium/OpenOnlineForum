@@ -2,9 +2,10 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useForum } from '../app/useForum'
 import type { ForumEvent, Phase, Profile } from '../core/model'
+import { conferenceTimeZone } from '../core/time'
 import { Availability } from './Availability'
 import { Organizer } from './Organizer'
-import { Programme } from './Programme'
+import { Programme, timeZoneLabel } from './Programme'
 import { Icon } from './Icon'
 import { Modal, ProfileForm, SessionDetails, SessionForm } from './Session'
 import './forum.css'
@@ -28,10 +29,6 @@ function closePicker(button: HTMLButtonElement) {
   picker.querySelector('summary')?.focus()
 }
 
-function displayZone(zone: string) {
-  return zone.replaceAll('_', ' ')
-}
-
 function EventHeading({ event, zone, zoneControl }: { event: ForumEvent; zone: string; zoneControl: ReactNode }) {
   const scheduled = [...event.published.slots, ...event.published.blocks]
   const intervals = scheduled.length ? scheduled : event.windows
@@ -49,7 +46,7 @@ function EventHeading({ event, zone, zoneControl }: { event: ForumEvent; zone: s
         <ul className="forum-event-meta">
           <li className="forum-phase">{phaseLabels[event.phase]}</li>
           {dates && <li>{scheduled.length > 0 ? 'Example dates · ' : 'Proposed dates · '}{dates}</li>}
-          <li>{zoneControl ?? displayZone(zone)}</li>
+          <li>{zoneControl ?? timeZoneLabel(zone)}</li>
         </ul>
       </div>
       <svg className="forum-event-art" viewBox="0 0 406 257" preserveAspectRatio="xMaxYMid meet" aria-hidden="true" focusable="false">
@@ -131,10 +128,11 @@ function ForumError({ error, clearError }: { error: string; clearError: () => vo
 export default function App() {
   const { event, events, profiles, actor, selectEvent, signIn, signOut, createProfile, dispatch, error, clearError } = useForum()
   const [page, setPage] = useState<Page>('Programme')
-  const [localTime, setLocalTime] = useState(true)
+  const [personalTime, setPersonalTime] = useState(false)
   const [dialog, setDialog] = useState<Dialog | null>(null)
-  const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const zone = page === 'Organizer' || !localTime ? event.timezone : localZone
+  const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const deviceZone = ['Etc/UTC', 'Etc/GMT', 'GMT'].includes(browserZone) ? conferenceTimeZone : browserZone
+  const zone = page !== 'Organizer' && personalTime ? deviceZone : conferenceTimeZone
   const focusedSession = dialog?.kind === 'session' ? event.sessions.find(session => session.id === dialog.id) : null
 
   function openDialog(next: Dialog) {
@@ -148,12 +146,12 @@ export default function App() {
   }
 
   const panels = { event, profiles, actor, dispatch, zone }
-  const zoneControl = page !== 'Organizer' && localZone !== event.timezone ? (
+  const zoneControl = page !== 'Organizer' && deviceZone !== conferenceTimeZone ? (
     <label className="forum-timezone-control">
       <span className="forum-sr-only">Time zone</span>
-      <select value={localTime ? 'local' : 'event'} onChange={change => setLocalTime(change.currentTarget.value === 'local')}>
-        <option value="event">{displayZone(event.timezone)} (event)</option>
-        <option value="local">{displayZone(localZone)} (local)</option>
+      <select value={personalTime ? 'personal' : 'utc'} onChange={change => setPersonalTime(change.currentTarget.value === 'personal')}>
+        <option value="utc">{conferenceTimeZone}</option>
+        <option value="personal">{timeZoneLabel(deviceZone)}</option>
       </select>
     </label>
   ) : null
@@ -199,7 +197,7 @@ export default function App() {
             identify={() => openDialog({ kind: 'profile' })}
           />}
           {page === 'Availability' && <Availability key={event.id} {...panels} />}
-          {page === 'Organizer' && <Organizer key={event.id} {...panels} />}
+          {page === 'Organizer' && <Organizer key={event.id} {...{ event, profiles, actor, dispatch }} />}
         </main>
       </div>
       {dialog?.kind === 'profile' && <Modal title="Create a local identity" close={closeDialog}>

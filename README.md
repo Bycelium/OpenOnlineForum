@@ -43,12 +43,12 @@ Mira's talk and `Funding based on scientific work` share three interested people
 
 1. Open `Availability` and choose a proposed date on the calendar. Use the month arrows when the event has dates in other months.
 2. Click or tap a 15-minute block to toggle it. With a mouse, drag across consecutive blocks. You can also mark the whole window available or unavailable. Each change saves automatically.
-3. Use `Time zone` to view the calendar in event time or your local time. Saved times stay the same when you switch views.
+3. The calendar and programme start in UTC. If your device uses a different time zone, use `Time zone` to switch to it or back to UTC. Saved times stay the same when you switch views.
 
 ### Plan an afternoon
 
 1. Use `Switch event` to choose Community Data Roundtable. Use `Demo profile` to choose Asha Raman, then open `Organizer`.
-2. Select `Propose a window`, save it, and select `Start planning`.
+2. Select `Propose a window`, enter the start and end in UTC on 15-minute boundaries, save it, and select `Start planning`. Programme editing also uses UTC.
 3. Add a room with `Add room`. Use `Add programme item` to add an opening, slots, and a conclusion, then choose `Add to draft` for each item.
 4. Select `Publish slots and open booking`.
 

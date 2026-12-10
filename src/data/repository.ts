@@ -38,20 +38,10 @@ const round = record({
   blocks: array(record({ ...interval, id: string, title: string, kind: oneOf(['opening', 'closing', 'plenary', 'break']) })),
 })
 
-const validTimezone: Check = value => {
-  if (typeof value !== 'string') return false
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: value })
-    return true
-  } catch {
-    return false
-  }
-}
-
 const snapshot = record({
   profiles: array(record({ id: string, name: string, handle: string })),
   events: array(record({
-    id: string, title: string, description: string, timezone: validTimezone, organizerIds: strings,
+    id: string, title: string, description: string, organizerIds: strings,
     phase: oneOf(['gathering', 'planning', 'booking', 'extension', 'live']),
     windows: array(record({ ...interval, id: string, label: string })),
     availability: array(record({ personId: string, windowId: string, ranges: array(record(interval)) })),
@@ -105,6 +95,7 @@ export class BrowserConferenceRepository implements ConferenceRepository {
     if (!snapshot(value) || !(value as ForumData).events.length)
       throw new Error('Saved conference data has an unreadable structure.')
     const saved = value as ForumData
+    for (const event of saved.events) delete (event as ForumEvent & { timezone?: unknown }).timezone
     refreshAssemblyCopy(saved.events, this.seed.events)
     return saved
   }
