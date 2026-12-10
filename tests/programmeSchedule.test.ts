@@ -10,16 +10,12 @@ const slot = (id: string, roomId: string, start: string, end: string): ScheduleI
 const time = (clock: string) => `2027-09-16T${clock}:00Z`
 
 test('a slot groups all booked posters with its remaining capacity', () => {
-  const event = structuredClone(seed.events[0])
-  const poster = event.sessions.find(session => session.id === 'metadata')!
-  event.sessions.push({ ...poster, id: 'second-poster', ownerId: 'noor' })
-  event.bookings.push({ sessionId: 'second-poster', slotId: 'poster-first' })
-
+  const [event] = seed.events
   const posters = scheduledItems(event).filter(item => item.id === 'poster-first')
   assert.equal(posters.length, 1)
   const hall = posters[0]
   assert.equal(hall.type, 'slot')
-  assert.deepEqual(hall.sessions.map(session => session.id), ['metadata', 'second-poster'])
+  assert.deepEqual(hall.sessions.map(session => session.id), ['metadata', 'software-maintenance'])
   assert.equal(hall.open, 2)
   const liveHall = scheduledItems({ ...event, phase: 'live' }).find(item => item.id === hall.id)
   assert.equal(liveHall?.type, 'slot')

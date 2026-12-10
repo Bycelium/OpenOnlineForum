@@ -37,14 +37,21 @@ The app saves changes in this browser. Use the reset instructions below, then re
 ### Browse sessions and build an agenda
 
 1. Open `Sessions` to see all proposals, including posters, with the newest first. Select a title to read the proposal, or select the comment count to go straight to the discussion. A scheduled session's time links to its entry in `Programme`. Proposals without a slot show `Unplanned`.
-2. Open `Programme` and read each day from top to bottom. The room columns are `Main`, `Panel 1`, `Panel 2`, and `Panel 3`. Each slot shows its activity format. Simultaneous sessions appear side by side. Event-wide items span the room columns. Scroll across the timetable on a narrow screen to see more rooms.
-3. In a fresh demo, `Tracking published critiques` and three open poster spots are in `Panel 3` on September 16, 2027, from 18:00 to 19:00 UTC.
+2. Open `Programme` and read each day from top to bottom. The room columns are `Main stage`, `Room 1`, `Room 2`, and `Room 3`. Each slot shows its activity format. Simultaneous sessions appear side by side. Event-wide items span the room columns. Scroll across the timetable on a narrow screen to see more rooms.
+3. In a fresh demo, the poster slot is in `Room 3` on September 16, 2027, from 18:00 to 19:00 UTC. It has two booked posters and two open spots. Select the slot to reveal the individual booked posters.
 4. Save a session with its bookmark button and open `My agenda` to see saved sessions and proposals. Both `Programme` and `My agenda` display their scheduled days in order on one page.
+
+### Grab a talk slot
+
+1. Keep Mira Chen selected and open `Sessions`. Mira's unplanned talk, `Who gets credit for replication?`, has a `Choose a slot` action on its row. Select it to see the available talk slots, each audience comparison, and the `Claim slot` action.
+2. Choose Thursday at 17:00–17:30 UTC in `Main stage`, review the audience counts, and select `Claim slot`. The session now appears in that Programme slot.
+3. `Programme` offers an alternative start. Open an open talk slot, select `Who gets credit for replication?` from the booking control, then review the same audience comparison and select `Claim slot`. The session row and the Programme picker both lead to the same claim view.
+4. Open the session again to use `Move here` for another compatible open slot or `Release slot` to return it to `Unplanned`.
 
 ### Move a talk
 
 1. Keep Forum for Aligned Scientific Incentives selected and use `Demo profile` to choose Mira Chen.
-2. Open `Peer review after publication`, then choose the later talk slot and select `Move here`.
+2. After the booking walkthrough leaves `Who gets credit for replication?` in the Thursday slot, open `Peer review after publication`, choose the Friday talk slot in Room 2, and select `Move here`.
 
 Mira's talk and `Funding based on scientific work` share three interested people in the seeded data. Moving the talk clears that audience clash. The owner can move a booking while the event is in Booking.
 

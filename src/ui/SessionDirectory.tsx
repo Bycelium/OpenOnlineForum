@@ -9,12 +9,17 @@ import './session-directory.css'
 
 interface SessionDirectoryProps extends ForumPanelProps {
   selectSession: (id: string, target?: 'comments') => void
+  chooseSlot: (id: string) => void
   submit: () => void
   identify: () => void
   programmeHref: (id: string) => string
 }
 
-export function SessionDirectory({ event, profiles, actor, zone, dispatch, selectSession, submit,
+export function sessionDirectoryAnchor(eventId: string, sessionId: string) {
+  return `session/${encodeURIComponent(eventId)}/${encodeURIComponent(sessionId)}`
+}
+
+export function SessionDirectory({ event, profiles, actor, zone, dispatch, selectSession, chooseSlot, submit,
   identify, programmeHref }: SessionDirectoryProps) {
   const [query, setQuery] = useState('')
   const [format, setFormat] = useState('all')
@@ -26,6 +31,7 @@ export function SessionDirectory({ event, profiles, actor, zone, dispatch, selec
   })).filter(({ session, speakers }) => (format === 'all' || session.format === format) &&
     [session.title, session.description, ...speakers].some(value => value.toLowerCase().includes(needle)))
   const live = event.phase === 'live'
+  const bookingOpen = event.phase === 'booking' || event.phase === 'extension'
 
   function toggleInterest(id: string) {
     if (actor) void dispatch({ type: 'interest', sessionId: id })
@@ -76,7 +82,8 @@ export function SessionDirectory({ event, profiles, actor, zone, dispatch, selec
               return (
                 <tr className="session-directory-row" key={session.id} role="row">
                   <td className="session-directory-topic" role="cell">
-                    <h2><button type="button" className="forum-session-title" onClick={() => selectSession(session.id)}>{session.title}</button></h2>
+                    <h2><button id={sessionDirectoryAnchor(event.id, session.id)} type="button" className="forum-session-title"
+                      onClick={() => selectSession(session.id)}>{session.title}</button></h2>
                     <p className="session-directory-byline">
                       <CategoryLabel category={session.format} />
                       <span>by {author}{otherSpeakers.length > 0 && ` with ${otherSpeakers.join(', ')}`}</span>
@@ -97,7 +104,12 @@ export function SessionDirectory({ event, profiles, actor, zone, dispatch, selec
                         <time dateTime={slot.start}>{formatDate(slot.start, zone)} <span>{timeRange(slot, zone)}</span></time>
                       </a>
                       {room && <span className="forum-room">{room.name}</span>}
-                    </div> : <span className="session-directory-unplanned">Unplanned</span>}
+                    </div> : <div className="session-directory-position session-directory-unplanned">
+                      <span>Unplanned</span>
+                      {bookingOpen && session.ownerId === actor?.id && <button type="button" className="forum-button"
+                        aria-haspopup="dialog"
+                        aria-label={`Choose a slot for ${session.title}`} onClick={() => chooseSlot(session.id)}>Choose a slot</button>}
+                    </div>}
                   </td>
                   {!live && <td className="session-directory-agenda" role="cell"><button type="button"
                     className="forum-bookmark forum-icon-button session-directory-bookmark"

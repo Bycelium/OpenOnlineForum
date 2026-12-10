@@ -53,12 +53,24 @@ const sessions: Session[] = [
     description: 'Draft a rule for awarding a small grant based on completed work, then score two sample applications. Decide what evidence applicants could submit and how to check whether the rule favors teams that already have funding.',
     comments: [],
   },
+  {
+    id: 'software-maintenance', title: 'Credit for maintaining research software', format: 'poster', ownerId: 'sam',
+    speakers: [], interested: ['lea', 'noor'],
+    description: 'Compare how two research projects record the work of fixing bugs, answering users, and keeping software usable. Which contributions could a grant application or hiring committee verify?',
+    comments: [],
+  },
+  {
+    id: 'replication-credit', title: 'Who gets credit for replication?', format: 'talk', ownerId: 'mira',
+    speakers: [], interested: ['asha', 'rafael', 'lea', 'jules'],
+    description: 'Follow an independent team that repeats an influential study and gets a different result. What should journals, funders, and hiring committees count as a contribution, and how could those choices encourage more teams to replicate important work?',
+    comments: [],
+  },
 ]
 
 const assembly: ForumEvent = {
   id: 'assembly',
   title: 'Forum for Aligned Scientific Incentives',
-  description: 'Explore peer review after publication, how to tell whether a field has made progress, and how scientific work can earn funding. Bring an idea or an experiment you’re already running, or join to listen and discuss.',
+  description: 'Explore peer review after publication, how scientific fields make progress, and how funders reward completed work.',
   organizerIds: ['asha'],
   phase: 'booking',
   windows: [
@@ -75,10 +87,10 @@ const assembly: ForumEvent = {
   ],
   sessions,
   rooms: [
-    { id: 'assembly-room', name: 'Main', kind: 'room', formats: ['talk', 'panel'], destination: 'Main stage' },
-    { id: 'field-station', name: 'Panel 1', kind: 'room', formats: ['panel', 'workshop'], destination: 'Breakout room 1' },
-    { id: 'methods-lab', name: 'Panel 2', kind: 'room', formats: ['talk', 'workshop'], destination: 'Breakout room 2' },
-    { id: 'poster-gallery', name: 'Panel 3', kind: 'poster-hall', formats: ['poster'], destination: 'Breakout hall' },
+    { id: 'assembly-room', name: 'Main stage', kind: 'room', formats: ['talk', 'panel'], destination: 'Main stage' },
+    { id: 'field-station', name: 'Room 1', kind: 'room', formats: ['panel', 'workshop'], destination: 'Breakout room 1' },
+    { id: 'methods-lab', name: 'Room 2', kind: 'room', formats: ['talk', 'workshop'], destination: 'Breakout room 2' },
+    { id: 'poster-gallery', name: 'Room 3', kind: 'poster-hall', formats: ['poster'], destination: 'Breakout hall' },
   ],
   published: {
     blocks: [
@@ -94,6 +106,7 @@ const assembly: ForumEvent = {
       { id: 'talk-later', roomId: 'assembly-room', format: 'talk', capacity: 1, start: dayOne('17:00'), end: dayOne('17:30') },
       { id: 'poster-first', roomId: 'poster-gallery', format: 'poster', capacity: 4, start: dayOne('18:00'), end: dayOne('19:00') },
       { id: 'talk-second-day', roomId: 'assembly-room', format: 'talk', capacity: 1, start: dayTwo('13:30'), end: dayTwo('14:00') },
+      { id: 'talk-second-day-parallel', roomId: 'methods-lab', format: 'talk', capacity: 1, start: dayTwo('13:30'), end: dayTwo('14:00') },
       { id: 'workshop-second-day', roomId: 'methods-lab', format: 'workshop', capacity: 1, start: dayTwo('14:30'), end: dayTwo('15:15') },
     ],
   },
@@ -103,6 +116,7 @@ const assembly: ForumEvent = {
     { sessionId: 'community-archives', slotId: 'panel-first' },
     { sessionId: 'workflow-lab', slotId: 'workshop-first' },
     { sessionId: 'metadata', slotId: 'poster-first' },
+    { sessionId: 'software-maintenance', slotId: 'poster-first' },
     { sessionId: 'citations', slotId: 'talk-second-day' },
   ],
   meetingUrl: 'https://forum.bycelium.com/',

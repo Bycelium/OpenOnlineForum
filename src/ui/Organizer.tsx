@@ -8,6 +8,7 @@ import { availabilityCountLabel } from './AvailabilityHeatmap'
 import { AvailabilityWeekCalendar, AvailabilityWeekCell, AvailabilityWeekGrid } from './AvailabilityWeekCalendar'
 import type { AvailabilityWeek } from './AvailabilityWeekCalendar'
 import { availabilityParticipantIds, boundaryLabels, intervalBoundaries, intervalLabel } from './availabilityTime'
+import { distinctDestination } from './Programme'
 import type { ForumPanelProps } from './props'
 import './organizer.css'
 
@@ -474,7 +475,10 @@ function Venue({ event, dispatch }: { event: ForumEvent; dispatch: Dispatch }) {
       <h2 id="venue-heading">Venue</h2>
       {live ? (
         <ul className="organizer-list">
-          {rooms.map((room) => <li key={room.id}><strong>{room.name}</strong><span>{room.destination}</span></li>)}
+          {rooms.map((room) => {
+            const destination = distinctDestination(room)
+            return <li key={room.id}><strong>{room.name}</strong>{destination && <span>{destination}</span>}</li>
+          })}
         </ul>
       ) : (
         <>

@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { audienceForSlot, bookingProblem } from '../core/actions'
 import { formats } from '../core/model'
 import type { Format, Profile, Session } from '../core/model'
 import { formatDate } from '../core/time'
@@ -8,6 +7,7 @@ import { CategoryLabel } from './CategoryLabel'
 import { Icon } from './Icon'
 import { displayTime, label, RoomLabel, timeRange, timeZoneLabel } from './Programme'
 import type { ForumPanelProps } from './props'
+import { BookingOptions } from './SlotBooking'
 import './session-thread.css'
 
 export function Modal({ title, close, children, sessionFocus }: {
@@ -25,11 +25,13 @@ export function Modal({ title, close, children, sessionFocus }: {
       const comments = dialog?.querySelector<HTMLElement>('[data-session-comments]')
       comments?.focus({ preventScroll: true })
       comments?.scrollIntoView({ block: 'start' })
+    } else {
+      dialog?.querySelector<HTMLElement>('[data-dialog-focus]')?.focus()
     }
   }, [sessionFocus])
 
   function dismiss() {
-    if (sessionFocus) ref.current?.close()
+    ref.current?.close()
     close()
   }
 
@@ -104,66 +106,6 @@ export function SessionForm({ profiles, actor, dispatch, close }: Pick<ForumPane
   )
 }
 
-function BookingOptions({ event, actor, zone, dispatch, session, heading }: Pick<ForumPanelProps, 'event' | 'actor' | 'zone' | 'dispatch'> & {
-  session: Session
-  heading: string
-}) {
-  const [pendingSlot, setPendingSlot] = useState<string | null>(null)
-  const activeBooking = event.bookings.find(booking => booking.sessionId === session.id)
-  const compatible = event.published.slots
-    .filter(slot => slot.format === session.format)
-    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
-
-  async function book(slotId: string) {
-    setPendingSlot(slotId)
-    await dispatch({ type: 'book', sessionId: session.id, slotId })
-    setPendingSlot(null)
-  }
-
-  async function release() {
-    setPendingSlot('release')
-    await dispatch({ type: 'release', sessionId: session.id })
-    setPendingSlot(null)
-  }
-
-  return (
-    <section className="session-thread-booking" aria-labelledby={heading}>
-      <h3 id={heading} tabIndex={-1}>{activeBooking ? 'Manage booking' : 'Book a slot'}</h3>
-      <p>Audience estimates use the availability and agendas of people who saved this session.</p>
-      {compatible.length > 0 ? (
-        <ul className="session-thread-slots">{compatible.map(slot => {
-          const active = activeBooking?.slotId === slot.id
-          const room = event.rooms.find(item => item.id === slot.roomId)
-          const problem = bookingProblem(event, actor?.id ?? null, session.id, slot.id)
-          const metrics = audienceForSlot(event, session.id, slot.id)
-          return (
-            <li key={slot.id}>
-              <div>
-                <strong>{formatDate(slot.start, zone)} · {timeRange(slot, zone)} · {timeZoneLabel(zone)}</strong>
-                <small>{room?.name}{active && ' · Current booking'}</small>
-                <dl className="session-thread-metrics">
-                  <div><dt>Fully available</dt><dd>{metrics.full}</dd></div>
-                  <div><dt>Partially available</dt><dd>{metrics.partial}</dd></div>
-                  <div><dt>Unavailable</dt><dd>{metrics.unavailable}</dd></div>
-                  <div><dt>Unknown</dt><dd>{metrics.unknown}</dd></div>
-                  <div><dt>{metrics.clashing === 1 ? 'Agenda clash' : 'Agenda clashes'}</dt><dd>{metrics.clashing}</dd></div>
-                </dl>
-                {metrics.conflicts.length > 0 && <small>Clashes with {metrics.conflicts.map(conflict => `${conflict.title} (${conflict.count})`).join(', ')}</small>}
-                {problem && !active && <small>{problem}</small>}
-              </div>
-              {active
-                ? <button type="button" className="forum-button" disabled={pendingSlot !== null} onClick={() => void release()}>Release slot</button>
-                : <button type="button" className="forum-button" disabled={Boolean(problem) || pendingSlot !== null} onClick={() => void book(slot.id)}>
-                  {activeBooking ? 'Move here' : 'Claim slot'}
-                </button>}
-            </li>
-          )
-        })}</ul>
-      ) : <p>There are no published {session.format} slots.</p>}
-    </section>
-  )
-}
-
 export function SessionDetails({ event, profiles, actor, zone, dispatch, session, identify }: ForumPanelProps & {
   session: Session
   identify: () => void
@@ -210,7 +152,6 @@ export function SessionDetails({ event, profiles, actor, zone, dispatch, session
       <article className="session-thread-proposal" aria-label="Original proposal">
         <header className="session-post-heading">
           <strong>{profileName(session.ownerId)}</strong>
-          <span>Original proposal</span>
         </header>
         <div className="session-proposal-content">
           {coPresenters.length > 0 && <p className="session-co-presenters">

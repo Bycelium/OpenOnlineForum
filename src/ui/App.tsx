@@ -1,14 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useForum } from '../app/useForum'
-import type { ForumEvent, Phase, Profile } from '../core/model'
+import type { ForumEvent, Phase, Profile, Session, Slot } from '../core/model'
 import { conferenceTimeZone } from '../core/time'
 import { Availability } from './Availability'
 import { Organizer } from './Organizer'
-import { Programme, programmeSessionAnchor, timeZoneLabel } from './Programme'
+import { Programme, programmePosterSlotAnchor, programmeSessionAnchor, timeZoneLabel } from './Programme'
 import { Icon } from './Icon'
+import { PosterSlot } from './PosterSlot'
+import type { PosterSlotSelection } from './PosterSlot'
 import { Modal, ProfileForm, SessionDetails, SessionForm } from './Session'
-import { SessionDirectory } from './SessionDirectory'
+import { SessionDirectory, sessionDirectoryAnchor } from './SessionDirectory'
+import { SlotBooking } from './SlotBooking'
+import type { BookingTarget } from './SlotBooking'
 import './forum.css'
 
 const phaseLabels: Record<Phase, string> = {
@@ -23,7 +27,10 @@ const pages = {
   sessions: 'Sessions', programme: 'Programme', agenda: 'My agenda', availability: 'Availability', organizer: 'Organizer',
 } as const
 type Page = keyof typeof pages
-type Dialog = { kind: 'profile' | 'submit' } | { kind: 'session'; id: string; focus?: 'comments' }
+type Dialog = { kind: 'profile' | 'submit' } |
+  { kind: 'session'; id: string; focus?: 'comments'; posterSlot?: PosterSlotSelection } |
+  { kind: 'posters'; selection: PosterSlotSelection } |
+  { kind: 'booking'; target: BookingTarget }
 
 function pageHref(page: Page) {
   return page === 'sessions' ? '#' : `#${page}`
@@ -150,23 +157,36 @@ function ForumError({ error, clearError }: { error: string; clearError: () => vo
 
 export default function App() {
   const [route, setRoute] = useState(readRoute)
+  const currentRoute = useRef(route)
   const { page, eventId, sessionId } = route
   const { event, events, profiles, actor, signIn, signOut, createProfile, dispatch, error, clearError } = useForum(eventId)
   const [personalTime, setPersonalTime] = useState(false)
   const [dialog, setDialog] = useState<Dialog | null>(null)
+  const dialogTrigger = useRef<HTMLElement | null>(null)
   const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const deviceZone = ['Etc/UTC', 'Etc/GMT', 'GMT'].includes(browserZone) ? conferenceTimeZone : browserZone
   const zone = page !== 'organizer' && personalTime ? deviceZone : conferenceTimeZone
   const focusedSession = dialog?.kind === 'session' ? event.sessions.find(session => session.id === dialog.id) : null
 
   function openDialog(next: Dialog) {
+    if (!dialog) dialogTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     clearError()
     setDialog(next)
   }
 
-  function closeDialog() {
+  function closeDialog(booking?: { session: Session; slot: Slot }) {
+    const trigger = dialogTrigger.current
+    dialogTrigger.current = null
     clearError()
     setDialog(null)
+    if (!dialog) return
+    const anchor = booking && (page === 'sessions' ? sessionDirectoryAnchor(event.id, booking.session.id)
+      : booking.slot.format === 'poster' ? programmePosterSlotAnchor(event.id, booking.slot.id)
+        : programmeSessionAnchor(event.id, booking.session.id))
+    requestAnimationFrame(() => {
+      const target = anchor ? document.getElementById(anchor) ?? trigger : trigger
+      target?.focus({ preventScroll: !anchor })
+    })
   }
 
   function selectEvent(id: string) {
@@ -174,13 +194,20 @@ export default function App() {
     url.searchParams.set('event', id)
     url.hash = ''
     if (url.href !== location.href) history.pushState(null, '', url)
-    setRoute(readRoute())
+    const next = readRoute()
+    currentRoute.current = next
+    setRoute(next)
     closeDialog()
   }
 
   useEffect(() => {
     function followHistory() {
-      setRoute(readRoute())
+      const next = readRoute()
+      const current = currentRoute.current
+      if (next.page === current.page && next.eventId === current.eventId && next.sessionId === current.sessionId) return
+      currentRoute.current = next
+      setRoute(next)
+      dialogTrigger.current = null
       setDialog(null)
     }
     window.addEventListener('hashchange', followHistory)
@@ -203,6 +230,10 @@ export default function App() {
   const sessionActions = {
     selectSession: (id: string, focus?: 'comments') => openDialog({ kind: 'session', id, focus }),
     identify: () => openDialog({ kind: 'profile' }),
+  }
+  const programmeActions = {
+    selectPosterSlot: (selection: PosterSlotSelection) => openDialog({ kind: 'posters', selection }),
+    bookSlot: (slotId: string, sessionIds: string[]) => openDialog({ kind: 'booking', target: { slotId, sessionIds } }),
   }
   const zoneControl = page !== 'organizer' && deviceZone !== conferenceTimeZone ? (
     <label className="forum-timezone-control">
@@ -244,10 +275,11 @@ export default function App() {
           {error && !dialog && <ForumError error={error} clearError={clearError} />}
           {page === 'sessions' && <SessionDirectory key={event.id} {...panels} {...sessionActions}
             submit={() => openDialog({ kind: actor ? 'submit' : 'profile' })}
+            chooseSlot={sessionId => openDialog({ kind: 'booking', target: { sessionId } })}
             programmeHref={id => `#${programmeSessionAnchor(event.id, id)}`}
           />}
-          {page === 'programme' && <Programme key={JSON.stringify([event.id, sessionId])} {...panels} {...sessionActions} focusSession={sessionId} />}
-          {page === 'agenda' && <Programme key={`${event.id}-agenda`} {...panels} {...sessionActions} agenda />}
+          {page === 'programme' && <Programme key={JSON.stringify([event.id, sessionId])} {...panels} {...sessionActions} {...programmeActions} focusSession={sessionId} />}
+          {page === 'agenda' && <Programme key={`${event.id}-agenda`} {...panels} {...sessionActions} {...programmeActions} agenda />}
           {page === 'availability' && <Availability key={event.id} {...panels} />}
           {page === 'organizer' && <Organizer key={event.id} {...{ event, profiles, actor, dispatch }} />}
         </main>
@@ -260,8 +292,19 @@ export default function App() {
         {error && <ForumError error={error} clearError={clearError} />}
         <SessionForm profiles={profiles} actor={actor} dispatch={dispatch} close={closeDialog} />
       </Modal>}
+      {dialog?.kind === 'booking' && <Modal title={'slotId' in dialog.target ? 'Book this slot' : 'Choose a slot'} close={closeDialog}>
+        {error && <ForumError error={error} clearError={clearError} />}
+        <SlotBooking {...panels} target={dialog.target} close={closeDialog} />
+      </Modal>}
+      {dialog?.kind === 'posters' && <Modal title="Poster slot" close={closeDialog}>
+        <PosterSlot {...panels} selection={dialog.selection}
+          openSession={id => openDialog({ kind: 'session', id, posterSlot: { ...dialog.selection, focusSessionId: id } })} />
+      </Modal>}
       {focusedSession && <Modal title={focusedSession.title} close={closeDialog} sessionFocus={dialog?.kind === 'session' ? dialog.focus ?? 'title' : 'title'}>
         {error && <ForumError error={error} clearError={clearError} />}
+        {dialog?.kind === 'session' && dialog.posterSlot && <div className="session-modal-back">
+          <button type="button" className="session-thread-jump" onClick={() => programmeActions.selectPosterSlot(dialog.posterSlot!)}>Back to posters</button>
+        </div>}
         <SessionDetails {...panels} session={focusedSession} identify={() => openDialog({ kind: 'profile' })} />
       </Modal>}
     </div>

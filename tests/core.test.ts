@@ -3,6 +3,7 @@ import test from 'node:test'
 import { applyCommand, audienceForSlot, availabilityForInterval, bookingProblem } from '../src/core/actions.ts'
 import type { Command, ForumEvent, Format, Interval, Round, Session, Slot } from '../src/core/model.ts'
 import { checkInterval, overlaps, parseUtcDateTime, resolveWallTime, wallTime } from '../src/core/time.ts'
+import { seed } from '../src/data/seed.ts'
 
 const instant = (time: string, day = '14') => `2026-11-${day}T${time}:00.000Z`
 const range = (from: string, until: string, day?: string): Interval =>
@@ -170,6 +171,43 @@ test('booking enforces ownership, published capacity and co-presenter overlap, i
   assert.equal(event.bookings.length, 1)
 })
 
+test('an unplanned-only claim cannot move a session booked since the choice was displayed', () => {
+  const event = booking()
+  const first = applyCommand(event, 'amy', { type: 'book', sessionId: 'a', slotId: 'first', unplannedOnly: true })
+  assert.throws(() => applyCommand(first, 'amy', {
+    type: 'book', sessionId: 'a', slotId: 'second', unplannedOnly: true,
+  }), /already has a slot/)
+  assert.deepEqual(first.bookings, [{ sessionId: 'a', slotId: 'first' }])
+
+  const moved = applyCommand(first, 'amy', { type: 'book', sessionId: 'a', slotId: 'second' })
+  assert.deepEqual(moved.bookings, [{ sessionId: 'a', slotId: 'second' }])
+})
+
+test('Mira can claim either demo talk slot with a different audience conflict', () => {
+  const [event] = seed.events
+  const proposal = event.sessions.at(-1)!
+  assert.equal(proposal.title, 'Who gets credit for replication?')
+  assert.equal(proposal.ownerId, 'mira')
+  assert.equal(event.bookings.some(booking => booking.sessionId === proposal.id), false)
+
+  const options = event.published.slots.filter(slot => bookingProblem(event, 'mira', proposal.id, slot.id) === null)
+  assert.deepEqual(options.map(({ start, roomId }) => [start, roomId]), [
+    ['2027-09-16T17:00:00Z', 'assembly-room'],
+    ['2027-09-17T13:30:00Z', 'methods-lab'],
+  ])
+  assert.deepEqual(audienceForSlot(event, proposal.id, options[0].id).conflicts, [])
+  assert.deepEqual(audienceForSlot(event, proposal.id, options[1].id).conflicts, [
+    { sessionId: 'citations', title: 'How fields make progress', count: 2 },
+  ])
+  for (const slot of options) {
+    const booked = applyCommand(event, 'mira', { type: 'book', sessionId: proposal.id, slotId: slot.id, unplannedOnly: true })
+    assert.deepEqual(booked.bookings, [...event.bookings, { sessionId: proposal.id, slotId: slot.id }])
+    assert.deepEqual(booked.bookings.find(booking => booking.sessionId === 'public-research'), {
+      sessionId: 'public-research', slotId: 'talk-first',
+    })
+  }
+})
+
 test('poster capacity counts claims and shared audience is unique across parallel sessions', () => {
   let event = booking()
   for (const id of ['dan', 'eve', 'fay']) event.sessions.push(session(id, id, 'poster'))
@@ -182,6 +220,11 @@ test('poster capacity counts claims and shared audience is unique across paralle
   assert.equal(result.unknown, 2)
   assert.equal(result.clashing, 2)
   assert.deepEqual(result.conflicts, [{ sessionId: 'dan', title: 'dan', count: 1 }, { sessionId: 'eve', title: 'eve', count: 2 }])
+
+  event = applyCommand(event, 'amy', { type: 'book', sessionId: 'a', slotId: 'first' })
+  const posterAudience = audienceForSlot(event, 'dan', 'posters')
+  assert.equal(posterAudience.clashing, 1)
+  assert.deepEqual(posterAudience.conflicts, [{ sessionId: 'a', title: 'a', count: 1 }])
 })
 
 test('additional capacity publishes together, preserves bookings, and moves closing to the final day', () => {

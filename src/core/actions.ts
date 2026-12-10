@@ -161,7 +161,7 @@ export function audienceForSlot(event: ForumEvent, sessionId: string, slotId: st
   const interested = new Set(session.interested)
   const conflicts: { sessionId: string; title: string; count: number }[] = []
   for (const booking of event.bookings) {
-    if (booking.sessionId === sessionId) continue
+    if (booking.sessionId === sessionId || booking.slotId === slotId) continue
     const bookedSlot = event.published.slots.find(s => s.id === booking.slotId)
     if (!bookedSlot || !overlaps(slot, bookedSlot)) continue
     const booked = findSession(event, booking.sessionId)
@@ -236,6 +236,7 @@ export function applyCommand(event: ForumEvent, actorId: string | null, command:
       const message = bookingProblem(event, actorId, command.sessionId, command.slotId)
       if (message) throw new Error(message)
       const bookings = event.bookings.filter(b => b.sessionId !== command.sessionId)
+      requireValue(!command.unplannedOnly || bookings.length === event.bookings.length, 'This session already has a slot.')
       return { ...event, bookings: [...bookings, { sessionId: command.sessionId, slotId: command.slotId }] }
     }
     case 'release': {

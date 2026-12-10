@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import type { ForumEvent } from '../src/core/model.ts'
 import { BrowserConferenceRepository, BrowserIdentityProvider, MemoryConferenceRepository } from '../src/data/repository.ts'
 import type { ForumData } from '../src/data/repository.ts'
 import { seed as demoSeed } from '../src/data/seed.ts'
@@ -25,6 +26,15 @@ const seed = (): ForumData => ({
 const add = (id: string) => (data: ForumData) => ({
   ...data, profiles: [...data.profiles, { id, name: id, handle: id + '.test' }],
 })
+
+function originalBookingDemo(): ForumData {
+  const saved = structuredClone(demoSeed)
+  const [assembly] = saved.events
+  assembly.sessions = assembly.sessions.filter(session => !['replication-credit', 'software-maintenance'].includes(session.id))
+  assembly.bookings = assembly.bookings.filter(booking => booking.sessionId !== 'software-maintenance')
+  assembly.published.slots = assembly.published.slots.filter(slot => slot.id !== 'talk-second-day-parallel')
+  return saved
+}
 
 test('memory repository owns its seed and rolls back a failed change', async () => {
   const initial = seed()
@@ -118,8 +128,8 @@ test('saved flagship rooms refresh their original labels and preserve custom roo
   const expected = repo.read()
   const [assembly] = expected.events
   assert.deepEqual(assembly.rooms.map(({ id, name }) => [id, name]), [
-    ['assembly-room', 'Main'], ['field-station', 'Panel 1'],
-    ['methods-lab', 'Panel 2'], ['poster-gallery', 'Panel 3'],
+    ['assembly-room', 'Main stage'], ['field-station', 'Room 1'],
+    ['methods-lab', 'Room 2'], ['poster-gallery', 'Room 3'],
   ])
   assembly.rooms[0].destination = 'Custom venue room'
   assembly.draft.slots.push({ ...assembly.published.slots[0], id: 'local-draft' })
@@ -127,13 +137,15 @@ test('saved flagship rooms refresh their original labels and preserve custom roo
 
   const legacy = structuredClone(expected)
   const [savedAssembly] = legacy.events
-  savedAssembly.rooms[0].name = 'Assembly Room'
-  savedAssembly.rooms[1].name = 'Field Station'
-  savedAssembly.rooms[2].name = 'Methods Lab'
-  savedAssembly.rooms[3].name = 'Poster Gallery'
-  storage.setItem(key, JSON.stringify(legacy))
-  assert.deepEqual(repo.read(), expected)
-  assert.equal(storage.getItem(key), JSON.stringify(legacy))
+  for (const names of [
+    ['Assembly Room', 'Field Station', 'Methods Lab', 'Poster Gallery'],
+    ['Main', 'Panel 1', 'Panel 2', 'Panel 3'],
+  ]) {
+    savedAssembly.rooms.forEach((room, index) => { room.name = names[index] })
+    storage.setItem(key, JSON.stringify(legacy))
+    assert.deepEqual(repo.read(), expected)
+    assert.equal(storage.getItem(key), JSON.stringify(legacy))
+  }
 
   savedAssembly.rooms[1].name = 'Working Group Room'
   assembly.rooms[1].name = 'Working Group Room'
@@ -141,6 +153,56 @@ test('saved flagship rooms refresh their original labels and preserve custom roo
   assert.deepEqual(repo.read(), expected)
   await repo.update(add('visitor'))
   assert.deepEqual(JSON.parse(storage.getItem(key)!), add('visitor')(expected))
+})
+
+test('saved Booking demos gain the replication example and keep their existing bookings', async () => {
+  const storage = new TestStorage()
+  const key = 'open-online-forum.conferences.v1'
+  const legacy = originalBookingDemo()
+  const [savedAssembly] = legacy.events
+  savedAssembly.description = 'Explore peer review after publication, how to tell whether a field has made progress, and how scientific work can earn funding. Bring an idea or an experiment you’re already running, or join to listen and discuss.'
+  savedAssembly.bookings.push({ sessionId: 'data-stewards', slotId: 'workshop-second-day' })
+  storage.setItem(key, JSON.stringify(legacy))
+
+  const expected = structuredClone(legacy)
+  expected.events[0].description = demoSeed.events[0].description
+  expected.events[0].sessions.push(demoSeed.events[0].sessions.find(session => session.id === 'replication-credit')!)
+  expected.events[0].published.slots.push(demoSeed.events[0].published.slots.find(slot => slot.id === 'talk-second-day-parallel')!)
+  const repo = new BrowserConferenceRepository(storage, demoSeed)
+  assert.deepEqual(repo.read(), expected)
+  assert.equal(storage.getItem(key), JSON.stringify(legacy))
+
+  await repo.update(add('visitor'))
+  assert.deepEqual(repo.read(), add('visitor')(expected))
+  assert.deepEqual(JSON.parse(storage.getItem(key)!), repo.read())
+})
+
+test('booking example migration leaves frozen events and customized or incomplete schedules alone', () => {
+  const changes: Record<string, (event: ForumEvent) => void> = {
+    'frozen programme': event => {
+      event.phase = 'live'
+      event.published.blocks.find(block => block.id === 'opening')!.title = 'Opening plenary'
+    },
+    'extension in progress': event => { event.phase = 'extension' },
+    'custom event': event => { event.title = 'Custom conference' },
+    'custom description': event => { event.description = 'Local conference description.' },
+    'missing published slot': event => { event.published.slots = event.published.slots.filter(slot => slot.id !== 'talk-later') },
+    'conflicting slot': event => {
+      const slot = event.published.slots.find(item => item.id === 'workshop-second-day')!
+      slot.start = '2027-09-17T13:30:00Z'
+      slot.end = '2027-09-17T14:00:00Z'
+    },
+    'incompatible room': event => { event.rooms.find(room => room.id === 'methods-lab')!.formats = ['workshop'] },
+    'narrowed window': event => { event.windows.find(window => window.id === 'assembly-two')!.start = '2027-09-17T14:00:00Z' },
+    'removed example slot': event => { event.sessions.push(demoSeed.events[0].sessions.find(session => session.id === 'replication-credit')!) },
+  }
+  for (const [label, change] of Object.entries(changes)) {
+    const legacy = originalBookingDemo()
+    change(legacy.events[0])
+    const storage = new TestStorage()
+    storage.setItem('open-online-forum.conferences.v1', JSON.stringify(legacy))
+    assert.deepEqual(new BrowserConferenceRepository(storage, demoSeed).read(), legacy, label)
+  }
 })
 
 test('legacy event timezones leave saved instants and participant changes intact', async () => {

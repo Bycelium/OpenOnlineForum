@@ -21,6 +21,7 @@
 }
 
 .session-modal > .forum-error { margin: .7rem var(--session-thread-inset) 0; }
+.session-modal-back { padding: .5rem var(--session-thread-inset) 0; }
 
 .session-thread {
   display: grid;
@@ -136,3 +137,35 @@
 
 .session-thread-metrics > div { display: flex; align-items: baseline; gap: .25rem; }
 .session-thread-metrics dd { margin: 0; font-weight: 720; color: var(--accent); }
+
+.slot-booking-flow {
+  display: grid;
+  gap: .75rem;
+}
+
+.slot-booking-target {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .35rem .55rem;
+}
+
+.slot-booking-select {
+  display: grid;
+  justify-items: start;
+  gap: .25rem;
+  font-weight: 650;
+}
+
+.slot-booking-select select { width: min(100%, 28rem); font-weight: 400; }
+.slot-booking-flow > .forum-button { justify-self: start; }
+
+.booking-slot-time {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .15rem .55rem;
+  font-size: .88rem;
+}
+
+.booking-slot-time time { font-weight: 650; }
+.booking-slot-time span { color: var(--muted); }
