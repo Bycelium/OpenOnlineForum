@@ -14,14 +14,17 @@ function describe(error: unknown) {
   return error instanceof Error ? error.message : 'The change could not be saved.'
 }
 
-export function useForum(eventId: string | null) {
+export function useForum(eventId: string | null, forumId: string | null = null) {
   const services = useContext(ForumContext)
   if (!services) throw new Error('Forum services are missing.')
   const { conferences, identity } = services
   const [data, setData] = useState(() => conferences.read())
   const [actorId, setActorId] = useState(() => identity.current())
   const [error, setError] = useState('')
-  const event = data.events.find(item => item.id === eventId) ?? data.events[0]
+  const requestedEvent = data.events.find(item => item.id === eventId)
+  const forum = data.forums.find(item => requestedEvent && item.editionIds.includes(requestedEvent.id)) ??
+    data.forums.find(item => item.id === forumId) ?? data.forums[0]
+  const event = requestedEvent ?? data.events.find(item => item.id === forum.editionIds.at(-1)) ?? null
   const actor = data.profiles.find(profile => profile.id === actorId) ?? null
 
   useEffect(() => {
@@ -74,9 +77,9 @@ export function useForum(eventId: string | null) {
     }
   }
 
-  async function dispatch(command: Command) {
+  async function dispatch(command: Command, editionId = event?.id ?? null) {
     try {
-      const updated = await conferences.update(current => applyForumCommand(current, event.id, actor?.id ?? null, command))
+      const updated = await conferences.update(current => applyForumCommand(current, editionId, actor?.id ?? null, command))
       setData(updated)
       setError('')
       return true
@@ -86,8 +89,14 @@ export function useForum(eventId: string | null) {
     }
   }
 
+  async function createEdition(title: string) {
+    const id = crypto.randomUUID()
+    return await dispatch({ type: 'create-edition', forumId: forum.id, id, title }) ? id : null
+  }
+
   return {
-    event, events: data.events, profiles: data.profiles, availability: data.availability, actor, dispatch, createProfile,
+    forum, forums: data.forums, event, events: data.events, profiles: data.profiles, availability: data.availability,
+    actor, dispatch, createProfile, createEdition,
     signIn: (id: string) => selectActor(id), signOut: () => selectActor(null),
     error, clearError: () => setError(''),
   }

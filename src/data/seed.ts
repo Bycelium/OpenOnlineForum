@@ -1,4 +1,6 @@
-import type { Availability, ForumData, ForumEvent, Profile, Session } from '../core/model'
+import type { Availability, ForumData, Profile, Session } from '../core/model'
+import { forumsFromEvents } from '../core/forumPlanning.ts'
+import type { ConferenceData } from '../core/forumPlanning.ts'
 
 const profiles: Profile[] = [
   { id: 'mira', name: 'Mira Chen', handle: 'mira.example.org' },
@@ -14,15 +16,16 @@ const dayOne = (time: string) => `2027-09-16T${time}:00Z`
 const dayTwo = (time: string) => `2027-09-17T${time}:00Z`
 const assemblyThursday = { start: dayOne('13:00'), end: dayOne('21:00') }
 const assemblyFriday = { start: dayTwo('13:00'), end: dayTwo('21:00') }
-const roundtableThursday = { start: '2027-10-21T12:00:00Z', end: '2027-10-21T16:00:00Z' }
+const roundtableJanuary = { start: '2027-01-14T12:00:00Z', end: '2027-01-14T16:00:00Z' }
+const roundtableFebruary = { start: '2027-02-04T16:00:00Z', end: '2027-02-04T19:00:00Z' }
 
 const availability: Availability[] = [
   { personId: 'mira', ranges: [{ start: dayOne('13:00'), end: dayOne('19:00') }], answered: [assemblyThursday] },
   { personId: 'jules', ranges: [{ start: dayOne('13:00'), end: dayOne('20:00') }], answered: [assemblyThursday] },
   { personId: 'lea', ranges: [{ start: dayOne('13:45'), end: dayOne('15:00') }, { start: dayOne('17:00'), end: dayOne('20:00') }], answered: [assemblyThursday] },
   { personId: 'asha', ranges: [{ start: dayOne('16:00'), end: dayOne('21:00') }], answered: [assemblyThursday] },
-  { personId: 'rafael', ranges: [{ start: dayTwo('13:00'), end: dayTwo('17:00') }, roundtableThursday], answered: [assemblyFriday, roundtableThursday] },
-  { personId: 'noor', ranges: [{ start: '2027-10-21T13:00:00Z', end: roundtableThursday.end }], answered: [roundtableThursday] },
+  { personId: 'rafael', ranges: [{ start: dayTwo('13:00'), end: dayTwo('17:00') }, roundtableJanuary], answered: [assemblyFriday, roundtableJanuary] },
+  { personId: 'noor', ranges: [{ start: '2027-01-14T13:00:00Z', end: roundtableJanuary.end }, roundtableFebruary], answered: [roundtableJanuary, roundtableFebruary] },
 ]
 
 const sessions: Session[] = [
@@ -79,7 +82,7 @@ const sessions: Session[] = [
   },
 ]
 
-const assembly: ForumEvent = {
+const assembly: ConferenceData['events'][number] = {
   id: 'assembly',
   title: 'Forum for Aligned Scientific Incentives',
   description: 'Explore peer review after publication, how scientific fields make progress, and how funders reward completed work.',
@@ -128,15 +131,15 @@ const assembly: ForumEvent = {
   meetingUrl: 'https://forum.bycelium.com/',
 }
 
-const roundtable: ForumEvent = {
+const roundtable: ConferenceData['events'][number] = {
   id: 'roundtable',
   title: 'Community Data Roundtable',
   description: 'A forum for communities setting the rules for how their data is collected, shared, and reused.',
   organizerIds: ['asha', 'rafael'],
   phase: 'gathering',
   windows: [
-    { id: 'roundtable-one', label: 'Thursday afternoon', ...roundtableThursday },
-    { id: 'roundtable-two', label: 'Friday afternoon', start: '2027-10-22T12:00:00Z', end: '2027-10-22T16:00:00Z' },
+    { id: 'roundtable-one', label: 'Mid-January', dateOnly: true, start: '2027-01-11T00:00:00Z', end: '2027-01-18T00:00:00Z' },
+    { id: 'roundtable-two', label: 'Early February', dateOnly: true, start: '2027-02-01T00:00:00Z', end: '2027-02-08T00:00:00Z' },
   ],
   availabilityRespondents: ['rafael', 'noor'],
   sessions: [{
@@ -154,4 +157,14 @@ const roundtable: ForumEvent = {
   meetingUrl: '',
 }
 
-export const seed: ForumData = { events: [assembly, roundtable], profiles, availability }
+export const seed: ForumData = forumsFromEvents({ events: [assembly, roundtable], profiles, availability })
+
+seed.forums[0].sessions = [...seed.forums[0].sessions, {
+  id: 'review-labor', title: 'Recognizing the labor of peer review', format: 'panel', ownerId: 'mira',
+  speakers: [], interested: ['asha'], comments: [],
+  description: 'Compare ways to recognize the time reviewers spend checking results and helping authors make corrections.',
+}, {
+  id: 'negative-results', title: 'Learning from negative results across labs', format: 'workshop', ownerId: 'jules',
+  speakers: [], interested: [], comments: [],
+  description: 'Bring an unexpected result and work out what another lab would need to learn from it.',
+}]

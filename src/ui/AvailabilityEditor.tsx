@@ -1,14 +1,15 @@
 import { useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { applyAvailabilityEdit } from '../core/actions'
-import type { Command, Interval } from '../core/model'
+import type { Availability, Command, Interval } from '../core/model'
 import { conferenceTimeZone, contains, mergeIntervals, wallTime } from '../core/time'
 import { AvailabilityWeekCell, AvailabilityWeekGrid, AvailabilityWeekHeading, moveAvailabilityFocus } from './AvailabilityWeekCalendar'
-import { intervalLabel, localDay, offsetLabel, personalAvailabilityWeek, weekStartForDate } from './availabilityTime'
-import type { AvailabilityQuarter, AvailabilityWeek } from './availabilityTime'
+import { availabilityCountLabel, availabilityHeatmapLevel, conferenceAvailabilityQuarters, intervalLabel, offsetLabel, personalAvailabilityWeek, weekStartForDate } from './availabilityTime'
+import type { AvailabilityQuarter, AvailabilityWeek, ConferenceQuarter } from './availabilityTime'
 import { Icon } from './Icon'
 import type { ForumPanelProps } from './props'
 import './availability-editor.css'
+import './availability-heatmap.css'
 
 type Edit = Extract<Command, { type: 'edit-availability' }>
 type RangeStart = { anchor: number; available: boolean }
@@ -22,11 +23,13 @@ function wallClock(instant: string, zone: string) {
   return wallTime(instant, zone).slice(11)
 }
 
-function EditorWeek({ week, initialDay, preferredTime, ranges, commit, status }: {
+function EditorWeek({ week, initialDay, preferredTime, ranges, counts, canEdit, commit, status }: {
   week: AvailabilityWeek
   initialDay: number
   preferredTime?: string
   ranges: Interval[]
+  counts: ReadonlyMap<string, ConferenceQuarter>
+  canEdit: boolean
   commit: (ranges: Interval[], available: boolean) => void
   status: string
 }) {
@@ -36,26 +39,32 @@ function EditorWeek({ week, initialDay, preferredTime, ranges, commit, status }:
   const [rangeStart, setRangeStart] = useState<RangeStart | null>(null)
   const [rangeEnd, setRangeEnd] = useState<number | null>(null)
   const [focused, setFocused] = useState<number | null>(null)
+  const [hovered, setHovered] = useState<number | null>(null)
   const { zone } = week
   const slots = useMemo(() => week.days.map(({ slots }, day) => slots.map(quarter => {
     const startOffset = offsetLabel(quarter.start, zone)
     const endOffset = offsetLabel(quarter.end, zone)
     const location = zone === conferenceTimeZone ? zone : startOffset
     const label = `${intervalLabel(quarter, zone)}${startOffset === endOffset ? ` ${location}` : ''}`
+    const conference = counts.get(quarter.start)
     return {
       quarter,
       position: day * week.rowCount + quarter.row,
       label,
+      conference,
+      countLabel: conference && availabilityCountLabel(conference.counts),
       startTime: wallClock(quarter.start, zone),
       endTime: wallClock(quarter.end, zone),
     }
-  })), [week, zone])
+  })), [counts, week, zone])
   const daySlots = slots[initialDay]
   const conferenceSlot = preferredTime && daySlots.find(slot => Date.parse(slot.quarter.start) === Date.parse(preferredTime))
   const morning = daySlots.find(slot => slot.startTime >= '08:00') ?? daySlots[0]
   const initial = conferenceSlot || morning || slots.flat()[0]
-  const initialRow = Math.max(0, initial.quarter.row - (conferenceSlot ? 4 : 0))
-  const activePosition = focused ?? initial.position
+  const initialRow = Math.max(0, (initial?.quarter.row ?? 0) - (conferenceSlot ? 4 : 0))
+  const firstDay = initial ? Math.floor(initial.position / week.rowCount) : initialDay
+  const activePosition = focused ?? initial?.position
+  const inspected = slots.flat().find(slot => slot.position === (hovered ?? focused))
 
   function isAvailable(quarter: AvailabilityQuarter) {
     return ranges.some(range => contains(range, quarter))
@@ -75,6 +84,7 @@ function EditorWeek({ week, initialDay, preferredTime, ranges, commit, status }:
 
   function choose(quarter: AvailabilityQuarter, position: number) {
     setFocused(position)
+    if (!canEdit) return
     if (!rangeMode) {
       commitRange(position, position, !isAvailable(quarter))
     } else if (rangeStart) {
@@ -101,7 +111,7 @@ function EditorWeek({ week, initialDay, preferredTime, ranges, commit, status }:
   }
 
   function startDrag(event: PointerEvent<HTMLDivElement>) {
-    if (rangeMode || event.pointerType !== 'mouse' || event.button !== 0) return
+    if (!canEdit || rangeMode || event.pointerType !== 'mouse' || event.button !== 0) return
     const position = pointerPosition(event.target as Element)
     const slot = slots.flat().find(candidate => candidate.position === position)
     if (!slot) return
@@ -142,28 +152,45 @@ function EditorWeek({ week, initialDay, preferredTime, ranges, commit, status }:
   return (
     <>
       <div className="availability-editor-controls">
-        <div className="availability-editor-actions">
-          <button type="button" className="forum-button" aria-pressed={rangeMode} onClick={() => toggleRange(!rangeMode)}>
-            Select a range
-          </button>
-          <span className="availability-editor-key">
-            <span className="availability-personal-mark" aria-hidden="true"><Icon name="check" size={11} /></span> Available
-          </span>
-          <p className="availability-editor-status" role="status">{status}</p>
-        </div>
-        <p className="availability-editor-help">
+        {canEdit && (
+          <div className="availability-editor-actions">
+            <button type="button" className="forum-button" aria-pressed={rangeMode} onClick={() => toggleRange(!rangeMode)}>
+              Select a range
+            </button>
+            <span className="availability-editor-key">
+              <span className="availability-personal-mark" aria-hidden="true"><Icon name="check" size={11} /></span> My availability
+            </span>
+            <p className="availability-editor-status" role="status">{status}</p>
+          </div>
+        )}
+        {canEdit && <p className="availability-editor-help">
           {rangeMode ? rangeStart ? 'Choose the last time in the range.' : 'Choose the first time in the range.'
             : <>
               <span className="availability-editor-help-touch">Tap a time to mark or clear it.</span>
               <span className="availability-editor-help-mouse">Click or drag to mark or clear times.</span>
               {' '}Use arrow keys to move between times.
             </>}
-        </p>
+        </p>}
+        {counts.size > 0 && (
+          <div className="availability-editor-conference">
+            <div className="availability-editor-actions">
+              <strong>Conference availability</strong>
+              <span className="availability-editor-key"><span className="availability-heatmap-swatch" data-intensity="2" data-proposed aria-hidden="true" />Proposed time</span>
+              <span className="availability-editor-key"><span className="availability-heatmap-swatch" data-intensity="2" aria-hidden="true" />Nearby time</span>
+              <span className="availability-editor-key"><span className="availability-heatmap-swatch" data-intensity="0" data-answered="false" aria-hidden="true" />Unanswered</span>
+            </div>
+            <p className="availability-heatmap-detail">
+              {inspected?.countLabel ? <><strong>{inspected.label}</strong> · {inspected.countLabel}</> : 'Focus or hover over a time to see its response counts.'}
+            </p>
+          </div>
+        )}
       </div>
-      <AvailabilityWeekGrid week={week} initialDay={initialDay} initialRow={initialRow}>
-        <div className="availability-week-days availability-editor-grid" role="group" aria-label="Personal availability times"
+      {!canEdit && !counts.size ? <p className="forum-empty">No conference availability counts for this week.</p> : (
+      <AvailabilityWeekGrid week={week} initialDay={firstDay} initialRow={initialRow} showTimeZone={false}>
+        <div className="availability-week-days availability-editor-grid" role="group" data-editable={canEdit || undefined}
+          aria-label={canEdit ? 'Availability calendar times' : 'Conference availability times'}
           onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={finishDrag}
-          onPointerCancel={clearDrag} onLostPointerCapture={clearDrag}>
+          onPointerCancel={clearDrag} onLostPointerCapture={clearDrag} onPointerLeave={() => setHovered(null)}>
           {slots.map((times, day) => {
             const cells = times.map(slot => {
               const available = isAvailable(slot.quarter)
@@ -180,20 +207,30 @@ function EditorWeek({ week, initialDay, preferredTime, ranges, commit, status }:
             })
             return (
               <div className="availability-week-day" key={week.days[day].date}>
-                {cells.map(({ quarter, position, label, startTime, marked, clearing }, index) => {
+                {cells.map(({ quarter, position, label, startTime, marked, clearing, conference, countLabel }, index) => {
                   const end = ends.get(index)
+                  const level = conference && availabilityHeatmapLevel(conference.counts)
+                  const proposed = Boolean(conference?.windowIds.length)
+                  const description = countLabel ? `${label}. ${proposed ? 'Proposed time' : 'Nearby time'}. ${countLabel}` : label
                   return (
-                    <AvailabilityWeekCell key={quarter.start} quarter={quarter} aria-label={label} title={label}
+                    <AvailabilityWeekCell key={quarter.start} quarter={quarter} aria-label={description} title={description}
                       data-availability-position={position} data-marked={marked || undefined} data-clearing={clearing || undefined}
-                      tabIndex={position === activePosition ? 0 : -1} aria-pressed={marked}
-                      onFocus={() => { setFocused(position); if (rangeStart) setRangeEnd(position) }}
-                      onPointerEnter={() => { if (rangeStart) setRangeEnd(position) }}
+                      data-intensity={level?.intensity} data-answered={level?.answered} data-proposed={proposed || undefined}
+                      tabIndex={position === activePosition ? 0 : -1} aria-pressed={canEdit ? marked : undefined}
+                      onFocus={() => { setFocused(position); setHovered(null); if (rangeStart) setRangeEnd(position) }}
+                      onPointerEnter={event => {
+                        if (rangeStart) setRangeEnd(position)
+                        if (event.pointerType === 'mouse' && !pointer.current) setHovered(position)
+                      }}
                       onKeyDown={event => moveFocus(event, position)}
                       onClick={() => choose(quarter, position)}>
                       {end && <span className="availability-editor-run" aria-hidden="true">
                         <Icon name="check" size={11} />
                         <span>{startTime}–{end}</span>
                       </span>}
+                      {conference && level?.answered && (
+                        <span className="availability-heatmap-count" aria-hidden="true">{conference.counts.full}</span>
+                      )}
                     </AvailabilityWeekCell>
                   )
                 })}
@@ -202,24 +239,34 @@ function EditorWeek({ week, initialDay, preferredTime, ranges, commit, status }:
           })}
         </div>
       </AvailabilityWeekGrid>
+      )}
     </>
   )
 }
 
-export function AvailabilityEditor({ event, dispatch, zone, saved, visible }: Pick<ForumPanelProps, 'event' | 'dispatch' | 'zone'> & {
+export function AvailabilityEditor({ event, dispatch, zone, availability, saved, visible, canEdit, today, selectedDate, preferredTime,
+  comparisonWindowId, onDateChange }: Pick<ForumPanelProps, 'event' | 'dispatch' | 'zone'> & {
+  availability: Availability[]
   saved: Interval[]
   visible: boolean
+  canEdit: boolean
+  today: string
+  selectedDate: string
+  preferredTime?: string
+  comparisonWindowId?: string
+  onDateChange: (date: string) => void
 }) {
   const pending = useRef<Edit[]>([])
   const [edits, setEdits] = useState<Edit[]>([])
   const [status, setStatus] = useState('')
-  const [date, setDate] = useState('')
-  const today = localDay(new Date().toISOString(), zone)
-  const firstWindow = useMemo(() => event.windows.toSorted((a, b) => Date.parse(a.start) - Date.parse(b.start))[0], [event.windows])
-  const firstDate = firstWindow && localDay(firstWindow.start, zone)
-  const selectedDate = date || firstDate || today
   const selectedWeek = weekStartForDate(selectedDate)
-  const week = useMemo(() => visible && personalAvailabilityWeek(selectedWeek, zone), [selectedWeek, zone, visible])
+  const personalWeek = useMemo(() => visible ? personalAvailabilityWeek(selectedWeek, zone) : undefined, [selectedWeek, zone, visible])
+  const counts = useMemo(() => personalWeek && conferenceAvailabilityQuarters(event, personalWeek, availability, comparisonWindowId),
+    [event, personalWeek, availability, comparisonWindowId])
+  const week = useMemo(() => !personalWeek || !counts || canEdit ? personalWeek : {
+    ...personalWeek,
+    days: personalWeek.days.map(day => ({ ...day, slots: day.slots.filter(slot => counts.has(slot.start)) })),
+  }, [personalWeek, counts, canEdit])
   const ranges = useMemo(() => edits.reduce((current, edit) => applyAvailabilityEdit(current, edit), saved), [edits, saved])
 
   async function persist() {
@@ -243,23 +290,23 @@ export function AvailabilityEditor({ event, dispatch, zone, saved, visible }: Pi
     void persist()
   }
 
-  if (!week) return null
+  if (!week || !counts) return null
   const initialDay = week.days.findIndex(day => day.date === selectedDate)
   return (
     <div className="availability-calendar">
-      <p className="availability-notice">Your calendar is shared across forums. Changes save automatically.</p>
+      {canEdit && <p className="availability-notice">Your calendar is shared across forums. Changes save automatically.</p>}
       <AvailabilityWeekHeading week={week} previous={weekStartForDate(selectedWeek, -1)}
-        next={weekStartForDate(selectedWeek, 1)} onChange={setDate} dateControl={
+        next={weekStartForDate(selectedWeek, 1)} onChange={onDateChange} dateControl={
           <>
             <label className="availability-week-picker">
               <span>Go to date</span>
-              <input type="date" value={selectedDate} onChange={event => { if (event.currentTarget.value) setDate(event.currentTarget.value) }} />
+              <input type="date" value={selectedDate} onChange={event => { if (event.currentTarget.value) onDateChange(event.currentTarget.value) }} />
             </label>
-            <button type="button" className="forum-button availability-current-week" onClick={() => setDate(today)}>This week</button>
+            {canEdit && <button type="button" className="forum-button availability-current-week" onClick={() => onDateChange(today)}>This week</button>}
           </>
         } />
-      <EditorWeek key={`${selectedDate}:${zone}`} week={week} initialDay={initialDay}
-        preferredTime={selectedDate === firstDate ? firstWindow?.start : undefined} ranges={ranges} commit={commit} status={status} />
+      <EditorWeek key={`${selectedDate}:${zone}`} week={week} initialDay={initialDay} counts={counts} canEdit={canEdit}
+        preferredTime={preferredTime} ranges={ranges} commit={commit} status={status} />
     </div>
   )
 }

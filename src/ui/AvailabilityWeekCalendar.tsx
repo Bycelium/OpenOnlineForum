@@ -16,17 +16,16 @@ export function AvailabilityWeekHeading({ week, previous, next, onChange, dateCo
   onChange: (date: string) => void
   dateControl?: ReactNode
 }) {
-  const label = dateControl ? 'week' : 'proposed week'
   return (
     <header className="availability-calendar-heading">
-      <h2 aria-live="polite">{weekFormat.formatRange(calendarDate(week.days[0].date), calendarDate(week.days[6].date))}</h2>
+      <h3 aria-live="polite">{weekFormat.formatRange(calendarDate(week.days[0].date), calendarDate(week.days[6].date))}</h3>
       <div className="availability-week-navigation" aria-label="Calendar navigation" role="group">
         <div className="availability-week-arrows">
-          <button type="button" className="availability-week-button" aria-label={`Previous ${label}`}
+          <button type="button" className="availability-week-button" aria-label="Previous week"
             aria-disabled={!previous} onClick={() => { if (previous) onChange(previous) }}>
             <span className="availability-week-chevron previous" aria-hidden="true" />
           </button>
-          <button type="button" className="availability-week-button" aria-label={`Next ${label}`}
+          <button type="button" className="availability-week-button" aria-label="Next week"
             aria-disabled={!next} onClick={() => { if (next) onChange(next) }}>
             <span className="availability-week-chevron" aria-hidden="true" />
           </button>
@@ -37,11 +36,12 @@ export function AvailabilityWeekHeading({ week, previous, next, onChange, dateCo
   )
 }
 
-export function AvailabilityWeekGrid({ week, children, initialDay, initialRow = 0 }: {
+export function AvailabilityWeekGrid({ week, children, initialDay, initialRow = 0, showTimeZone = true }: {
   week: AvailabilityWeek
   children: ReactNode
   initialDay?: number
   initialRow?: number
+  showTimeZone?: boolean
 }) {
   const scroll = useRef<HTMLDivElement>(null)
   const firstDate = week.days[0].date
@@ -61,9 +61,8 @@ export function AvailabilityWeekGrid({ week, children, initialDay, initialRow = 
   return (
     <div className="availability-week-scroll" ref={scroll}>
       <div className="availability-week-grid" style={{ '--availability-week-rows': week.rowCount } as CSSProperties}>
-        <div className="availability-week-gutter-heading" title={zone}>
-          <span aria-hidden="true">{zone === conferenceTimeZone ? zone : 'Local'}</span>
-          <span className="forum-sr-only">Time zone {zone}</span>
+        <div className="availability-week-gutter-heading">
+          {showTimeZone && zone === conferenceTimeZone ? zone : 'Time'}
         </div>
         {week.days.map(day => (
           <div className="availability-week-date" key={day.date} title={dayFormat.format(calendarDate(day.date))}>

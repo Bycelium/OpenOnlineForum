@@ -1,9 +1,10 @@
 import { availabilityForInterval, availabilityParticipants } from '../core/actions.ts'
 import type { Availability, ForumEvent, Interval, PollWindow } from '../core/model.ts'
-import { formatDate, formatTime, wallTime } from '../core/time.ts'
+import { conferenceTimeZone, formatDate, formatTime, resolveWallTime, wallTime } from '../core/time.ts'
 
 const quarterHour = 15 * 60 * 1_000
 const dayLength = 24 * 60 * 60 * 1_000
+const weekLength = 7 * dayLength
 const offsetFormatters = new Map<string, Intl.DateTimeFormat>()
 
 export interface AvailabilityQuarter extends Interval {
@@ -41,6 +42,10 @@ export function localDay(instant: string, zone: string) {
   return wallTime(instant, zone).slice(0, 10)
 }
 
+export function proposalStartDate(window: PollWindow, zone: string) {
+  return localDay(window.start, window.dateOnly ? conferenceTimeZone : zone)
+}
+
 const dateKey = (timestamp: number) => new Date(timestamp).toISOString().slice(0, 10)
 const dateStart = (day: string) => Date.parse(`${day}T00:00:00Z`)
 
@@ -50,18 +55,24 @@ function mondayOf(day: string) {
 }
 
 export function weekStartForDate(day: string, offset = 0) {
-  return dateKey(mondayOf(day) + offset * 7 * dayLength)
+  return dateKey(mondayOf(day) + offset * weekLength)
+}
+
+function comparisonRange(window: PollWindow) {
+  const start = Date.parse(window.start)
+  const end = Date.parse(window.end)
+  const firstDay = Math.floor(start / dayLength) * dayLength
+  const finalDayEnd = Math.ceil(end / dayLength) * dayLength
+  return { id: window.id, start, end, from: firstDay - weekLength, through: finalDayEnd + weekLength }
 }
 
 export function availabilityWeekStarts(windows: PollWindow[], zone: string) {
   const weeks = new Set<string>()
   for (const window of windows) {
-    const first = Date.parse(window.start)
-    const last = Date.parse(window.end) - quarterHour
-    if (last < first) continue
-    const from = mondayOf(localDay(window.start, zone))
-    const through = mondayOf(localDay(new Date(last).toISOString(), zone))
-    for (let week = from; week <= through; week += 7 * dayLength) weeks.add(dateKey(week))
+    const { from, through } = comparisonRange(window)
+    const first = mondayOf(localDay(new Date(from).toISOString(), zone))
+    const last = mondayOf(localDay(new Date(through - quarterHour).toISOString(), zone))
+    for (let week = first; week <= last; week += weekLength) weeks.add(dateKey(week))
   }
   return [...weeks].sort()
 }
@@ -93,6 +104,7 @@ export function personalAvailabilityWeek(week: string, zone: string): Availabili
   }
 
   const slots = days.flatMap(day => day.slots)
+  const minuteOffset = slots.length ? Number(wallTime(slots[0].start, zone).slice(14, 16)) % 15 : 0
   const repeatedRows = [...repeated].sort((a, b) => a - b)
   const clockRows = Array.from({ length: 96 }, (_, row) => ({ row, repeated: false }))
   if (repeatedRows.length) {
@@ -104,27 +116,36 @@ export function personalAvailabilityWeek(week: string, zone: string): Availabili
   const labels = clockRows.flatMap(({ row, repeated }, index) => {
     if (row % 4 !== 0 && !(repeated && row === repeatedRows[0])) return []
     const hour = String(Math.floor(row / 4)).padStart(2, '0')
-    const minute = String(row % 4 * 15).padStart(2, '0')
+    const minute = String(row % 4 * 15 + minuteOffset).padStart(2, '0')
     return [{ row: index, label: `${hour}:${minute}`, repeated }]
   })
   return { days, zone, rowCount: clockRows.length, axis: labels }
 }
 
+export function conferenceAvailabilityQuarters(event: ForumEvent, calendar: AvailabilityWeek, availability: Availability[], comparisonWindowId?: string) {
+  const participantIds = availabilityParticipants(event)
+  const windows = event.windows.map(comparisonRange)
+  const comparisons = comparisonWindowId ? windows.filter(window => window.id === comparisonWindowId) : windows
+  const quarters = new Map<string, ConferenceQuarter>()
+  if (!comparisons.length) return quarters
+  for (const quarter of calendar.days.flatMap(day => day.slots)) {
+    const start = Date.parse(quarter.start)
+    const end = start + quarterHour
+    if (!comparisons.some(window => start >= window.from && end <= window.through)) continue
+    const windowIds = windows.filter(window => start >= window.start && end <= window.end).map(window => window.id)
+    quarters.set(quarter.start, { ...quarter, windowIds, counts: availabilityForInterval(availability, quarter, participantIds) })
+  }
+  return quarters
+}
+
 export function availabilityWeek(event: ForumEvent, week: string, zone: string, availability: Availability[]): AvailabilityWeek<ConferenceQuarter> {
   const calendar = personalAvailabilityWeek(week, zone)
-  const participantIds = availabilityParticipants(event)
-  const windows = event.windows.map(window => ({ id: window.id, start: Date.parse(window.start), end: Date.parse(window.end) }))
+  const quarters = conferenceAvailabilityQuarters(event, calendar, availability)
   const days = calendar.days.map(({ date, slots }) => ({
     date,
-    slots: slots.flatMap(quarter => {
-      const start = Date.parse(quarter.start)
-      const end = start + quarterHour
-      const windowIds = windows.filter(window => start >= window.start && end <= window.end).map(window => window.id)
-      if (!windowIds.length) return []
-      return [{ ...quarter, windowIds, counts: availabilityForInterval(availability, quarter, participantIds) }]
-    }),
+    slots: slots.flatMap(quarter => quarters.get(quarter.start) ?? []),
   }))
-  const slots = days.flatMap(day => day.slots)
+  const slots = [...quarters.values()]
   if (!slots.length) return { days, zone, rowCount: 0, axis: [] }
   const firstRow = slots.reduce((first, slot) => Math.min(first, slot.row), calendar.rowCount - 1)
   const lastRow = slots.reduce((last, slot) => Math.max(last, slot.row), 0)
@@ -140,14 +161,31 @@ export function availabilityWeek(event: ForumEvent, week: string, zone: string, 
   }
 }
 
-export function intervalLabel(interval: Interval, zone: string) {
+export function availabilityCountLabel(counts: ConferenceQuarter['counts']) {
+  const labels = [`${counts.full} available`]
+  if (counts.partial > 0) labels.push(`${counts.partial} partly available`)
+  labels.push(`${counts.unavailable} unavailable`, `${counts.unknown} unanswered`)
+  return labels.join(', ')
+}
+
+export function availabilityHeatmapLevel({ full, partial, unavailable, unknown }: ConferenceQuarter['counts']) {
+  const answered = full + partial + unavailable
+  return { answered: answered > 0, intensity: full > 0 ? Math.ceil(full / (answered + unknown) * 4) : 0 }
+}
+
+export function intervalLabel(interval: Interval, zone: string, style: 'short' | 'full' = 'short') {
   const startOffset = offsetLabel(interval.start, zone)
   const endOffset = offsetLabel(interval.end, zone)
-  const changed = startOffset !== endOffset
-  const start = `${formatDate(interval.start, zone)}, ${formatTime(interval.start, zone)}${changed ? ` ${startOffset}` : ''}`
-  const endTime = `${formatTime(interval.end, zone)}${changed ? ` ${endOffset}` : ''}`
+  const fullDate = style === 'full' ? new Intl.DateTimeFormat('en-GB', {
+    timeZone: zone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  }) : undefined
+  const dateLabel = (instant: string) => fullDate?.format(new Date(instant)) ?? formatDate(instant, zone)
+  const showOffsets = startOffset !== endOffset || (style === 'full' && [interval.start, interval.end].some(instant =>
+    resolveWallTime(wallTime(instant, zone), zone).length > 1))
+  const start = `${dateLabel(interval.start)}, ${formatTime(interval.start, zone)}${showOffsets ? ` ${startOffset}` : ''}`
+  const endTime = `${formatTime(interval.end, zone)}${showOffsets ? ` ${endOffset}` : ''}`
   const sameDay = localDay(interval.start, zone) === localDay(interval.end, zone)
-  return `${start} – ${sameDay ? endTime : `${formatDate(interval.end, zone)}, ${endTime}`}`
+  return `${start} – ${sameDay ? endTime : `${dateLabel(interval.end)}, ${endTime}`}`
 }
 
 export function offsetLabel(instant: string, zone: string) {

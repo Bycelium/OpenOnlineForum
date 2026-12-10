@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { bookingProblem } from '../core/actions'
 import { formats } from '../core/model'
-import type { Availability, Format, Profile, Session } from '../core/model'
+import type { Availability, Format, ForumEvent, Profile, Session, SessionProposal } from '../core/model'
 import { formatDate } from '../core/time'
 import { CategoryLabel } from './CategoryLabel'
 import { Icon } from './Icon'
@@ -68,8 +69,9 @@ export function ProfileForm({ create, close }: { create: (name: string, handle: 
   )
 }
 
-export function SessionForm({ profiles, actor, dispatch, close }: Pick<ForumPanelProps, 'profiles' | 'dispatch'> & {
+export function SessionForm({ profiles, actor, submitProposal, close }: Pick<ForumPanelProps, 'profiles'> & {
   actor: Profile
+  submitProposal: (proposal: SessionProposal) => Promise<boolean>
   close: () => void
 }) {
   const [saving, setSaving] = useState(false)
@@ -77,8 +79,7 @@ export function SessionForm({ profiles, actor, dispatch, close }: Pick<ForumPane
     event.preventDefault()
     const values = new FormData(event.currentTarget)
     setSaving(true)
-    if (await dispatch({
-      type: 'submit',
+    if (await submitProposal({
       title: String(values.get('title')),
       description: String(values.get('description')),
       format: String(values.get('format')) as Format,
@@ -106,10 +107,13 @@ export function SessionForm({ profiles, actor, dispatch, close }: Pick<ForumPane
   )
 }
 
-export function SessionDetails({ event, profiles, availability, actor, zone, dispatch, session, identify }: ForumPanelProps & {
+export function SessionDetails({ event, profiles, availability, actor, zone, dispatch, session, canSetInterest, toggleInterest, postComment }: Omit<ForumPanelProps, 'event'> & {
+  event: ForumEvent | null
   availability: Availability[]
   session: Session
-  identify: () => void
+  canSetInterest: boolean
+  toggleInterest: () => void
+  postComment: (text: string) => Promise<boolean>
 }) {
   const [comment, setComment] = useState('')
   const [posting, setPosting] = useState(false)
@@ -117,20 +121,21 @@ export function SessionDetails({ event, profiles, availability, actor, zone, dis
   const discussionHeading = useId()
   const bookingHeading = useId()
   const composer = useRef<HTMLTextAreaElement>(null)
-  const booking = event.bookings.find(item => item.sessionId === session.id)
-  const slot = event.published.slots.find(item => item.id === booking?.slotId)
-  const room = event.rooms.find(item => item.id === slot?.roomId)
+  const booking = event?.bookings.find(item => item.sessionId === session.id)
+  const slot = event?.published.slots.find(item => item.id === booking?.slotId)
+  const room = event?.rooms.find(item => item.id === slot?.roomId)
   const profileName = (id: string) => profiles.find(profile => profile.id === id)?.name ?? id
   const coPresenters = [...new Set(session.speakers.filter(id => id !== session.ownerId))].map(profileName)
   const comments = [...session.comments].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
   const commentDate = new Intl.DateTimeFormat('en-GB', { timeZone: zone, day: 'numeric', month: 'short', year: 'numeric' })
-  const canManageBooking = actor?.id === session.ownerId && (event.phase === 'booking' || event.phase === 'extension')
+  const canManageBooking = event && actor?.id === session.ownerId && (event.phase === 'booking' || event.phase === 'extension') &&
+    (booking || event.published.slots.some(slot => slot.format === session.format && !bookingProblem(event, actor.id, session.id, slot.id)))
   const interested = Boolean(actor && session.interested.includes(actor.id))
   async function post(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!comment.trim()) return
     setPosting(true)
-    if (await dispatch({ type: 'comment', sessionId: session.id, text: comment })) {
+    if (await postComment(comment)) {
       setComment('')
       composer.current?.focus()
     }
@@ -142,10 +147,11 @@ export function SessionDetails({ event, profiles, availability, actor, zone, dis
       <div className="session-thread-context">
         <div className="session-thread-schedule">
           <CategoryLabel category={session.format} />
+          {event && <span>{event.title}</span>}
           {slot
             ? <time dateTime={slot.start}>{formatDate(slot.start, zone)} · {timeRange(slot, zone)} · {timeZoneLabel(zone)}</time>
-            : <span>Unplanned</span>}
-          <RoomLabel room={room} live={event.phase === 'live'} />
+            : <span>{event ? 'Unplanned' : 'Waiting for an edition'}</span>}
+          <RoomLabel room={room} live={event?.phase === 'live'} />
         </div>
         {canManageBooking && <button type="button" className="session-thread-jump"
           onClick={() => document.getElementById(bookingHeading)?.focus()}>Booking options</button>}
@@ -161,10 +167,8 @@ export function SessionDetails({ event, profiles, availability, actor, zone, dis
           <p className="session-post-text">{session.description}</p>
         </div>
         <footer className="session-proposal-actions">
-          {event.phase !== 'live' ? <button type="button" className="forum-button" aria-pressed={interested} onClick={() => {
-            if (actor) void dispatch({ type: 'interest', sessionId: session.id })
-            else identify()
-          }}>{interested ? 'Saved to my agenda' : 'Add to my agenda'}</button> : interested && <span>Saved to my agenda</span>}
+          {canSetInterest ? <button type="button" className="forum-button" aria-pressed={interested} onClick={toggleInterest}>
+            {interested ? 'Saved to my agenda' : 'Add to my agenda'}</button> : interested && <span>Saved to my agenda</span>}
           <span>{session.interested.length} interested</span>
         </footer>
       </article>
@@ -188,7 +192,7 @@ export function SessionDetails({ event, profiles, availability, actor, zone, dis
           <button className="forum-button primary" disabled={posting || !comment.trim()}>Post comment</button>
         </form> : <p className="session-thread-note">Choose a profile to join the discussion.</p>}
       </section>
-      {canManageBooking && <BookingOptions {...{ event, availability, actor, zone, dispatch, session }} heading={bookingHeading} />}
+      {event && canManageBooking && <BookingOptions {...{ event, availability, actor, zone, dispatch, session }} heading={bookingHeading} />}
     </div>
   )
 }

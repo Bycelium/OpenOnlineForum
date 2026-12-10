@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { mainRoom, roomsRequiringDestinations } from '../core/actions'
 import { formats } from '../core/model'
-import type { Availability, ForumEvent, Format, GlobalBlock, Room, Slot } from '../core/model'
-import { conferenceTimeZone, contains, formatDate, formatTime, parseUtcDateTime } from '../core/time'
+import type { Availability, ForumEvent, Format, GlobalBlock, Interval, PollWindow, Room, Slot } from '../core/model'
+import { conferenceTimeZone, contains, formatDate, formatTime, formatUtcDateRange, parseUtcDateRange, parseUtcDateTime } from '../core/time'
 import { AvailabilityHeatmap } from './AvailabilityHeatmap'
 import { boundaryLabels, intervalBoundaries, intervalLabel } from './availabilityTime'
 import { distinctDestination } from './Programme'
@@ -29,35 +29,51 @@ type DraftItem = GlobalBlock | Slot
 type ItemKind = GlobalBlock['kind'] | 'slot'
 type SelectedTime = { windowId: string; start: string; end: string }
 
+const quarterHour = 15 * 60_000
+
 function orderedWindows(event: ForumEvent) {
   return [...event.windows].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
 }
 
+function windowLabel(window: PollWindow) {
+  return window.dateOnly ? formatUtcDateRange(window) : intervalLabel(window, conferenceTimeZone)
+}
+
 function ProposedWindows({ event, dispatch }: { event: ForumEvent; dispatch: Dispatch }) {
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState<'dates' | 'times' | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const windows = orderedWindows(event)
+  const dateOnly = editing === 'dates'
 
   async function addWindow(submission: FormEvent<HTMLFormElement>) {
     submission.preventDefault()
     if (pending) return
     const fields = new FormData(submission.currentTarget)
-    const start = parseUtcDateTime(String(fields.get('start') ?? ''))
-    const end = parseUtcDateTime(String(fields.get('end') ?? ''))
-    if (!start || !end) {
-      setError('Enter a valid start and end in UTC.')
+    const label = String(fields.get('label') ?? '').trim()
+    if (dateOnly && !label) {
+      setError('Enter a period name.')
       return
     }
-    if (Date.parse(start) >= Date.parse(end)) {
+    const first = String(fields.get('start') ?? '')
+    const last = String(fields.get('end') ?? '')
+    const start = dateOnly ? null : parseUtcDateTime(first)
+    const end = dateOnly ? null : parseUtcDateTime(last)
+    const range = dateOnly ? parseUtcDateRange(first, last) : start && end && { start, end }
+    if (!range) {
+      setError(dateOnly ? 'Choose a valid first and last date, in order.' : 'Enter a valid start and end in UTC.')
+      return
+    }
+    if (Date.parse(range.start) >= Date.parse(range.end)) {
       setError('Choose an end time after the start.')
       return
     }
     setError('')
     setPending(true)
     try {
-      const label = String(fields.get('label') ?? '').trim() || formatDate(start, conferenceTimeZone)
-      if (await dispatch({ type: 'window', window: { id: crypto.randomUUID(), start, end, label } })) setEditing(false)
+      const window: PollWindow = { id: crypto.randomUUID(), ...range, label: label || formatDate(range.start, conferenceTimeZone) }
+      if (dateOnly) window.dateOnly = true
+      if (await dispatch({ type: 'window', window })) setEditing(null)
     } finally {
       setPending(false)
     }
@@ -66,34 +82,37 @@ function ProposedWindows({ event, dispatch }: { event: ForumEvent; dispatch: Dis
   return (
     <section className="organizer-section" aria-labelledby="proposed-windows-heading">
       <div className="organizer-section-heading">
-        <h2 id="proposed-windows-heading">Proposed windows</h2>
-        {!editing && <button className="organizer-secondary" type="button" onClick={() => setEditing(true)}>Propose a window</button>}
+        <h2 id="proposed-windows-heading">Proposed dates and times</h2>
+        {!editing && <div className="organizer-actions">
+          <button className="organizer-secondary" type="button" onClick={() => setEditing('dates')}>Propose a date period</button>
+          <button className="organizer-secondary" type="button" onClick={() => setEditing('times')}>Propose a time window</button>
+        </div>}
       </div>
       {windows.length > 0 && (
         <ul className="organizer-list">
-          {windows.map((window) => <li key={window.id}><strong>{window.label}</strong><span>{intervalLabel(window, conferenceTimeZone)}</span></li>)}
+          {windows.map((window) => <li key={window.id}><strong>{window.label}</strong><span>{windowLabel(window)} · UTC</span></li>)}
         </ul>
       )}
       {editing && (
         <form className="organizer-form" onSubmit={addWindow}>
           <label className="organizer-field">
-            <span>Window name (optional)</span>
-            <input name="label" type="text" />
+            <span>{dateOnly ? 'Period name' : 'Window name (optional)'}</span>
+            <input name="label" type="text" required={dateOnly} placeholder={dateOnly ? 'Mid-January' : undefined} />
           </label>
           <div className="organizer-form-grid">
             <label className="organizer-field">
-              <span>Start (UTC)</span>
-              <input name="start" type="datetime-local" step={900} required />
+              <span>{dateOnly ? 'First date (UTC)' : 'Start (UTC)'}</span>
+              <input name="start" type={dateOnly ? 'date' : 'datetime-local'} step={dateOnly ? undefined : 900} required />
             </label>
             <label className="organizer-field">
-              <span>End (UTC)</span>
-              <input name="end" type="datetime-local" step={900} required />
+              <span>{dateOnly ? 'Last date (inclusive, UTC)' : 'End (UTC)'}</span>
+              <input name="end" type={dateOnly ? 'date' : 'datetime-local'} step={dateOnly ? undefined : 900} required />
             </label>
           </div>
           {error && <p className="organizer-error" role="alert">{error}</p>}
           <div className="organizer-actions">
-            <button type="submit" className="organizer-primary" disabled={pending}>Add window</button>
-            <button type="button" className="organizer-text-button" disabled={pending} onClick={() => { setEditing(false); setError('') }}>Cancel</button>
+            <button type="submit" className="organizer-primary" disabled={pending}>{dateOnly ? 'Add date period' : 'Add window'}</button>
+            <button type="button" className="organizer-text-button" disabled={pending} onClick={() => { setEditing(null); setError('') }}>Cancel</button>
           </div>
         </form>
       )}
@@ -165,6 +184,41 @@ function Rooms({ event, dispatch }: { event: ForumEvent; dispatch: Dispatch }) {
   )
 }
 
+function utcInputTime(instant: string, offset = 0) {
+  return new Date(Date.parse(instant) + offset).toISOString().slice(0, 16)
+}
+
+function DatePeriodTimes({ window, initial }: { window: PollWindow; initial?: Interval }) {
+  const first = utcInputTime(window.start)
+  const latestStart = utcInputTime(window.end, -quarterHour)
+  const [start, setStart] = useState(initial ? utcInputTime(initial.start) : `${first.slice(0, 10)}T12:00`)
+  const firstEnd = utcInputTime(window.start, quarterHour)
+  const nextEnd = (value: string) => {
+    const instant = parseUtcDateTime(value)
+    return instant ? utcInputTime(instant, quarterHour) : firstEnd
+  }
+  const [end, setEnd] = useState(initial ? utcInputTime(initial.end) : nextEnd(start))
+
+  return (
+    <>
+      <label className="organizer-field">
+        <span>From (UTC)</span>
+        <input name="start" type="datetime-local" step={900} min={first} max={latestStart} value={start} required
+          onChange={event => {
+            const value = event.currentTarget.value
+            setStart(value)
+            if (value && end <= value) setEnd(nextEnd(value))
+          }} />
+      </label>
+      <label className="organizer-field">
+        <span>Until (UTC)</span>
+        <input name="end" type="datetime-local" step={900} min={nextEnd(start)} max={utcInputTime(window.end)} value={end}
+          onChange={event => setEnd(event.currentTarget.value)} required />
+      </label>
+    </>
+  )
+}
+
 function ProgrammeItemForm({ event, initialTime, item, busy, onSave, onCancel }: {
   event: ForumEvent
   initialTime?: SelectedTime
@@ -183,10 +237,13 @@ function ProgrammeItemForm({ event, initialTime, item, busy, onSave, onCancel }:
   const [endTime, setEndTime] = useState(item?.end ?? initialTime?.end ?? '')
   const [title, setTitle] = useState(item && 'title' in item ? item.title : '')
   const [capacity, setCapacity] = useState(item && 'capacity' in item ? item.capacity : 6)
+  const [error, setError] = useState('')
   const window = windows.find((window) => window.id === windowId)
+  const { boundaries, labels } = useMemo(() => {
+    const points = window && !window.dateOnly ? intervalBoundaries(window) : []
+    return { boundaries: points, labels: boundaryLabels(points, conferenceTimeZone) }
+  }, [window])
   if (!window) return <p className="scheduler-empty">Propose a time window to add programme items.</p>
-  const boundaries = intervalBoundaries(window)
-  const labels = boundaryLabels(boundaries, conferenceTimeZone)
   const startOptions = boundaries.slice(0, -1)
   const start = startOptions.find((instant) => Date.parse(instant) === Date.parse(startTime)) ?? startOptions[0]
   const endOptions = boundaries.filter((instant) => Date.parse(instant) > Date.parse(start))
@@ -198,11 +255,19 @@ function ProgrammeItemForm({ event, initialTime, item, busy, onSave, onCancel }:
   function submit(submission: FormEvent<HTMLFormElement>) {
     submission.preventDefault()
     if (busy) return
+    const fields = new FormData(submission.currentTarget)
+    const selectedStart = window?.dateOnly ? parseUtcDateTime(String(fields.get('start'))) : start
+    const selectedEnd = window?.dateOnly ? parseUtcDateTime(String(fields.get('end'))) : end
+    if (!selectedStart || !selectedEnd || Date.parse(selectedStart) >= Date.parse(selectedEnd)) {
+      setError('Choose an end time after the start.')
+      return
+    }
+    const interval = { start: selectedStart, end: selectedEnd }
     const id = item?.id ?? crypto.randomUUID()
     if (kind === 'slot') {
-      if (room && slotFormat) onSave({ id, roomId: room.id, format: slotFormat, capacity: slotFormat === 'poster' ? capacity : 1, start, end })
+      if (room && slotFormat) onSave({ id, roomId: room.id, format: slotFormat, capacity: slotFormat === 'poster' ? capacity : 1, ...interval })
     } else {
-      onSave({ id, kind, title: title.trim() || blockNames[kind], start, end })
+      onSave({ id, kind, title: title.trim() || blockNames[kind], ...interval })
     }
   }
 
@@ -217,23 +282,27 @@ function ProgrammeItemForm({ event, initialTime, item, busy, onSave, onCancel }:
           </select>
         </label>
         <label className="organizer-field">
-          <span>Proposed window</span>
+          <span>Proposed dates or times</span>
           <select value={windowId} onChange={(change) => { setWindowId(change.target.value); setStartTime(''); setEndTime('') }}>
-            {windows.map((window) => <option key={window.id} value={window.id}>{window.label} · {intervalLabel(window, conferenceTimeZone)}</option>)}
+            {windows.map((window) => <option key={window.id} value={window.id}>{window.label} · {windowLabel(window)}</option>)}
           </select>
         </label>
-        <label className="organizer-field">
-          <span>From (UTC)</span>
-          <select value={start} onChange={(change) => setStartTime(change.target.value)}>
-            {startOptions.map((instant, index) => <option key={instant} value={instant}>{labels[index]}</option>)}
-          </select>
-        </label>
-        <label className="organizer-field">
-          <span>Until (UTC)</span>
-          <select value={end} onChange={(change) => setEndTime(change.target.value)}>
-            {endOptions.map((instant) => <option key={instant} value={instant}>{labels[boundaries.indexOf(instant)]}</option>)}
-          </select>
-        </label>
+        {window.dateOnly
+          ? <DatePeriodTimes key={window.id} window={window} initial={startTime && endTime ? { start: startTime, end: endTime } : undefined} />
+          : <>
+              <label className="organizer-field">
+                <span>From (UTC)</span>
+                <select value={start} onChange={(change) => setStartTime(change.target.value)}>
+                  {startOptions.map((instant, index) => <option key={instant} value={instant}>{labels[index]}</option>)}
+                </select>
+              </label>
+              <label className="organizer-field">
+                <span>Until (UTC)</span>
+                <select value={end} onChange={(change) => setEndTime(change.target.value)}>
+                  {endOptions.map((instant) => <option key={instant} value={instant}>{labels[boundaries.indexOf(instant)]}</option>)}
+                </select>
+              </label>
+            </>}
       </div>
       {kind === 'slot' ? (
         <>
@@ -261,6 +330,7 @@ function ProgrammeItemForm({ event, initialTime, item, busy, onSave, onCancel }:
           <p className="organizer-hint">{kind === 'break' ? 'All rooms closed' : mainRoom(event)?.name ?? 'Main stage'}</p>
         </>
       )}
+      {error && <p className="organizer-error" role="alert">{error}</p>}
       <div className="organizer-actions">
         <button type="submit" className="organizer-primary" disabled={busy || (kind === 'slot' && !slotFormat)}>{item ? 'Save changes' : 'Add to draft'}</button>
         <button type="button" className="organizer-text-button" onClick={onCancel} disabled={busy}>Cancel</button>

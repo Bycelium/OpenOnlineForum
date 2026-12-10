@@ -102,8 +102,6 @@ button.organizer-text-button:hover:not(:disabled) { text-decoration-thickness: 2
 .organizer-hint, .organizer-freeze p { font-size: .88rem; }
 .organizer-error {
   margin: 0;
-  padding-inline-start: .65rem;
-  border-inline-start: 3px solid var(--scheduler-blue);
   font-size: .9rem;
 }
 .organizer-list { list-style: none; margin: 0; padding: 0; }

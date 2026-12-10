@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 import type { CSSProperties } from 'react'
 import { bookingProblem, mainRoom } from '../core/actions'
 import { formats } from '../core/model'
-import type { Interval, Profile, Room, Session } from '../core/model'
+import type { ForumEvent, Interval, Phase, Profile, Room, Session } from '../core/model'
 import { conferenceTimeZone, formatDate, formatTime, overlaps, resolveWallTime, wallTime } from '../core/time'
 import { CategoryLabel } from './CategoryLabel'
 import { Icon } from './Icon'
@@ -65,13 +65,71 @@ export function RoomLabel({ room, live }: { room?: Pick<Room, 'name' | 'destinat
   return <span className="forum-room">{room.name}{destination && ` · ${destination}`}</span>
 }
 
-interface ProgrammeProps extends ForumPanelProps {
+interface ProgrammeProps extends Omit<ForumPanelProps, 'dispatch'> {
   selectSession: (id: string) => void
   selectPosterSlot: (selection: PosterSlotSelection) => void
   bookSlot: (slotId: string, sessionIds: string[]) => void
-  identify: () => void
+  toggleInterest: (id: string) => void
   agenda?: boolean
+  forumSessions?: Session[]
   focusSession?: string | null
+}
+
+const programmeStatus: Record<Phase, { title: string; summary: string }> = {
+  gathering: {
+    title: 'Gathering proposals and availability',
+    summary: 'Review the proposed periods and mark when you can attend. Organizers use responses to plan the programme.',
+  },
+  planning: {
+    title: 'Programme in planning',
+    summary: 'Organizers are using availability to draft the programme. Publishing confirms dates and opens booking.',
+  },
+  booking: {
+    title: 'Programme published · Booking open',
+    summary: 'Session owners can claim or move slots in the published timetable. Booking closes when organizers open the conference.',
+  },
+  extension: {
+    title: 'Capacity round in progress',
+    summary: 'Organizers are planning more slots. Booking remains open in the published programme while the next round is drafted.',
+  },
+  live: {
+    title: 'Live programme · Booking closed',
+    summary: 'The timetable is frozen. Find sessions and their room destinations below.',
+  },
+}
+
+function JoinConference({ url }: { url: string }) {
+  return <a className="forum-button primary" href={url} target="_blank" rel="noreferrer">Join conference</a>
+}
+
+function ProgrammeStatus({ event, actor, hasUnplannedProposals }: {
+  event: ForumEvent
+  actor: Profile | null
+  hasUnplannedProposals: boolean
+}) {
+  const { phase } = event
+  const { title, summary } = programmeStatus[phase]
+  const awaitingDates = phase === 'gathering' && event.windows.length === 0
+  const canOrganize = actor && event.organizerIds.includes(actor.id)
+  const editing = phase === 'planning' || phase === 'extension'
+  const booking = phase === 'booking' || phase === 'extension'
+
+  let action
+  if (canOrganize && editing) action = <a className="forum-button" href="#organizer">Open programme editor</a>
+  else if (awaitingDates) action = canOrganize ? <a className="forum-button" href="#organizer">Propose dates</a> : <a className="forum-button" href="#">Browse sessions</a>
+  else if (phase === 'gathering' || phase === 'planning') action = <a className="forum-button" href="#availability">View proposed periods</a>
+  else if (booking && hasUnplannedProposals) action = <a className="forum-button" href="#">Browse sessions</a>
+  else if (phase === 'live' && event.meetingUrl) action = <JoinConference url={event.meetingUrl} />
+
+  return (
+    <header className="forum-programme-status">
+      <div>
+        <h2>{title}</h2>
+        <p>{awaitingDates ? 'Organizers will propose dates. Authors can add sessions to this edition from the forum backlog.' : summary}</p>
+      </div>
+      {action}
+    </header>
+  )
 }
 
 function Schedule({ day, zone, event, actor, profiles, selectSession, selectPosterSlot, bookSlot, proposals, toggleInterest, agenda, searching }: Pick<ProgrammeProps,
@@ -126,6 +184,8 @@ function Schedule({ day, zone, event, actor, profiles, selectSession, selectPost
         {timeLabels.map((instant, index) => (
           <div key={instant} className="forum-schedule-line" style={{ gridArea: `${index + 2} / 2 / auto / -1` }} aria-hidden="true" />
         ))}
+        {rooms.map((id, index) => <div key={id} className="forum-schedule-column"
+          style={{ gridRow: '2 / -1', gridColumn: index + 2 }} aria-hidden="true" />)}
         {entries.map(({ item, from, to, continued }) => {
           const key = `${item.id}-${from}`
           const row = `${from + 2} / ${to + 2}`
@@ -200,7 +260,23 @@ function Schedule({ day, zone, event, actor, profiles, selectSession, selectPost
   )
 }
 
-export function Programme({ event, actor, profiles, zone, dispatch, selectSession, selectPosterSlot, bookSlot, identify, agenda: agendaView, focusSession }: ProgrammeProps) {
+export function SavedProposals({ sessions, selectSession }: { sessions: Session[]; selectSession: (id: string) => void }) {
+  return (
+    <section className="forum-unscheduled" aria-labelledby="unscheduled-heading">
+      <h2 id="unscheduled-heading">Saved proposals</h2>
+      <ul className="forum-proposal-list">
+        {sessions.map(session => (
+          <li key={session.id}>
+            <button type="button" className="forum-session-title" onClick={() => selectSession(session.id)}>{session.title}</button>
+            <div className="forum-session-meta"><CategoryLabel category={session.format} /><span>{session.interested.length} interested</span></div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+export function Programme({ event, actor, profiles, zone, selectSession, selectPosterSlot, bookSlot, toggleInterest, agenda: agendaView, forumSessions, focusSession }: ProgrammeProps) {
   const [format, setFormat] = useState('all')
   const [query, setQuery] = useState('')
   const allItems = scheduledItems(event)
@@ -208,7 +284,7 @@ export function Programme({ event, actor, profiles, zone, dispatch, selectSessio
   const scheduledSessionIds = new Set(booked.map(({ session }) => session.id))
   const ownedProposals = !agendaView && actor ? event.sessions.filter(session => session.ownerId === actor.id &&
     !scheduledSessionIds.has(session.id)) : []
-  const savedSessions = actor ? event.sessions.filter(session => session.interested.includes(actor.id)) : []
+  const savedSessions = actor ? (forumSessions ?? event.sessions).filter(session => session.interested.includes(actor.id)) : []
   const interestedIds = new Set(savedSessions.map(session => session.id))
   const agenda = booked.filter(({ session }) => interestedIds.has(session.id))
   const conflicting = agenda.filter(item => agenda.some(other => other.slot.id !== item.slot.id && overlaps(item.slot, other.slot)))
@@ -243,18 +319,14 @@ export function Programme({ event, actor, profiles, zone, dispatch, selectSessio
     target?.focus({ preventScroll: true })
   }, [event.id, focusSession])
 
-  function toggleInterest(id: string) {
-    if (actor) void dispatch({ type: 'interest', sessionId: id })
-    else identify()
-  }
-
   if (agendaView && !actor) return <p className="forum-empty">Choose a demo profile to see your agenda.</p>
 
   return (
     <section aria-label={agendaView ? 'My agenda' : 'Programme'}>
-      {event.phase === 'live' && event.meetingUrl && (
+      {!agendaView && <ProgrammeStatus event={event} actor={actor} hasUnplannedProposals={ownedProposals.length > 0} />}
+      {agendaView && event.phase === 'live' && event.meetingUrl && (
         <div className="forum-programme-actions">
-          <a className="forum-button primary" href={event.meetingUrl} target="_blank" rel="noreferrer">Join conference</a>
+          <JoinConference url={event.meetingUrl} />
         </div>
       )}
       {conflicting.length > 0 && <p className="forum-inline-alert" role="status">
@@ -284,24 +356,8 @@ export function Programme({ event, actor, profiles, zone, dispatch, selectSessio
             {...{ selectSession, selectPosterSlot, bookSlot, toggleInterest }} proposals={ownedProposals} agenda={agendaView} searching={Boolean(needle)} />
         </section>
       ))}
-      {!agendaView && days.length === 0 && (
-        <p className="forum-empty">
-          {allItems.length ? 'No scheduled sessions match these filters.' : <>The programme has yet to be published. <a href="#">Browse sessions</a>.</>}
-        </p>
-      )}
-      {savedProposals.length > 0 && (
-        <section className="forum-unscheduled" aria-labelledby="unscheduled-heading">
-          <h2 id="unscheduled-heading">Saved proposals</h2>
-          <ul className="forum-proposal-list">
-            {savedProposals.map(session => (
-              <li key={session.id}>
-                <button type="button" className="forum-session-title" onClick={() => selectSession(session.id)}>{session.title}</button>
-                <div className="forum-session-meta"><CategoryLabel category={session.format} /><span>{session.interested.length} interested</span></div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {!agendaView && allItems.length > 0 && days.length === 0 && <p className="forum-empty">No scheduled sessions match these filters.</p>}
+      {savedProposals.length > 0 && <SavedProposals sessions={savedProposals} selectSession={selectSession} />}
     </section>
   )
 }

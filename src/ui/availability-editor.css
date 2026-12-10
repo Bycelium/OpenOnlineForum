@@ -3,6 +3,15 @@
   gap: .4rem;
 }
 
+.availability-editor-conference {
+  display: grid;
+  gap: .2rem;
+  color: var(--muted);
+  font-size: .82rem;
+}
+
+.availability-editor-conference .availability-heatmap-detail { margin: 0; }
+
 .availability-editor-actions,
 .availability-editor-key {
   display: flex;
@@ -42,11 +51,10 @@
   touch-action: manipulation;
 }
 
-.availability-editor-grid .availability-week-cell:hover { background: #e6faec; }
+.availability-editor-grid:where([data-editable]) .availability-week-cell:hover { background: #e6faec; }
 
 .availability-editor-grid .availability-week-cell[data-marked] {
   border-block-start-color: #35ae63;
-  border-inline-start: 3px solid #14713b;
   background: #79e8a1;
   color: #0c4927;
 }
@@ -73,7 +81,7 @@
 .availability-editor-run svg { flex: none; }
 .availability-editor-run span { display: none; }
 
-@container (min-width: 6rem) {
+@container (min-width: 7.5rem) {
   .availability-editor-run span { display: inline; }
 }
 

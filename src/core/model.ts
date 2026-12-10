@@ -4,7 +4,7 @@ export type Phase = 'gathering' | 'planning' | 'booking' | 'extension' | 'live'
 
 export interface Profile { id: string; name: string; handle: string }
 export interface Interval { start: string; end: string }
-export interface PollWindow extends Interval { id: string; label: string }
+export interface PollWindow extends Interval { id: string; label: string; dateOnly?: true }
 export interface Availability {
   personId: string
   ranges: Interval[]
@@ -47,6 +47,15 @@ export interface Round {
   blocks: GlobalBlock[]
 }
 export interface Booking { sessionId: string; slotId: string }
+export interface Forum {
+  id: string
+  title: string
+  description: string
+  organizerIds: string[]
+  editionIds: string[]
+  sessions: Session[]
+  sessionTarget: number
+}
 export interface ForumEvent {
   id: string
   title: string
@@ -56,6 +65,7 @@ export interface ForumEvent {
   windows: PollWindow[]
   availabilityRespondents: string[]
   sessions: Session[]
+  sessionIds: string[]
   rooms: Room[]
   published: Round
   draft: Round
@@ -65,14 +75,12 @@ export interface ForumEvent {
 
 export interface ForumData {
   events: ForumEvent[]
+  forums: Forum[]
   profiles: Profile[]
   availability: Availability[]
 }
 
 export type EventCommand =
-  | { type: 'submit'; title: string; description: string; format: Format; speakers: string[] }
-  | { type: 'interest'; sessionId: string }
-  | { type: 'comment'; sessionId: string; text: string }
   | { type: 'book'; sessionId: string; slotId: string; unplannedOnly?: true }
   | { type: 'release'; sessionId: string }
   | { type: 'window'; window: PollWindow }
@@ -86,4 +94,15 @@ export type EventCommand =
   | { type: 'meeting'; url: string }
   | { type: 'freeze' }
 
-export type Command = EventCommand | ({ type: 'edit-availability' } & AvailabilityEdit)
+export type SessionProposal = Pick<Session, 'title' | 'description' | 'format' | 'speakers'>
+
+export type ForumCommand = { forumId: string } & (
+  | ({ type: 'forum-submit' } & SessionProposal)
+  | { type: 'forum-interest'; sessionId: string }
+  | { type: 'forum-comment'; sessionId: string; text: string }
+  | { type: 'set-session-target'; target: number }
+  | { type: 'create-edition'; id: string; title: string }
+  | { type: 'enroll-session'; editionId: string; sessionId: string }
+)
+
+export type Command = EventCommand | ForumCommand | ({ type: 'edit-availability' } & AvailabilityEdit)

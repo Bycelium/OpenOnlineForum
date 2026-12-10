@@ -1,4 +1,5 @@
-import type { ForumEvent, GlobalBlock, Interval } from '../core/model.ts'
+import type { GlobalBlock, Interval } from '../core/model.ts'
+import type { ConferenceData } from '../core/forumPlanning.ts'
 import { contains } from '../core/time.ts'
 
 // Original Open Science Assembly copy and both generations of prior room names.
@@ -49,7 +50,8 @@ const originalAssembly = {
 }
 const previousAssemblyDescription = 'Explore peer review after publication, how to tell whether a field has made progress, and how scientific work can earn funding. Bring an idea or an experiment you’re already running, or join to listen and discuss.'
 
-type TitleAndDescription = Pick<ForumEvent, 'title' | 'description'>
+type ConferenceEvent = ConferenceData['events'][number]
+type TitleAndDescription = Pick<ConferenceEvent, 'title' | 'description'>
 
 function refreshText(saved: TitleAndDescription, original: TitleAndDescription, current: TitleAndDescription): void {
   if (saved.title === original.title) saved.title = current.title
@@ -62,7 +64,7 @@ function matchesPublishedItem(a: TimedItem, b: TimedItem): boolean {
   return a.id === b.id && Date.parse(a.start) === Date.parse(b.start) && Date.parse(a.end) === Date.parse(b.end)
 }
 
-function addBookingExample(assembly: ForumEvent, current: ForumEvent): void {
+function addBookingExample(assembly: ConferenceEvent, current: ConferenceEvent): void {
   if (assembly.phase !== 'booking' || assembly.title !== current.title || assembly.description !== current.description ||
       assembly.draft.slots.length || assembly.draft.blocks.length) return
 
@@ -88,7 +90,7 @@ function addBookingExample(assembly: ForumEvent, current: ForumEvent): void {
 }
 
 // Update saved Assembly defaults that still match the original seed.
-export function refreshAssemblyDefaults(saved: ForumEvent[], seed: ForumEvent[]): void {
+export function refreshAssemblyDefaults(saved: ConferenceEvent[], seed: ConferenceEvent[]): void {
   const assembly = saved.find(event => event.id === 'assembly')
   const current = seed.find(event => event.id === 'assembly')
   if (!assembly || !current) return

@@ -1,6 +1,7 @@
 import { formats } from './model.ts'
-import type { Availability, AvailabilityEdit, Command, EventCommand, Format, ForumData, ForumEvent, Interval, Phase, Round, Session, Slot } from './model.ts'
-import { checkInterval, contains, mergeIntervals, overlaps } from './time.ts'
+import type { Availability, AvailabilityEdit, Command, EventCommand, Format, Forum, ForumCommand, ForumData, ForumEvent, Interval, Phase, Round, Session, Slot } from './model.ts'
+import { canSetForumInterest, projectEditionSessions } from './forumPlanning.ts'
+import { checkInterval, contains, isUtcDateRange, mergeIntervals, overlaps } from './time.ts'
 
 function requireValue(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message)
@@ -24,6 +25,28 @@ function findSession(event: ForumEvent, id: string): Session {
 
 function validFormat(format: Format): void {
   requireValue(formats.includes(format), 'Choose a supported session format.')
+}
+
+function proposal(author: string, fields: Pick<Session, 'title' | 'description' | 'format' | 'speakers'>): Session {
+  validFormat(fields.format)
+  return {
+    id: crypto.randomUUID(), ownerId: author,
+    title: nonempty(fields.title, 'a session title'), description: nonempty(fields.description, 'a session description'),
+    format: fields.format,
+    speakers: [...new Set(fields.speakers.map(id => nonempty(id, 'a speaker')))].filter(id => id !== author),
+    interested: [], comments: [],
+  }
+}
+
+function withInterest(session: Session, personId: string): Session {
+  const interested = session.interested.includes(personId)
+    ? session.interested.filter(id => id !== personId) : [...session.interested, personId]
+  return { ...session, interested }
+}
+
+function withComment(session: Session, personId: string, text: string): Session {
+  const comment = { id: crypto.randomUUID(), personId, text: nonempty(text, 'a comment'), createdAt: new Date().toISOString() }
+  return { ...session, comments: [...session.comments, comment] }
 }
 
 function checkRoomSlot(event: ForumEvent, slot: Slot): void {
@@ -174,10 +197,6 @@ export function audienceForSlot(event: ForumEvent, availability: Availability[],
   return { ...counts, clashing: clashing.size, conflicts }
 }
 
-function replaceSession(event: ForumEvent, replacement: Session): ForumEvent {
-  return { ...event, sessions: event.sessions.map(s => s.id === replacement.id ? replacement : s) }
-}
-
 function meetingLink(value: string): string {
   const url = URL.parse(value.trim())
   requireValue(url && ['https:', 'http:'].includes(url.protocol) && url.hostname,
@@ -185,7 +204,58 @@ function meetingLink(value: string): string {
   return url.href
 }
 
-export function applyForumCommand(data: ForumData, eventId: string, actorId: string | null, command: Command): ForumData {
+function replaceForum(data: ForumData, updated: Forum): ForumData {
+  return projectEditionSessions({ ...data, forums: data.forums.map(forum => forum.id === updated.id ? updated : forum) })
+}
+
+function runForumCommand(data: ForumData, actorId: string | null, command: ForumCommand): ForumData {
+  requireValue(actorId && data.profiles.some(profile => profile.id === actorId), 'Sign in to make changes.')
+  const forum = data.forums.find(item => item.id === command.forumId)
+  requireValue(forum, 'This forum is unavailable.')
+  switch (command.type) {
+    case 'forum-submit':
+      return replaceForum(data, { ...forum, sessions: [...forum.sessions, proposal(actorId, command)] })
+    case 'forum-interest':
+    case 'forum-comment': {
+      const session = forum.sessions.find(item => item.id === command.sessionId)
+      requireValue(session, 'Session does not exist in this forum.')
+      if (command.type === 'forum-interest') {
+        requireValue(canSetForumInterest(forum, data.events, session.id), 'Interest is closed for this proposal’s editions.')
+      }
+      const updated = command.type === 'forum-interest' ? withInterest(session, actorId) : withComment(session, actorId, command.text)
+      return replaceForum(data, { ...forum, sessions: forum.sessions.map(item => item === session ? updated : item) })
+    }
+    case 'enroll-session': {
+      const edition = data.events.find(item => item.id === command.editionId && forum.editionIds.includes(item.id))
+      requireValue(edition, 'Choose an edition of this forum.')
+      allowedPhase(edition, 'gathering', 'planning', 'booking', 'extension')
+      const session = forum.sessions.find(item => item.id === command.sessionId)
+      requireValue(session, 'Choose a proposal from this forum.')
+      requireValue(session.ownerId === actorId, 'Only the proposal owner can choose an edition.')
+      requireValue(!edition.sessionIds.includes(session.id), 'This proposal is already in the edition.')
+      const updated = { ...edition, sessionIds: [...edition.sessionIds, session.id] }
+      return projectEditionSessions({ ...data, events: data.events.map(item => item === edition ? updated : item) })
+    }
+  }
+
+  requireValue(forum.organizerIds.includes(actorId), 'Only a forum organizer can make this change.')
+  if (command.type === 'set-session-target') {
+    requireValue(Number.isSafeInteger(command.target) && command.target > 0, 'Enter a positive whole number of sessions.')
+    return replaceForum(data, { ...forum, sessionTarget: command.target })
+  }
+
+  const id = nonempty(command.id, 'an edition ID')
+  requireValue(!data.events.some(item => item.id === id), 'This edition already exists.')
+  const edition: ForumEvent = {
+    id, title: nonempty(command.title, 'an edition name'), description: '', phase: 'gathering', organizerIds: [...forum.organizerIds],
+    windows: [], availabilityRespondents: [], sessions: [], sessionIds: [], rooms: [],
+    published: { slots: [], blocks: [] }, draft: { slots: [], blocks: [] }, bookings: [], meetingUrl: '',
+  }
+  return replaceForum({ ...data, events: [...data.events, edition] }, { ...forum, editionIds: [...forum.editionIds, id] })
+}
+
+export function applyForumCommand(data: ForumData, eventId: string | null, actorId: string | null, command: Command): ForumData {
+  if ('forumId' in command) return runForumCommand(data, actorId, command)
   const event = data.events.find(item => item.id === eventId)
   requireValue(event, 'This event is unavailable.')
 
@@ -216,33 +286,6 @@ export function applyForumCommand(data: ForumData, eventId: string, actorId: str
 export function applyCommand(event: ForumEvent, actorId: string | null, command: EventCommand): ForumEvent {
   requireValue(actorId, 'Sign in to make changes.')
   switch (command.type) {
-    case 'submit': {
-      allowedPhase(event, 'gathering', 'planning', 'booking', 'extension')
-      validFormat(command.format)
-      const session: Session = {
-        id: crypto.randomUUID(),
-        title: nonempty(command.title, 'a session title'),
-        description: nonempty(command.description, 'a session description'),
-        format: command.format, ownerId: actorId,
-        speakers: [...new Set(command.speakers.map(id => nonempty(id, 'a speaker')))].filter(id => id !== actorId),
-        interested: [], comments: [],
-      }
-      return { ...event, sessions: [...event.sessions, session] }
-    }
-    case 'interest': {
-      allowedPhase(event, 'gathering', 'planning', 'booking', 'extension')
-      const session = findSession(event, command.sessionId)
-      const interested = session.interested.includes(actorId)
-        ? session.interested.filter(id => id !== actorId)
-        : [...session.interested, actorId]
-      return replaceSession(event, { ...session, interested })
-    }
-    case 'comment': {
-      const session = findSession(event, command.sessionId)
-      const comment = { id: crypto.randomUUID(), personId: actorId,
-        text: nonempty(command.text, 'a comment'), createdAt: new Date().toISOString() }
-      return replaceSession(event, { ...session, comments: [...session.comments, comment] })
-    }
     case 'book': {
       const message = bookingProblem(event, actorId, command.sessionId, command.slotId)
       if (message) throw new Error(message)
@@ -264,6 +307,7 @@ export function applyCommand(event: ForumEvent, actorId: string | null, command:
       const window = { ...command.window, label: nonempty(command.window.label, 'a window label') }
       nonempty(window.id, 'a window ID')
       checkInterval(window)
+      requireValue(!window.dateOnly || isUtcDateRange(window), 'A date period must cover whole UTC dates.')
       const saved = event.windows.find(w => w.id === window.id)
       if (saved) {
         const scheduled = [...event.published.slots, ...event.published.blocks, ...event.draft.slots, ...event.draft.blocks]

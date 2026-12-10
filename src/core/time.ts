@@ -3,7 +3,13 @@ import type { Interval } from './model.ts'
 export const conferenceTimeZone = 'UTC'
 
 const quarter = 15 * 60_000
+const day = 24 * 60 * 60_000
 const offsetFormatters = new Map<string, Intl.DateTimeFormat>()
+const timeFormatters = new Map<string, Intl.DateTimeFormat>()
+const dateFormatters = new Map<string, Intl.DateTimeFormat>()
+const utcDateRangeFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: conferenceTimeZone, day: 'numeric', month: 'short', year: 'numeric',
+})
 
 function localParts(instant: Date, zone: string): Record<string, string> {
   let formatter = offsetFormatters.get(zone)
@@ -30,6 +36,24 @@ export function parseUtcDateTime(value: string): string | null {
   return instant.slice(0, 16) === value ? instant : null
 }
 
+export function parseUtcDateRange(firstDate: string, lastDate: string): Interval | null {
+  const start = parseUtcDateTime(`${firstDate}T00:00`)
+  const last = parseUtcDateTime(`${lastDate}T00:00`)
+  if (!start || !last || start > last) return null
+  const end = new Date(Date.parse(last) + day).toISOString()
+  return end.startsWith('+') ? null : { start, end }
+}
+
+export function isUtcDateRange(interval: Interval): boolean {
+  const start = Date.parse(interval.start)
+  const end = Date.parse(interval.end)
+  return start < end && start % day === 0 && end % day === 0 && validInstant(interval.start) && validInstant(interval.end)
+}
+
+export function formatUtcDateRange(interval: Interval): string {
+  return utcDateRangeFormatter.formatRange(new Date(interval.start), new Date(Date.parse(interval.end) - day))
+}
+
 /** An empty list identifies a clock gap. Two entries identify a repeated wall time. */
 export function resolveWallTime(local: string, zone: string): string[] {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) return []
@@ -46,15 +70,25 @@ export function resolveWallTime(local: string, zone: string): string[] {
 }
 
 export function formatTime(instant: string, zone: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).format(new Date(instant))
+  let formatter = timeFormatters.get(zone)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-GB', {
+      timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    })
+    timeFormatters.set(zone, formatter)
+  }
+  return formatter.format(new Date(instant))
 }
 
 export function formatDate(instant: string, zone: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: zone, weekday: 'short', month: 'short', day: 'numeric',
-  }).format(new Date(instant))
+  let formatter = dateFormatters.get(zone)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-GB', {
+      timeZone: zone, weekday: 'short', month: 'short', day: 'numeric',
+    })
+    dateFormatters.set(zone, formatter)
+  }
+  return formatter.format(new Date(instant))
 }
 
 function validInstant(value: string): boolean {

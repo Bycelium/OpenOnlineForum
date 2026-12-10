@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useForum } from '../app/useForum'
-import type { ForumEvent, Phase, Profile, Session, Slot } from '../core/model'
+import { canSetForumInterest, waitingProposals } from '../core/forumPlanning'
+import type { Forum, ForumEvent, Phase, Profile, Session, Slot } from '../core/model'
 import { conferenceTimeZone } from '../core/time'
 import { Availability } from './Availability'
+import { BacklogTarget, EditionManagement, EditionNotices, EditionSignup, PlanEditionForm } from './Editions'
 import { Organizer } from './Organizer'
-import { Programme, programmePosterSlotAnchor, programmeSessionAnchor, timeZoneLabel } from './Programme'
+import { Programme, SavedProposals, programmePosterSlotAnchor, programmeSessionAnchor } from './Programme'
 import { Icon } from './Icon'
 import { PosterSlot } from './PosterSlot'
 import type { PosterSlotSelection } from './PosterSlot'
@@ -13,24 +15,28 @@ import { Modal, ProfileForm, SessionDetails, SessionForm } from './Session'
 import { SessionDirectory, sessionDirectoryAnchor } from './SessionDirectory'
 import { SlotBooking } from './SlotBooking'
 import type { BookingTarget } from './SlotBooking'
+import { TimeZonePicker } from './TimeZonePicker'
 import './forum.css'
 
 const phaseLabels: Record<Phase, string> = {
   gathering: 'Gathering availability',
   planning: 'Programme planning',
   booking: 'Booking open',
-  extension: 'Extended booking',
+  extension: 'Capacity round in progress',
   live: 'Live programme',
 }
 
 const pages = {
-  sessions: 'Sessions', programme: 'Programme', agenda: 'My agenda', availability: 'Availability', organizer: 'Organizer',
+  sessions: 'Sessions', availability: 'Availability', programme: 'Programme', agenda: 'My agenda', organizer: 'Organizer',
 } as const
 type Page = keyof typeof pages
-type Dialog = { kind: 'profile' | 'submit' } |
-  { kind: 'session'; id: string; focus?: 'comments'; posterSlot?: PosterSlotSelection } |
-  { kind: 'posters'; selection: PosterSlotSelection } |
-  { kind: 'booking'; target: BookingTarget }
+const eventPages: Page[] = ['sessions', 'availability', 'programme']
+const toolPages: Page[] = ['agenda', 'organizer']
+type Dialog = { kind: 'profile' | 'submit' | 'plan-edition' } |
+  { kind: 'session'; id: string; editionId?: string; focus?: 'comments'; posterSlot?: PosterSlotSelection } |
+  { kind: 'posters'; editionId: string; selection: PosterSlotSelection } |
+  { kind: 'booking'; editionId: string; target: BookingTarget } |
+  { kind: 'edition-signup'; editionId: string; proposalId?: string }
 
 function pageHref(page: Page) {
   return page === 'sessions' ? '#' : `#${page}`
@@ -44,12 +50,26 @@ function readRoute() {
   return {
     page,
     eventId: target ? decodeRoutePart(event) : url.searchParams.get('event'),
+    forumId: url.searchParams.get('forum'),
     sessionId: target ? decodeRoutePart(session) : null,
   }
 }
 
 function decodeRoutePart(part: string) {
   try { return decodeURIComponent(part) } catch { return null }
+}
+
+const timeZoneKey = 'open-online-forum.display-time-zone'
+
+function readDisplayZone() {
+  try {
+    const saved = localStorage.getItem(timeZoneKey)
+    if (!saved || saved === 'system') return 'system'
+    new Intl.DateTimeFormat('en', { timeZone: saved })
+    return saved
+  } catch {
+    return 'system'
+  }
 }
 
 function closePicker(button: HTMLButtonElement) {
@@ -59,24 +79,24 @@ function closePicker(button: HTMLButtonElement) {
   picker.querySelector('summary')?.focus()
 }
 
-function EventHeading({ event, zone, zoneControl }: { event: ForumEvent; zone: string; zoneControl: ReactNode }) {
-  const scheduled = [...event.published.slots, ...event.published.blocks]
-  const intervals = scheduled.length ? scheduled : event.windows
-  const start = Math.min(...intervals.map(item => Date.parse(item.start)))
-  const end = Math.max(...intervals.map(item => Date.parse(item.end)))
-  const dates = intervals.length ? new Intl.DateTimeFormat('en-GB', {
+function EventHeading({ forum, event, zone, zoneDisplay }: { forum: Forum; event: ForumEvent | null; zone: string; zoneDisplay: ReactNode }) {
+  const scheduled = event ? [...event.published.slots, ...event.published.blocks] : []
+  const start = Math.min(...scheduled.map(item => Date.parse(item.start)))
+  const end = Math.max(...scheduled.map(item => Date.parse(item.end)))
+  const dates = scheduled.length ? new Intl.DateTimeFormat('en-GB', {
     timeZone: zone, day: 'numeric', month: 'long', year: 'numeric',
-  }).formatRange(new Date(start), new Date(end)) : null
+  }).formatRange(new Date(start), new Date(end - 1)) : null
 
   return (
     <section className="forum-event-heading" aria-labelledby="event-title">
       <div className="forum-event-content">
-        <h1 id="event-title">{event.title}</h1>
-        {event.description && <p className="forum-event-description">{event.description}</p>}
+        <h1 id="event-title">{forum.title}</h1>
+        {forum.description && <p className="forum-event-description">{forum.description}</p>}
         <ul className="forum-event-meta">
-          <li className="forum-phase">{phaseLabels[event.phase]}</li>
-          {dates && <li>{scheduled.length > 0 ? 'Example dates · ' : 'Proposed dates · '}{dates}</li>}
-          <li>{zoneControl ?? timeZoneLabel(zone)}</li>
+          {event && <><li className="forum-phase">{event.title} · {phaseLabels[event.phase]}</li>
+            <li>{dates ? <>Published dates · {dates}</> : 'Dates under discussion'}</li></>}
+          {!event && <li className="forum-phase">No edition yet</li>}
+          {zoneDisplay && <li>{zoneDisplay}</li>}
         </ul>
       </div>
       <svg className="forum-event-art" viewBox="0 0 406 257" preserveAspectRatio="xMaxYMid meet" aria-hidden="true" focusable="false">
@@ -155,18 +175,75 @@ function ForumError({ error, clearError }: { error: string; clearError: () => vo
   )
 }
 
+function EventNavigation({ page, clearError }: { page: Page; clearError: () => void }) {
+  function link(name: Page) {
+    return <li key={name}><a href={pageHref(name)} aria-current={name === page ? 'page' : undefined} onClick={clearError}>{pages[name]}</a></li>
+  }
+
+  return (
+    <nav className="forum-nav" aria-label="Event pages">
+      <ul>{eventPages.map(link)}</ul>
+      <ul className="forum-nav-tools">{toolPages.map(link)}</ul>
+    </nav>
+  )
+}
+
+function ContextPicker({ label, options, current, select }: {
+  label: string
+  options: { id: string; title: string }[]
+  current?: string
+  select: (id: string) => void
+}) {
+  return (
+    <details className="forum-picker forum-event-select" name="forum-pickers">
+      <summary>{label}</summary>
+      <div className="forum-picker-menu">
+        {options.map(item => <button key={item.id} type="button" aria-current={item.id === current ? 'true' : undefined} onClick={change => {
+          closePicker(change.currentTarget)
+          select(item.id)
+        }}>
+          {item.title}
+          {item.id === current && <Icon name="check" size={16} />}
+        </button>)}
+      </div>
+    </details>
+  )
+}
+
 export default function App() {
   const [route, setRoute] = useState(readRoute)
   const currentRoute = useRef(route)
-  const { page, eventId, sessionId } = route
-  const { event, events, profiles, availability, actor, signIn, signOut, createProfile, dispatch, error, clearError } = useForum(eventId)
-  const [personalTime, setPersonalTime] = useState(false)
+  const { page, eventId, forumId, sessionId } = route
+  const { forum, forums, event: selectedEvent, events, profiles, availability, actor, signIn, signOut, createProfile, createEdition, dispatch, error, clearError } = useForum(eventId, forumId)
+  const [displayZone, setDisplayZone] = useState(readDisplayZone)
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const dialogTrigger = useRef<HTMLElement | null>(null)
   const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const deviceZone = ['Etc/UTC', 'Etc/GMT', 'GMT'].includes(browserZone) ? conferenceTimeZone : browserZone
-  const zone = page !== 'organizer' && personalTime ? deviceZone : conferenceTimeZone
-  const focusedSession = dialog?.kind === 'session' ? event.sessions.find(session => session.id === dialog.id) : null
+  const deviceZone = !browserZone || ['Etc/UTC', 'Etc/GMT', 'GMT'].includes(browserZone) ? conferenceTimeZone : browserZone
+  const zone = page === 'organizer' ? conferenceTimeZone : displayZone === 'system' ? deviceZone : displayZone
+  const forumEditions = events.filter(item => forum.editionIds.includes(item.id))
+  const editions = forumEditions.map(edition => {
+    const label = `Edition ${forum.editionIds.indexOf(edition.id) + 1}`
+    if (edition.title === forum.title) return { ...edition, title: label }
+    const duplicate = forumEditions.some(other => other.id !== edition.id && other.title === edition.title)
+    return duplicate ? { ...edition, title: `${edition.title} · ${label}` } : edition
+  })
+  const event = editions.find(edition => edition.id === selectedEvent?.id) ?? null
+  const waiting = waitingProposals(forum, editions).length
+  const canOrganize = Boolean(actor && forum.organizerIds.includes(actor.id))
+  const focusedSession = dialog?.kind === 'session' ? forum.sessions.find(session => session.id === dialog.id) : null
+  const dialogEdition = dialog && 'editionId' in dialog
+    ? editions.find(edition => edition.id === dialog.editionId)
+    : undefined
+  const sessionEdition = dialogEdition ?? (focusedSession && (
+    (event?.sessions.some(session => session.id === focusedSession.id) && event) ||
+    editions.find(edition => edition.sessions.some(session => session.id === focusedSession.id))
+  ))
+
+  function chooseDisplayZone(value: string) {
+    setDisplayZone(value)
+    try { localStorage.setItem(timeZoneKey, value) } catch { /* The setting remains available for this visit. */ }
+  }
 
   function openDialog(next: Dialog) {
     if (!dialog) dialogTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -180,19 +257,22 @@ export default function App() {
     clearError()
     setDialog(null)
     if (!dialog) return
-    const anchor = booking && (page === 'sessions' ? sessionDirectoryAnchor(event.id, booking.session.id)
-      : booking.slot.format === 'poster' ? programmePosterSlotAnchor(event.id, booking.slot.id)
-        : programmeSessionAnchor(event.id, booking.session.id))
+    const anchor = booking && (page === 'sessions' ? sessionDirectoryAnchor(forum.id, booking.session.id)
+      : event && (booking.slot.format === 'poster' ? programmePosterSlotAnchor(event.id, booking.slot.id)
+        : programmeSessionAnchor(event.id, booking.session.id)))
     requestAnimationFrame(() => {
-      const target = anchor ? document.getElementById(anchor) ?? trigger : trigger
+      const fallback = trigger?.isConnected ? trigger : document.querySelector<HTMLElement>('.forum-nav [aria-current]')
+      const target = (anchor && document.getElementById(anchor)) || fallback
       target?.focus({ preventScroll: !anchor })
     })
   }
 
-  function selectEvent(id: string) {
+  function navigate(forum: string, edition: string | null, page: Page) {
     const url = new URL(location.href)
-    url.searchParams.set('event', id)
-    url.hash = ''
+    url.searchParams.set('forum', forum)
+    if (edition) url.searchParams.set('event', edition)
+    else url.searchParams.delete('event')
+    url.hash = page === 'sessions' ? '' : page
     if (url.href !== location.href) history.pushState(null, '', url)
     const next = readRoute()
     currentRoute.current = next
@@ -204,7 +284,7 @@ export default function App() {
     function followHistory() {
       const next = readRoute()
       const current = currentRoute.current
-      if (next.page === current.page && next.eventId === current.eventId && next.sessionId === current.sessionId) return
+      if (next.page === current.page && next.eventId === current.eventId && next.forumId === current.forumId && next.sessionId === current.sessionId) return
       currentRoute.current = next
       setRoute(next)
       dialogTrigger.current = null
@@ -219,70 +299,83 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!sessionId || eventId !== event.id) return
+    if (!sessionId || !event || eventId !== event.id) return
     const url = new URL(location.href)
     if (url.searchParams.get('event') === event.id) return
     url.searchParams.set('event', event.id)
     history.replaceState(history.state, '', url)
-  }, [event.id, eventId, sessionId])
+  }, [event?.id, eventId, sessionId])
 
-  const panels = { event, profiles, actor, dispatch, zone }
-  const sessionActions = {
-    selectSession: (id: string, focus?: 'comments') => openDialog({ kind: 'session', id, focus }),
-    identify: () => openDialog({ kind: 'profile' }),
+  const panels = { profiles, actor, dispatch, zone }
+  const identify = () => openDialog({ kind: 'profile' })
+  const toggleInterest = (sessionId: string) => {
+    if (actor) void dispatch({ type: 'forum-interest', forumId: forum.id, sessionId })
+    else identify()
   }
+  const selectSession = (id: string, focus?: 'comments') => openDialog({ kind: 'session', id, focus })
   const programmeActions = {
-    selectPosterSlot: (selection: PosterSlotSelection) => openDialog({ kind: 'posters', selection }),
-    bookSlot: (slotId: string, sessionIds: string[]) => openDialog({ kind: 'booking', target: { slotId, sessionIds } }),
+    selectSession: (id: string) => openDialog({ kind: 'session', id, editionId: event?.sessions.some(session => session.id === id) ? event.id : undefined }),
+    selectPosterSlot: (selection: PosterSlotSelection) => {
+      if (event) openDialog({ kind: 'posters', editionId: event.id, selection })
+    },
+    bookSlot: (slotId: string, sessionIds: string[]) => {
+      if (event) openDialog({ kind: 'booking', editionId: event.id, target: { slotId, sessionIds } })
+    },
   }
-  const zoneControl = page !== 'organizer' && deviceZone !== conferenceTimeZone ? (
-    <label className="forum-timezone-control">
-      <span className="forum-sr-only">Time zone</span>
-      <select value={personalTime ? 'personal' : 'utc'} onChange={change => setPersonalTime(change.currentTarget.value === 'personal')}>
-        <option value="utc">{conferenceTimeZone}</option>
-        <option value="personal">{timeZoneLabel(deviceZone)}</option>
-      </select>
-    </label>
-  ) : null
+  const planEdition = () => openDialog({ kind: 'plan-edition' })
+  const selectEdition = (id: string) => navigate(forum.id, id, page)
+  const signup = (editionId: string, proposalId?: string) => openDialog({ kind: 'edition-signup', editionId, proposalId })
+  const chooseSlot = (editionId: string, sessionId: string) => openDialog({ kind: 'booking', editionId, target: { sessionId } })
+  const zoneControl = page !== 'organizer' && <TimeZonePicker zone={zone} deviceZone={deviceZone} onChange={chooseDisplayZone} />
 
   return (
     <div className="forum-app">
       <header className="forum-top">
         <div className="forum-wrap forum-top-inner">
-          <details className="forum-picker forum-event-select" name="forum-pickers">
-            <summary>Switch event</summary>
-            <div className="forum-picker-menu">
-              {events.map(item => <button key={item.id} type="button" aria-current={item.id === event.id ? 'true' : undefined} onClick={change => {
-                closePicker(change.currentTarget)
-                selectEvent(item.id)
-              }}>
-                {item.title}
-                {item.id === event.id && <Icon name="check" size={16} />}
-              </button>)}
-            </div>
-          </details>
-          <ProfilePicker actor={actor} profiles={profiles} signIn={signIn} signOut={signOut} create={() => openDialog({ kind: 'profile' })} />
+          <div className="forum-top-controls">
+            {forums.length > 1 && <ContextPicker label="Switch forum" options={forums} current={forum.id} select={id => navigate(id, null, 'sessions')} />}
+            {editions.length > 0 && <ContextPicker label="Choose edition" options={editions} current={event?.id} select={selectEdition} />}
+          </div>
+          <div className="forum-top-controls forum-top-account">
+            <EditionNotices {...{ editions, forum, actor }} open={signup} />
+            <ProfilePicker actor={actor} profiles={profiles} signIn={signIn} signOut={signOut} create={identify} />
+          </div>
         </div>
       </header>
       <div className="forum-wrap">
-        <EventHeading event={event} zone={zone} zoneControl={zoneControl} />
-        <nav className="forum-nav" aria-label="Event pages">
-          {(Object.keys(pages) as Page[]).map(name => (
-            <a key={name} href={pageHref(name)} aria-current={page === name ? 'page' : undefined} onClick={clearError}>{pages[name]}</a>
-          ))}
-        </nav>
-        <main className="forum-main">
-          {error && !dialog && <ForumError error={error} clearError={clearError} />}
-          {page === 'sessions' && <SessionDirectory key={event.id} {...panels} {...sessionActions}
-            submit={() => openDialog({ kind: actor ? 'submit' : 'profile' })}
-            chooseSlot={sessionId => openDialog({ kind: 'booking', target: { sessionId } })}
-            programmeHref={id => `#${programmeSessionAnchor(event.id, id)}`}
-          />}
-          {page === 'programme' && <Programme key={JSON.stringify([event.id, sessionId])} {...panels} {...sessionActions} {...programmeActions} focusSession={sessionId} />}
-          {page === 'agenda' && <Programme key={`${event.id}-agenda`} {...panels} {...sessionActions} {...programmeActions} agenda />}
-          {page === 'availability' && <Availability key={event.id} {...panels} availability={availability} />}
-          {page === 'organizer' && <Organizer key={event.id} {...{ event, profiles, availability, actor, dispatch }} />}
-        </main>
+        <EventHeading {...{ forum, event, zone }} zoneDisplay={page !== 'availability' && (zoneControl || 'Schedule time zone · UTC')} />
+        <div className="forum-workspace">
+          <EventNavigation page={page} clearError={clearError} />
+          <main className="forum-main">
+            {error && !dialog && <ForumError error={error} clearError={clearError} />}
+            {page === 'sessions' && <>
+              <BacklogTarget waiting={waiting} target={forum.sessionTarget} plan={canOrganize ? planEdition : undefined} />
+              <SessionDirectory key={forum.id} {...panels} {...{ forum, editions, selectSession, toggleInterest, chooseSlot }}
+                selectedEdition={event} enroll={signup}
+                submit={() => openDialog({ kind: actor ? 'submit' : 'profile' })}
+                manageBooking={(editionId, id) => openDialog({ kind: 'session', id, editionId })}
+                programmeHref={(editionId, id) => `#${programmeSessionAnchor(editionId, id)}`}
+              />
+            </>}
+            {page === 'programme' && (event
+              ? <Programme key={JSON.stringify([event.id, sessionId])} {...panels} {...programmeActions} {...{ event, toggleInterest }} focusSession={sessionId} />
+              : <p className="forum-empty">The programme will appear here after an edition is planned.</p>)}
+            {page === 'agenda' && (event
+              ? <Programme key={`${event.id}-agenda`} {...panels} {...programmeActions} {...{ event, toggleInterest }} agenda forumSessions={forum.sessions} />
+              : <section aria-label="My agenda">{actor && forum.sessions.some(session => session.interested.includes(actor.id))
+                ? <SavedProposals sessions={forum.sessions.filter(session => session.interested.includes(actor.id))} selectSession={selectSession} />
+                : <p className="forum-empty">{actor ? 'Your agenda has no saved sessions.' : 'Choose a demo profile to see your agenda.'}</p>}</section>)}
+            {page === 'availability' && (event
+              ? <Availability key={event.id} {...panels} event={event} availability={availability} zoneControl={zoneControl} />
+              : <div className="forum-no-edition"><p className="forum-empty">Proposed dates will appear here when planning opens for an edition.</p>{zoneControl}</div>)}
+            {page === 'organizer' && <>
+              {canOrganize && <EditionManagement key={forum.id} {...{ forum, waiting }} plan={planEdition}
+                saveTarget={target => dispatch({ type: 'set-session-target', forumId: forum.id, target })} />}
+              {event ? <Organizer key={event.id} {...{ event, profiles, availability, actor, dispatch }} />
+                : !canOrganize && <p className="forum-empty">An organizer profile can plan the first edition.</p>}
+            </>}
+          </main>
+        </div>
       </div>
       {dialog?.kind === 'profile' && <Modal title="Create a local identity" close={closeDialog}>
         {error && <ForumError error={error} clearError={clearError} />}
@@ -290,22 +383,40 @@ export default function App() {
       </Modal>}
       {dialog?.kind === 'submit' && actor && <Modal title="Propose a session" close={closeDialog}>
         {error && <ForumError error={error} clearError={clearError} />}
-        <SessionForm profiles={profiles} actor={actor} dispatch={dispatch} close={closeDialog} />
+        <SessionForm profiles={profiles} actor={actor} submitProposal={proposal => dispatch({ type: 'forum-submit', forumId: forum.id, ...proposal })} close={closeDialog} />
       </Modal>}
-      {dialog?.kind === 'booking' && <Modal title={'slotId' in dialog.target ? 'Book this slot' : 'Choose a slot'} close={closeDialog}>
+      {dialog?.kind === 'plan-edition' && <Modal title="Plan an edition" close={closeDialog}>
         {error && <ForumError error={error} clearError={clearError} />}
-        <SlotBooking {...panels} availability={availability} target={dialog.target} close={closeDialog} />
+        <PlanEditionForm onCreate={async title => {
+          const id = await createEdition(title)
+          if (id) navigate(forum.id, id, 'organizer')
+        }} />
       </Modal>}
-      {dialog?.kind === 'posters' && <Modal title="Poster slot" close={closeDialog}>
-        <PosterSlot {...panels} selection={dialog.selection}
-          openSession={id => openDialog({ kind: 'session', id, posterSlot: { ...dialog.selection, focusSessionId: id } })} />
+      {dialog?.kind === 'edition-signup' && dialogEdition && <Modal title={dialogEdition.title} close={closeDialog}>
+        {error && <ForumError error={error} clearError={clearError} />}
+        <EditionSignup {...{ forum, actor }} edition={dialogEdition} proposalId={dialog.proposalId}
+          enroll={sessionId => dispatch({ type: 'enroll-session', forumId: forum.id, editionId: dialogEdition.id, sessionId })}
+          chooseSlot={id => chooseSlot(dialogEdition.id, id)} />
+      </Modal>}
+      {dialog?.kind === 'booking' && dialogEdition && <Modal title={'slotId' in dialog.target ? 'Book this slot' : 'Choose a slot'} close={closeDialog}>
+        {error && <ForumError error={error} clearError={clearError} />}
+        <SlotBooking {...panels} event={dialogEdition} dispatch={command => dispatch(command, dialogEdition.id)}
+          availability={availability} target={dialog.target} close={closeDialog} />
+      </Modal>}
+      {dialog?.kind === 'posters' && dialogEdition && <Modal title="Poster slot" close={closeDialog}>
+        <PosterSlot {...panels} event={dialogEdition} selection={dialog.selection}
+          openSession={id => openDialog({ kind: 'session', id, editionId: dialogEdition.id, posterSlot: { ...dialog.selection, focusSessionId: id } })} />
       </Modal>}
       {focusedSession && <Modal title={focusedSession.title} close={closeDialog} sessionFocus={dialog?.kind === 'session' ? dialog.focus ?? 'title' : 'title'}>
         {error && <ForumError error={error} clearError={clearError} />}
         {dialog?.kind === 'session' && dialog.posterSlot && <div className="session-modal-back">
           <button type="button" className="session-thread-jump" onClick={() => programmeActions.selectPosterSlot(dialog.posterSlot!)}>Back to posters</button>
         </div>}
-        <SessionDetails {...panels} availability={availability} session={focusedSession} identify={() => openDialog({ kind: 'profile' })} />
+        <SessionDetails {...panels} event={sessionEdition || null} availability={availability} session={focusedSession}
+          dispatch={command => dispatch(command, sessionEdition?.id)}
+          canSetInterest={canSetForumInterest(forum, editions, focusedSession.id)}
+          toggleInterest={() => toggleInterest(focusedSession.id)}
+          postComment={text => dispatch({ type: 'forum-comment', forumId: forum.id, sessionId: focusedSession.id, text })} />
       </Modal>}
     </div>
   )

@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { applyForumCommand, availabilityForInterval, availabilityParticipants } from '../src/core/actions.ts'
-import type { ForumEvent, Interval } from '../src/core/model.ts'
+import { forumsFromEvents } from '../src/core/forumPlanning.ts'
+import type { ConferenceData } from '../src/core/forumPlanning.ts'
+import type { Interval } from '../src/core/model.ts'
 import { BrowserConferenceRepository, BrowserIdentityProvider, MemoryConferenceRepository } from '../src/data/repository.ts'
 import type { ForumData } from '../src/data/repository.ts'
 import { seed as demoSeed } from '../src/data/seed.ts'
@@ -16,7 +18,7 @@ class TestStorage implements Storage {
   removeItem(key: string) { this.entries.delete(key) }
 }
 
-const seed = (): ForumData => ({
+const legacySeed = (): ConferenceData => ({
   profiles: [{ id: 'a', name: 'Amy', handle: 'amy.test' }],
   availability: [],
   events: [{
@@ -25,12 +27,22 @@ const seed = (): ForumData => ({
     draft: { slots: [], blocks: [] }, bookings: [], meetingUrl: '',
   }],
 })
-const add = (id: string) => (data: ForumData) => ({
+const seed = () => forumsFromEvents(legacySeed())
+const add = (id: string) => <Data extends ConferenceData>(data: Data): Data => ({
   ...data, profiles: [...data.profiles, { id, name: id, handle: id + '.test' }],
 })
 
-function originalBookingDemo(): ForumData {
-  const saved = structuredClone(demoSeed)
+function legacyDemo(): ConferenceData {
+  const { profiles, availability, events } = structuredClone(demoSeed)
+  return { profiles, availability, events: events.map(({ sessionIds, ...event }) => event) }
+}
+
+function storedShape(data: ForumData) {
+  return { ...data, events: data.events.map(({ sessions, ...edition }) => edition) }
+}
+
+function originalBookingDemo(): ConferenceData {
+  const saved = legacyDemo()
   const [assembly] = saved.events
   assembly.sessions = assembly.sessions.filter(session => !['replication-credit', 'software-maintenance'].includes(session.id))
   assembly.bookings = assembly.bookings.filter(booking => booking.sessionId !== 'software-maintenance')
@@ -65,12 +77,52 @@ test('browser repositories read latest changes and concurrently preserve updates
   assert.equal(two.read().profiles.length, 3)
 })
 
+test('browser storage preserves named date periods and older exact windows', async () => {
+  const storage = new TestStorage()
+  const original = legacySeed()
+  const timedWindow = { id: 'old', label: 'Thursday afternoon', start: '2027-01-14T12:00:00Z', end: '2027-01-14T16:00:00Z' }
+  original.events[0].windows = [timedWindow]
+  const key = 'open-online-forum.conferences.v1'
+  storage.setItem(key, JSON.stringify(original))
+  const period = { id: 'mid-january', label: 'Mid-January', dateOnly: true as const,
+    start: '2027-01-11T00:00:00Z', end: '2027-01-18T00:00:00Z' }
+  const repo = new BrowserConferenceRepository(storage, seed())
+
+  await repo.update(data => applyForumCommand(data, 'e', 'a', { type: 'window', window: period }))
+  assert.deepEqual(new BrowserConferenceRepository(storage, seed()).read().events[0].windows, [timedWindow, period])
+})
+
+test('concurrent browser updates persist one canonical proposal and independent edition memberships', async () => {
+  const storage = new TestStorage()
+  const first = new BrowserConferenceRepository(storage, demoSeed)
+  const second = new BrowserConferenceRepository(storage, demoSeed)
+  const forumId = 'assembly-forum'
+  const editionId = 'later'
+  const sessionId = 'public-research'
+  await first.update(data => applyForumCommand(data, null, 'asha', { type: 'create-edition', forumId, id: editionId, title: 'Later edition' }))
+  const stale = second.read()
+  await Promise.all([
+    first.update(data => applyForumCommand(data, null, 'mira', { type: 'enroll-session', forumId, editionId, sessionId })),
+    second.update(data => applyForumCommand(data, null, 'rafael', { type: 'forum-comment', forumId, sessionId, text: 'A shared comment' })),
+  ])
+  const saved = new BrowserConferenceRepository(storage, demoSeed).read()
+  assert.equal(stale.events.find(event => event.id === editionId)?.sessions.length, 0)
+  assert.equal(saved.events.find(event => event.id === editionId)?.sessions[0].comments.at(-1)?.text, 'A shared comment')
+  assert.equal(saved.events[0].sessions.find(proposal => proposal.id === sessionId)?.comments.at(-1)?.text, 'A shared comment')
+  assert.deepEqual(saved.events[0].bookings, stale.events[0].bookings)
+  assert.deepEqual(saved.events.find(event => event.id === editionId)?.bookings, [])
+  assert.equal(saved.events.find(event => event.id === 'roundtable')?.sessionIds?.includes(sessionId), false)
+  const raw = JSON.parse(storage.getItem('open-online-forum.conferences.v1')!)
+  assert.ok(raw.events.every((event: Record<string, unknown>) => !('sessions' in event)))
+  assert.equal(raw.forums[0].sessions.filter((proposal: { id: string }) => proposal.id === sessionId).length, 1)
+})
+
 test('browser repositories merge concurrent calendar edits across conferences and profiles', async () => {
   const storage = new TestStorage()
-  const initial = add('b')(seed())
+  const initial = add('b')(legacySeed())
   initial.events.push({ ...initial.events[0], id: 'other', organizerIds: [] })
-  const one = new BrowserConferenceRepository(storage, initial)
-  const two = new BrowserConferenceRepository(storage, initial)
+  const one = new BrowserConferenceRepository(storage, forumsFromEvents(initial))
+  const two = new BrowserConferenceRepository(storage, forumsFromEvents(initial))
   const first = { start: '2027-01-01T13:00:00Z', end: '2027-01-01T13:15:00Z' }
   const later = { start: '2027-01-08T13:00:00Z', end: '2027-01-08T13:15:00Z' }
   const edit = (eventId: string, actorId: string, available: boolean, range: Interval) => (data: ForumData) =>
@@ -97,7 +149,7 @@ test('browser repositories merge concurrent calendar edits across conferences an
 test('saved Assembly snapshots refresh original copy while preserving participant and programme changes', async () => {
   const storage = new TestStorage()
   const key = 'open-online-forum.conferences.v1'
-  const expected = add('visitor')(structuredClone(demoSeed))
+  const expected = add('visitor')(legacyDemo())
   const assembly = expected.events.find(event => event.id === 'assembly')!
   const featured = assembly.sessions.find(session => session.id === 'public-research')!
   const panel = assembly.sessions.find(session => session.id === 'community-archives')!
@@ -138,8 +190,8 @@ test('saved Assembly snapshots refresh original copy while preserving participan
   storage.setItem(key, JSON.stringify(saved))
 
   const repo = new BrowserConferenceRepository(storage, demoSeed)
-  assert.deepEqual(repo.read(), expected)
-  assert.deepEqual(repo.read(), expected)
+  assert.deepEqual(repo.read(), forumsFromEvents(expected))
+  assert.deepEqual(repo.read(), forumsFromEvents(expected))
   assert.equal(storage.getItem(key), JSON.stringify(saved))
 
   await repo.update(data => {
@@ -148,15 +200,15 @@ test('saved Assembly snapshots refresh original copy while preserving participan
     return data
   })
   closing.title = 'Local wrap-up'
-  assert.deepEqual(JSON.parse(storage.getItem(key)!), expected)
-  assert.deepEqual(new BrowserConferenceRepository(storage, demoSeed).read(), expected)
+  assert.deepEqual(JSON.parse(storage.getItem(key)!), storedShape(forumsFromEvents(expected)))
+  assert.deepEqual(new BrowserConferenceRepository(storage, demoSeed).read(), forumsFromEvents(expected))
 })
 
 test('saved flagship rooms refresh their original labels and preserve custom room data', async () => {
   const storage = new TestStorage()
   const key = 'open-online-forum.conferences.v1'
   const repo = new BrowserConferenceRepository(storage, demoSeed)
-  const expected = repo.read()
+  const expected = legacyDemo()
   const [assembly] = expected.events
   assert.deepEqual(assembly.rooms.map(({ id, name }) => [id, name]), [
     ['assembly-room', 'Main stage'], ['field-station', 'Room 1'],
@@ -174,16 +226,16 @@ test('saved flagship rooms refresh their original labels and preserve custom roo
   ]) {
     savedAssembly.rooms.forEach((room, index) => { room.name = names[index] })
     storage.setItem(key, JSON.stringify(legacy))
-    assert.deepEqual(repo.read(), expected)
+    assert.deepEqual(repo.read(), forumsFromEvents(expected))
     assert.equal(storage.getItem(key), JSON.stringify(legacy))
   }
 
   savedAssembly.rooms[1].name = 'Working Group Room'
   assembly.rooms[1].name = 'Working Group Room'
   storage.setItem(key, JSON.stringify(legacy))
-  assert.deepEqual(repo.read(), expected)
+  assert.deepEqual(repo.read(), forumsFromEvents(expected))
   await repo.update(add('visitor'))
-  assert.deepEqual(JSON.parse(storage.getItem(key)!), add('visitor')(expected))
+  assert.deepEqual(JSON.parse(storage.getItem(key)!), storedShape(add('visitor')(forumsFromEvents(expected))))
 })
 
 test('saved Booking demos gain the replication example and keep their existing bookings', async () => {
@@ -200,16 +252,16 @@ test('saved Booking demos gain the replication example and keep their existing b
   expected.events[0].sessions.push(demoSeed.events[0].sessions.find(session => session.id === 'replication-credit')!)
   expected.events[0].published.slots.push(demoSeed.events[0].published.slots.find(slot => slot.id === 'talk-second-day-parallel')!)
   const repo = new BrowserConferenceRepository(storage, demoSeed)
-  assert.deepEqual(repo.read(), expected)
+  assert.deepEqual(repo.read(), forumsFromEvents(expected))
   assert.equal(storage.getItem(key), JSON.stringify(legacy))
 
   await repo.update(add('visitor'))
-  assert.deepEqual(repo.read(), add('visitor')(expected))
-  assert.deepEqual(JSON.parse(storage.getItem(key)!), repo.read())
+  assert.deepEqual(repo.read(), add('visitor')(forumsFromEvents(expected)))
+  assert.deepEqual(JSON.parse(storage.getItem(key)!), storedShape(repo.read()))
 })
 
 test('booking example migration leaves frozen events and customized or incomplete schedules alone', () => {
-  const changes: Record<string, (event: ForumEvent) => void> = {
+  const changes: Record<string, (event: ConferenceData['events'][number]) => void> = {
     'frozen programme': event => {
       event.phase = 'live'
       event.published.blocks.find(block => block.id === 'opening')!.title = 'Opening plenary'
@@ -232,14 +284,14 @@ test('booking example migration leaves frozen events and customized or incomplet
     change(legacy.events[0])
     const storage = new TestStorage()
     storage.setItem('open-online-forum.conferences.v1', JSON.stringify(legacy))
-    assert.deepEqual(new BrowserConferenceRepository(storage, demoSeed).read(), legacy, label)
+    assert.deepEqual(new BrowserConferenceRepository(storage, demoSeed).read(), forumsFromEvents(legacy), label)
   }
 })
 
 test('legacy event timezones leave saved instants and participant changes intact', async () => {
   const storage = new TestStorage()
   const key = 'open-online-forum.conferences.v1'
-  const expected = add('visitor')(structuredClone(demoSeed))
+  const expected = add('visitor')(legacyDemo())
   const [assembly, roundtable] = expected.events
   assembly.windows[0].start = '2027-09-16T09:00:00-04:00'
   assembly.bookings[0].slotId = 'talk-later'
@@ -258,18 +310,18 @@ test('legacy event timezones leave saved instants and participant changes intact
   new BrowserIdentityProvider(storage, null).select('visitor')
 
   const repo = new BrowserConferenceRepository(storage, demoSeed)
-  assert.deepEqual(repo.read(), expected)
+  assert.deepEqual(repo.read(), forumsFromEvents(expected))
   assert.equal(storage.getItem(key), legacy)
 
   await repo.update(add('new-person'))
-  assert.deepEqual(JSON.parse(storage.getItem(key)!), add('new-person')(expected))
+  assert.deepEqual(JSON.parse(storage.getItem(key)!), storedShape(add('new-person')(forumsFromEvents(expected))))
   assert.equal(new BrowserIdentityProvider(storage, null).current(), 'visitor')
 })
 
 test('legacy conference votes migrate once into shared calendars with known coverage and scoped respondents', async () => {
   const storage = new TestStorage()
   const key = 'open-online-forum.conferences.v1'
-  const initial = add('b')(seed())
+  const initial = add('b')(legacySeed())
   const { availabilityRespondents: _respondents, ...event } = initial.events[0]
   const first = { id: 'first', label: 'Edited window', start: '2027-09-16T08:00:00-04:00', end: '2027-09-16T14:00:00Z' }
   const second = { id: 'second', label: 'Overlapping window', start: '2027-09-16T13:00:00Z', end: '2027-09-16T16:00:00Z' }
@@ -286,7 +338,7 @@ test('legacy conference votes migrate once into shared calendars with known cove
   const identity = new BrowserIdentityProvider(storage, null)
   identity.select('b')
 
-  const repo = new BrowserConferenceRepository(storage, initial)
+  const repo = new BrowserConferenceRepository(storage, forumsFromEvents(initial))
   const migrated = repo.read()
   assert.deepEqual(migrated.availability, [
     {
@@ -303,7 +355,7 @@ test('legacy conference votes migrate once into shared calendars with known cove
   assert.equal(storage.getItem(key), saved)
 
   await repo.update(add('visitor'))
-  assert.deepEqual(JSON.parse(storage.getItem(key)!), add('visitor')(migrated))
+  assert.deepEqual(JSON.parse(storage.getItem(key)!), storedShape(add('visitor')(migrated)))
   assert.deepEqual(repo.read(), add('visitor')(migrated))
   assert.equal(identity.current(), 'b')
 })
@@ -315,7 +367,7 @@ test('the Assembly default meeting link fills an old blank link and leaves other
   const conferenceUrl = 'https://forum.bycelium.com/'
   assert.equal(repo.read().events.find(event => event.id === 'assembly')?.meetingUrl, conferenceUrl)
 
-  const legacy = structuredClone(demoSeed)
+  const legacy = legacyDemo()
   legacy.events.find(event => event.id === 'assembly')!.meetingUrl = ''
   storage.setItem(key, JSON.stringify(legacy))
   const refreshed = repo.read()
@@ -323,7 +375,7 @@ test('the Assembly default meeting link fills an old blank link and leaves other
   assert.equal(refreshed.events.find(event => event.id === 'roundtable')?.meetingUrl, '')
   assert.equal(storage.getItem(key), JSON.stringify(legacy))
   await repo.update(add('visitor'))
-  assert.deepEqual(JSON.parse(storage.getItem(key)!), add('visitor')(refreshed))
+  assert.deepEqual(JSON.parse(storage.getItem(key)!), storedShape(add('visitor')(refreshed)))
 })
 
 test('unreadable saves raise errors and are preserved when an update fails', async () => {
@@ -331,7 +383,7 @@ test('unreadable saves raise errors and are preserved when an update fails', asy
   const repo = new BrowserConferenceRepository(storage, seed())
   await repo.update(add('b'))
   const key = storage.key(0)!
-  const invalidWindow = seed()
+  const invalidWindow = legacySeed()
   invalidWindow.events[0].windows.push({ id: 'invalid', label: 'Invalid window', start: 'no instant', end: '2027-09-16T13:00:00Z' })
   for (const raw of ['{', 'null', '{"events":[{}],"profiles":[]}', '{"events":[],"profiles":[]}', JSON.stringify(invalidWindow)]) {
     storage.setItem(key, raw)

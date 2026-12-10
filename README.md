@@ -1,10 +1,10 @@
 # Open Online Forum
 
-Open Online Forum is a browser demo for building a scientific conference together. Participants propose talks, panels, workshops, and posters. They share when they are available, save sessions to a personal agenda, discuss proposals, and book their own sessions into published slots. An organizer uses the conference heatmap to plan the programme, maps rooms to a venue, and opens the shared meeting link when the plan is ready.
+Open Online Forum is a browser demo for running recurring scientific conferences. Each forum keeps a shared backlog of talks, panels, workshops, and posters. Organizers open editions, propose dates, and publish bookable slots. Authors decide which editions to join. Participants mark when they can attend and save sessions to a personal agenda.
 
-The demo opens on the Sessions list for the Forum for Aligned Scientific Incentives, a two-day example in Booking. The programme asks how to hold published work accountable through peer review, how to tell whether a field has made progress, and how researchers can earn funding through their scientific work. The demo’s people, dates, and sessions are illustrative. The invitation welcomes experiments already underway, ideas to try, and people who want to listen or discuss. See the [original forum invitation](https://www.linkedin.com/posts/mathis-federico_would-you-be-interested-in-an-online-forum-share-7535611242405646336-jrup/).
+The demo opens on `Sessions` for the Forum for Aligned Scientific Incentives. The first edition is a two-day example in Booking. The programme asks how to hold published work accountable through peer review, how to tell whether a field has made progress, and how researchers can earn funding through their scientific work. The demo’s people, dates, and sessions are illustrative. The invitation welcomes experiments already underway, ideas to try, and people who want to listen or discuss. See the [original forum invitation](https://www.linkedin.com/posts/mathis-federico_would-you-be-interested-in-an-online-forum-share-7535611242405646336-jrup/).
 
-Community Data Roundtable is a practice event in Gathering for trying the early organizer workflow. Asha Raman is an organizer in both examples. The default local identity is Mira Chen.
+Community Data Roundtable is a practice forum with an edition in Gathering. Asha Raman is an organizer for both forums. The default local identity is Mira Chen.
 
 The planner is intended for [plan-forum.bycelium.com](https://plan-forum.bycelium.com). The first conference will meet at [forum.bycelium.com](https://forum.bycelium.com) when it opens.
 
@@ -34,12 +34,26 @@ The app saves changes in this browser. Use the reset instructions below, then re
 
 ## Try the demo
 
-### Browse sessions and build an agenda
+Use the sidebar to move from `Sessions` to `Availability` and `Programme`. `Choose edition` changes the dates, timetable, and organizer tools you see. `Sessions` stays with the forum, and `My agenda` has its own destination.
 
-1. Open `Sessions` to see all proposals, including posters, with the newest first. Select a title to read the proposal, or select the comment count to go straight to the discussion. A scheduled session's time links to its entry in `Programme`. Proposals without a slot show `Unplanned`.
-2. Open `Programme` and read each day from top to bottom. The room columns are `Main stage`, `Room 1`, `Room 2`, and `Room 3`. Each slot shows its activity format. Simultaneous sessions appear side by side. Event-wide items span the room columns. Scroll across the timetable on a narrow screen to see more rooms.
-3. In a fresh demo, the poster slot is in `Room 3` on September 16, 2027, from 18:00 to 19:00 UTC. It has two booked posters and two open spots. Select the slot to reveal the individual booked posters.
-4. Save a session with its bookmark button and open `My agenda` to see saved sessions and proposals. Both `Programme` and `My agenda` display their scheduled days in order on one page.
+### Browse and propose sessions
+
+1. Open `Sessions` to see the forum backlog, with the newest proposals first. Select a title to read it, or select the comment count to go straight to the discussion. A booked session’s time links to its `Programme` entry for that edition.
+2. Select `Propose a session`, enter its title and abstract, and choose a format. Add any other credited speakers, then select `Submit proposal`.
+3. `Sessions` shows the number of waiting proposals and the target for the next edition. When an edition opens, authors can use `Author notices` or `Add to …` on their proposal to join. Once compatible slots are published, `Author notices` can take the author to slot choices. A proposal and its discussion stay in the backlog and can be used in another edition.
+
+### Share your availability
+
+1. Open `Availability` and select a named date proposal. For Community Data Roundtable in a fresh demo, choose `Mid-January` (11–17 January 2027) or `Early February` (1–7 February 2027). Use `All date proposals` to compare another period.
+2. Click or tap a 15-minute block to toggle your availability. Drag with a mouse or use `Select a range` and choose its endpoints. The week arrows and `Go to date` let you mark time on surrounding days or weeks. Your edits appear in green, save automatically, and follow your profile across forums.
+3. The same calendar shows response counts for the selected edition across the proposal’s dates and the week on either side. The calendar marks proposed times so you can distinguish them from nearby hours. Guests can inspect the counts.
+4. Use the `Time zone` picker on `Availability` to switch between `My time`, `UTC`, or a time zone found by city or name. The calendar and other participant views start in your device time. Named date periods use inclusive UTC dates, and saved times keep their original instants.
+
+### Browse the programme and build an agenda
+
+1. Open `Programme` and read each day from top to bottom. The room columns are `Main stage`, `Room 1`, `Room 2`, and `Room 3`. Simultaneous sessions appear side by side, and event-wide items span the room columns. Scroll across the timetable on a narrow screen to see more rooms.
+2. In a fresh demo, the poster slot is in `Room 3` on September 16, 2027, from 18:00 to 19:00 UTC. It has two booked posters and two open spots. Select the poster count to see the individual booked posters.
+3. Save a session with its bookmark button and open `My agenda` to see saved sessions and proposals. Both `Programme` and `My agenda` display their scheduled days in order on one page.
 
 ### Grab a talk slot
 
@@ -55,31 +69,25 @@ The app saves changes in this browser. Use the reset instructions below, then re
 
 `Peer review after publication` and `Funding based on scientific work` share three interested people in the seeded data. Moving the talk clears the overlap with the funding panel. The Friday slot shows its own audience clash with `How fields make progress`. The owner can move a booking while booking is open.
 
-### Share your availability
+### Open an edition and plan an afternoon
 
-1. Open `Availability` and use `My availability` to edit your personal calendar. The week arrows browse any week. Use `Go to date` to jump ahead or `This week` to return to the current week.
-2. Click or tap a 15-minute block to toggle your availability. Drag with a mouse or use `Select a range` and choose its endpoints. Available times form continuous green ranges. Changes save automatically and follow your profile across conferences.
-3. Select `Conference heatmap` to see aggregate availability for people participating in the selected conference, during its proposed times. Select a time to inspect the counts. Guests can open the heatmap directly.
-4. The calendar and programme start in UTC. If your device uses a different time zone, use `Time zone` to switch to it or back to UTC. Saved times stay the same when you switch views.
+1. Use `Switch forum` to choose Community Data Roundtable. Use `Demo profile` to choose Asha Raman, then open `Organizer`. `Plan an edition` and `Create edition` open a new edition at any waiting count. `Proposal target` controls when the backlog prompts you to plan. For the short walkthrough, use the seeded Gathering edition from `Choose edition`.
+2. Review its two candidate date periods and the response counts. To add another period, select `Propose a date period` and enter a name and inclusive first and last UTC dates. Use `Propose a time window` to propose exact hours. When you are ready to lay out the programme, select `Start planning`.
+3. Use `Add programme item` three times for `Mid-January` on January 14, 2027. Add an opening at 12:45–13:00 UTC, a panel slot in `Roundtable Room` at 13:00–13:30 UTC, and a conclusion at 13:30–13:45 UTC. Select `Add to draft` after each item. `Use this time` in the organizer heatmap prefills a draft item when you select a proposed quarter. Propose a window first if you want to schedule one of the nearby times.
+4. Select `Publish slots and open booking`. Switch to Rafael Ortiz and open `Programme` to book `What does ongoing consent look like?` into the new panel slot.
 
-### Plan an afternoon
-
-1. Use `Switch event` to choose Community Data Roundtable. Use `Demo profile` to choose Asha Raman, then open `Organizer`.
-2. Select `Propose a window`, enter the start and end in UTC on 15-minute boundaries, save it, and select `Start planning`. Programme editing also uses UTC.
-3. Add a room with `Add room`. Use `Add programme item` to add an opening, slots, and a conclusion, then choose `Add to draft` for each item. You can also select a time in the weekly heatmap and choose `Use this time` to prefill a draft item.
-4. Select `Publish slots and open booking`.
-
-Participants can keep proposing sessions as the organizer moves through Planning, Booking, and Extension. Organizers can add parallel slots when rooms and audience allow it. A poster hall can host several posters in one slot. After booking, map venue destinations and save a meeting link, then select `Open conference` to enter Live. Participants can keep editing their personal calendar and discussing sessions after the programme goes live.
+New editions start with their own schedule and an empty enrollment list. Authors can keep proposing sessions in the forum as editions progress. Organizers can add parallel slots in separate rooms, and a poster hall can host several posters in one slot. After booking, map venue destinations and save a meeting link, then select `Open conference` to enter Live. Participants can keep editing their personal calendar and discussing proposals after an edition goes live.
 
 ## Demo data and reset
 
-The demo uses local browser storage. It stores the conference snapshot under `open-online-forum.conferences.v1` and the selected identity under `open-online-forum.identity.v1`. The snapshot contains the events, profiles, personal availability calendars, proposals, programme items, bookings, room mappings, and meeting links. The identity key contains the selected profile ID or `null` for guest mode.
+The demo uses local browser storage. It stores forums, editions, proposals, personal availability, and programme details under `open-online-forum.conferences.v1`. It stores the selected identity under `open-online-forum.identity.v1`. The browser keeps previously saved edition dates and bookings. The January and February sample periods and extra waiting proposals appear when the demo starts with fresh storage.
 
 To reset only this demo, open DevTools on `http://localhost:5173` and run the following in the Console.
 
 ```js
 localStorage.removeItem('open-online-forum.conferences.v1')
 localStorage.removeItem('open-online-forum.identity.v1')
+localStorage.removeItem('open-online-forum.display-time-zone')
 location.reload()
 ```
 

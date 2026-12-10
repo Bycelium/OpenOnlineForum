@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { applyCommand, applyForumCommand, audienceForSlot, availabilityForInterval, availabilityParticipants, bookingProblem } from '../src/core/actions.ts'
-import type { EventCommand, ForumData, ForumEvent, Format, Interval, Round, Session, Slot } from '../src/core/model.ts'
-import { checkInterval, overlaps, parseUtcDateTime, resolveWallTime, wallTime } from '../src/core/time.ts'
+import { forumsFromEvents, waitingProposals } from '../src/core/forumPlanning.ts'
+import type { EventCommand, ForumCommand, ForumData, ForumEvent, Format, Interval, Round, Session, Slot } from '../src/core/model.ts'
+import { checkInterval, overlaps, parseUtcDateRange, parseUtcDateTime, resolveWallTime, wallTime } from '../src/core/time.ts'
 import { seed } from '../src/data/seed.ts'
 
 const instant = (time: string, day = '14') => `2026-11-${day}T${time}:00.000Z`
@@ -24,7 +25,7 @@ function gathering(): ForumEvent {
     id: 'forum', title: 'Forum', description: '', organizerIds: ['organizer'],
     meetingUrl: '', phase: 'gathering',
     windows: [{ id: 'saturday', label: 'Saturday', ...range('14:00', '18:00') }],
-    availabilityRespondents: [], sessions: [session('a', 'amy'), session('b', 'ben'), session('c', 'clara')],
+    availabilityRespondents: [], sessionIds: ['a', 'b', 'c'], sessions: [session('a', 'amy'), session('b', 'ben'), session('c', 'clara')],
     rooms: [
       { id: 'main', name: 'Main', kind: 'room', formats: ['talk', 'panel'], destination: '' },
       { id: 'east', name: 'East', kind: 'room', formats: ['talk'], destination: '' },
@@ -40,34 +41,106 @@ function booking(): ForumEvent {
   return organize(draft, { type: 'publish' })
 }
 
+test('inclusive UTC dates cover a whole period while programme items keep exact times', () => {
+  assert.deepEqual(parseUtcDateRange('2028-02-29', '2028-02-29'), {
+    start: '2028-02-29T00:00:00.000Z', end: '2028-03-01T00:00:00.000Z',
+  })
+  assert.equal(parseUtcDateRange('2027-02-29', '2027-03-01'), null)
+  assert.equal(parseUtcDateRange('2027-01-18', '2027-01-11'), null)
+  const period = { id: 'dates', label: 'Mid-November', dateOnly: true as const,
+    ...parseUtcDateRange('2026-11-12', '2026-11-14')! }
+  const withPeriod = organize(gathering(), { type: 'window', window: period })
+  assert.deepEqual(withPeriod.windows.at(-1), period)
+  assert.throws(() => organize(withPeriod, { type: 'window', window: { ...period, end: instant('18:00') } }), /whole UTC dates/)
+
+  const planning = organize(withPeriod, { type: 'begin-planning' })
+  const item = slot('inside-period', 'main', '06:15', '06:30')
+  assert.deepEqual(organize(planning, { type: 'draft', round: { slots: [item], blocks: [] } }).draft.slots, [item])
+  const outside = { ...item, ...range('06:15', '06:30', '15') }
+  assert.throws(() => organize(planning, { type: 'draft', round: { slots: [outside], blocks: [] } }), /window/)
+})
+
 test('participant commands bind ownership, interest and discussion to the current identity', () => {
-  const original = gathering()
-  const submit: EventCommand = { type: 'submit', title: '  Open maps ', description: 'Field notes', format: 'workshop',
+  const original = forumData(gathering())
+  const run = (data: ForumData, actorId: string | null, command: ForumCommand) => applyForumCommand(data, null, actorId, command)
+  const submit: ForumCommand = { type: 'forum-submit', forumId: 'forum-forum', title: '  Open maps ', description: 'Field notes', format: 'workshop',
     speakers: ['amy', 'ben', 'ben'] }
-  assert.throws(() => applyCommand(original, null, submit), /Sign in/)
-  const submitted = applyCommand(original, 'amy', submit)
-  const added = submitted.sessions.at(-1)!
+  assert.throws(() => run(original, null, submit), /Sign in/)
+  const submitted = run(original, 'amy', submit)
+  const added = submitted.forums[0].sessions.at(-1)!
   assert.equal(added.title, 'Open maps')
   assert.equal(added.ownerId, 'amy')
   assert.deepEqual(added.speakers, ['ben'])
-  assert.equal(original.sessions.length, 3)
-  const cmd = { type: 'interest', sessionId: added.id } as const
-  const interested = applyCommand(submitted, 'clara', cmd)
-  assert.deepEqual(interested.sessions.at(-1)!.interested, ['clara'])
-  assert.deepEqual(applyCommand(interested, 'clara', cmd).sessions.at(-1)!.interested, [])
-  const discussed = applyCommand(interested, 'ben', { type: 'comment', sessionId: added.id, text: '   Count me in   ' })
-  assert.equal(discussed.sessions.at(-1)!.comments[0].personId, 'ben')
-  assert.equal(discussed.sessions.at(-1)!.comments[0].text, 'Count me in')
-  assert.throws(() => applyCommand(original, 'amy', { type: 'begin-planning' }), /organizer/)
-  assert.throws(() => applyCommand(original, 'amy', { type: 'comment', sessionId: 'foreign', text: 'hello' }), /event/)
+  assert.equal(original.forums[0].sessions.length, 3)
+  assert.equal(submitted.events[0].sessions.length, 3)
+  const cmd = { type: 'forum-interest', forumId: 'forum-forum', sessionId: added.id } as const
+  const interested = run(submitted, 'clara', cmd)
+  assert.deepEqual(interested.forums[0].sessions.at(-1)!.interested, ['clara'])
+  assert.deepEqual(run(interested, 'clara', cmd).forums[0].sessions.at(-1)!.interested, [])
+  const discussed = run(interested, 'ben', { type: 'forum-comment', forumId: 'forum-forum', sessionId: added.id, text: '   Count me in   ' })
+  assert.equal(discussed.forums[0].sessions.at(-1)!.comments[0].personId, 'ben')
+  assert.equal(discussed.forums[0].sessions.at(-1)!.comments[0].text, 'Count me in')
+  assert.throws(() => applyCommand(original.events[0], 'amy', { type: 'begin-planning' }), /organizer/)
+  assert.throws(() => run(original, 'amy', { type: 'forum-comment', forumId: 'forum-forum', sessionId: 'foreign', text: 'hello' }), /forum/)
 })
 
 function forumData(...events: ForumEvent[]): ForumData {
-  return {
+  return forumsFromEvents({
     events, availability: [],
     profiles: ['amy', 'ben', 'clara', 'dia', 'organizer'].map(id => ({ id, name: id, handle: `${id}.test` })),
-  }
+  })
 }
+
+test('forum organizers start independent editions manually, and owners opt in from the permanent backlog', () => {
+  const original = forumData(booking(), { ...gathering(), id: 'other' })
+  const target = { type: 'set-session-target', forumId: 'forum-forum', target: 1 } as const
+  const create = { type: 'create-edition', forumId: 'forum-forum', id: 'next', title: 'Next edition' } as const
+  assert.throws(() => applyForumCommand(original, null, 'amy', target), /organizer/)
+  assert.throws(() => applyForumCommand(original, null, 'amy', create), /organizer/)
+  assert.throws(() => applyForumCommand(original, null, 'organizer', { ...target, target: 1.5 }), /whole number/)
+  assert.equal(waitingProposals(original.forums[0], original.events).length, 0)
+  assert.deepEqual(applyForumCommand(original, null, 'organizer', create).forums[0].editionIds, ['forum', 'next'])
+
+  const configured = applyForumCommand(original, null, 'organizer', target)
+  const submitted = applyForumCommand(configured, null, 'amy', {
+    type: 'forum-submit', forumId: 'forum-forum', title: 'A waiting proposal', description: 'Field notes', format: 'panel', speakers: [],
+  })
+  const [forum] = submitted.forums
+  assert.equal(waitingProposals(forum, submitted.events).length, forum.sessionTarget)
+  assert.deepEqual(forum.editionIds, ['forum'])
+  const next = applyForumCommand(submitted, null, 'organizer', create)
+  assert.deepEqual(next.forums[0].editionIds, ['forum', 'next'])
+  assert.deepEqual(next.events[0], original.events[0])
+  assert.deepEqual(next.events[1], original.events[1])
+  const edition = next.events[2]
+  assert.equal(edition.phase, 'gathering')
+  assert.deepEqual([edition.windows, edition.rooms, edition.bookings, edition.sessions], [[], [], [], []])
+  assert.deepEqual(edition.published, { slots: [], blocks: [] })
+  const waiting = waitingProposals(next.forums[0], next.events)[0]
+  const enroll = { type: 'enroll-session', forumId: forum.id, editionId: edition.id, sessionId: waiting.id } as const
+  assert.throws(() => applyForumCommand(next, null, 'organizer', enroll), /owner/)
+  assert.throws(() => applyForumCommand(next, null, 'amy', { ...enroll, editionId: 'other' }), /edition of this forum/)
+
+  const enrolled = applyForumCommand(next, null, 'amy', enroll)
+  assert.deepEqual(enrolled.events[2].sessionIds, [waiting.id])
+  assert.deepEqual(waitingProposals(enrolled.forums[0], enrolled.events), [])
+  assert.equal(enrolled.events[2].bookings.length, 0)
+  assert.throws(() => applyForumCommand(enrolled, null, 'amy', enroll), /already/)
+  const reused = applyForumCommand(enrolled, null, 'amy', { ...enroll, sessionId: 'a' })
+  const edited = applyForumCommand(reused, null, 'ben', { type: 'forum-comment', forumId: forum.id, sessionId: 'a', text: 'Proposal history' })
+  assert.equal(edited.forums[0].sessions.find(item => item.id === 'a')?.comments.length, 1)
+  assert.equal(edited.events[0].sessions.find(item => item.id === 'a')?.comments.length, 1)
+  assert.equal(edited.events[2].sessions.find(item => item.id === 'a')?.comments.length, 1)
+  assert.equal(edited.events[1].sessions.find(item => item.id === 'a')?.comments.length, 0)
+  const booked = applyForumCommand(edited, 'forum', 'amy', { type: 'book', sessionId: 'a', slotId: 'first' })
+  assert.deepEqual(booked.events[0].bookings, [{ sessionId: 'a', slotId: 'first' }])
+  assert.deepEqual(booked.events[2].bookings, [])
+
+  const noEditions = { ...original, events: [], forums: [{ ...forum, editionIds: [] }] }
+  const first = applyForumCommand(noEditions, null, 'organizer', { ...create, id: 'first-edition' })
+  assert.deepEqual(first.forums[0].editionIds, ['first-edition'])
+  assert.equal(first.events[0].sessions.length, 0)
+})
 
 test('personal availability distinguishes full, partial, unavailable and unknown across midnight', () => {
   const event = gathering()
@@ -124,10 +197,11 @@ test('conferences count only their own cohorts against shared availability, incl
   }
   const period = range('15:00', '15:15')
   const command = { type: 'edit-availability' as const, available: true, ranges: [period] }
-  const edited = applyForumCommand(forumData(live, other), live.id, 'amy', command)
+  const initial = forumData(live, other)
+  const edited = applyForumCommand(initial, live.id, 'amy', command)
   const updated = applyForumCommand(edited, live.id, 'dia', command)
-  assert.deepEqual(updated.events[0], { ...live, availabilityRespondents: ['amy', 'dia'] })
-  assert.deepEqual(updated.events[1], other)
+  assert.deepEqual(updated.events[0], { ...initial.events[0], availabilityRespondents: ['amy', 'dia'] })
+  assert.deepEqual(updated.events[1], initial.events[1])
   assert.deepEqual(availabilityParticipants(other).sort(), ['amy', 'commenter', 'listener', 'organizer', 'owner', 'respondent'])
   assert.equal(availabilityForInterval(updated.availability, period, availabilityParticipants(live)).full, 1)
   assert.deepEqual(availabilityForInterval(updated.availability, period, availabilityParticipants(other)), {
@@ -236,7 +310,7 @@ test('poster capacity counts claims and shared audience is unique across paralle
   for (const id of ['dan', 'eve']) event = applyCommand(event, id, { type: 'book', sessionId: id, slotId: 'posters' })
   assert.match(bookingProblem(event, 'fay', 'fay', 'posters')!, /full/)
   for (const [id, people] of [['a', ['kim','lee']], ['dan', ['kim']], ['eve', ['kim','lee']]] as const) {
-    for (const person of people) event = applyCommand(event, person, { type: 'interest', sessionId: id })
+    event.sessions.find(item => item.id === id)!.interested = [...people]
   }
   const result = audienceForSlot(event, [], 'a', 'first')
   assert.equal(result.unknown, 2)
@@ -286,7 +360,7 @@ test('freeze requires the common meeting URL and mapped rooms, then locks progra
   event = organize(event, { type: 'freeze' })
   assert.equal(event.phase, 'live')
   assert.throws(() => organize(event, { type: 'begin-extension' }), /phase/)
-  assert.throws(() => applyCommand(event, 'amy', { type: 'interest', sessionId: 'a' }), /phase/)
+  assert.throws(() => applyForumCommand(forumData(event), null, 'amy', { type: 'forum-interest', forumId: 'forum-forum', sessionId: 'a' }), /closed/)
   assert.match(bookingProblem(event, 'amy', 'a', 'first')!, /closed/)
 })
 
