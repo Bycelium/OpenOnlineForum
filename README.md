@@ -36,7 +36,7 @@ The app saves changes in this browser. Use the reset instructions below, then re
 
 ### Browse sessions and build an agenda
 
-1. Open `Sessions` to see all proposals, including posters, with the newest first. Select a title to open its discussion. A scheduled session's time links to its entry in `Programme`. Proposals without a slot show `Unplanned`.
+1. Open `Sessions` to see all proposals, including posters, with the newest first. Select a title to read the proposal, or select the comment count to go straight to the discussion. A scheduled session's time links to its entry in `Programme`. Proposals without a slot show `Unplanned`.
 2. Save a session with its bookmark button and open `My agenda` to see saved sessions and proposals. Both `Programme` and `My agenda` display their scheduled days in order on one page.
 
 ### Move a talk

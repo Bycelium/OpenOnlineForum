@@ -3,6 +3,7 @@ import { mainRoom } from '../core/actions'
 import { formats } from '../core/model'
 import type { ForumEvent, GlobalBlock, Interval, Profile, Room, Session, Slot } from '../core/model'
 import { conferenceTimeZone, formatDate, formatTime, overlaps, resolveWallTime, wallTime } from '../core/time'
+import { CategoryLabel } from './CategoryLabel'
 import { Icon } from './Icon'
 import type { ForumPanelProps } from './props'
 
@@ -108,17 +109,17 @@ function Schedule({ items, zone, event, actor, profiles, selectSession, toggleIn
             <div className="forum-time-entries">
               {entries.map(item => {
                 const end = !sameEnd && <span>Ends {endOf(item, zone)}</span>
-                if (item.kind === 'block') return <article key={item.block.id} className="forum-schedule-item">
+                if (item.kind === 'block') return <article key={item.block.id} className="forum-schedule-item" data-category={item.block.kind}>
                   <div>
                     <h3>{item.block.title}</h3>
                     <div className="forum-session-meta">
-                      {item.block.kind !== 'break' && <span>{label(item.block.kind)}</span>}
+                      <CategoryLabel category={item.block.kind} />
                       {end}
                     </div>
                   </div>
                   {item.block.kind !== 'break' && <RoomLabel room={plenaryRoom} live={event.phase === 'live'} />}
                 </article>
-                if (item.kind === 'slot') return <article key={item.slot.id} className="forum-schedule-item open-slot">
+                if (item.kind === 'slot') return <article key={item.slot.id} className="forum-schedule-item open-slot" data-category={item.slot.format}>
                   <div>
                     <h3>{item.slot.format === 'poster' ? `${item.open} open poster ${item.open === 1 ? 'spot' : 'spots'}` : `Open ${item.slot.format} slot`}</h3>
                     {end && <div className="forum-session-meta">{end}</div>}
@@ -129,12 +130,12 @@ function Schedule({ items, zone, event, actor, profiles, selectSession, toggleIn
                 const speakers = creditedSpeakers(session, profiles)
                 const interested = Boolean(actor && session.interested.includes(actor.id))
                 return (
-                  <article key={session.id} className="forum-schedule-item" aria-label={session.title}
+                  <article key={session.id} className="forum-schedule-item" data-category={session.format} aria-label={session.title}
                     id={agenda ? undefined : programmeSessionAnchor(event.id, session.id)} tabIndex={agenda ? undefined : -1}>
                     <div>
                       <h3><button type="button" className="forum-session-title" onClick={() => selectSession(session.id)}>{session.title}</button></h3>
                       <div className="forum-session-meta">
-                        <span>{label(session.format)}</span>
+                        <CategoryLabel category={session.format} />
                         {speakers.length > 0 && <span>{speakers.join(', ')}</span>}
                         {end}
                       </div>
@@ -249,7 +250,7 @@ export function Programme({ event, actor, profiles, zone, dispatch, selectSessio
             {savedProposals.map(session => (
               <li key={session.id}>
                 <button type="button" className="forum-session-title" onClick={() => selectSession(session.id)}>{session.title}</button>
-                <div className="forum-session-meta"><span>{label(session.format)}</span><span>{session.interested.length} interested</span></div>
+                <div className="forum-session-meta"><CategoryLabel category={session.format} /><span>{session.interested.length} interested</span></div>
               </li>
             ))}
           </ul>

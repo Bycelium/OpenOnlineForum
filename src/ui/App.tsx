@@ -23,7 +23,7 @@ const pages = {
   sessions: 'Sessions', programme: 'Programme', agenda: 'My agenda', availability: 'Availability', organizer: 'Organizer',
 } as const
 type Page = keyof typeof pages
-type Dialog = { kind: 'profile' | 'submit' } | { kind: 'session'; id: string }
+type Dialog = { kind: 'profile' | 'submit' } | { kind: 'session'; id: string; focus?: 'comments' }
 
 function pageHref(page: Page) {
   return page === 'sessions' ? '#' : `#${page}`
@@ -201,7 +201,7 @@ export default function App() {
 
   const panels = { event, profiles, actor, dispatch, zone }
   const sessionActions = {
-    selectSession: (id: string) => openDialog({ kind: 'session', id }),
+    selectSession: (id: string, focus?: 'comments') => openDialog({ kind: 'session', id, focus }),
     identify: () => openDialog({ kind: 'profile' }),
   }
   const zoneControl = page !== 'organizer' && deviceZone !== conferenceTimeZone ? (
@@ -260,7 +260,7 @@ export default function App() {
         {error && <ForumError error={error} clearError={clearError} />}
         <SessionForm profiles={profiles} actor={actor} dispatch={dispatch} close={closeDialog} />
       </Modal>}
-      {focusedSession && <Modal title={focusedSession.title} close={closeDialog}>
+      {focusedSession && <Modal title={focusedSession.title} close={closeDialog} sessionFocus={dialog?.kind === 'session' ? dialog.focus ?? 'title' : 'title'}>
         {error && <ForumError error={error} clearError={clearError} />}
         <SessionDetails {...panels} session={focusedSession} identify={() => openDialog({ kind: 'profile' })} />
       </Modal>}

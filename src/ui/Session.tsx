@@ -4,24 +4,43 @@ import { audienceForSlot, bookingProblem } from '../core/actions'
 import { formats } from '../core/model'
 import type { Format, Profile, Session } from '../core/model'
 import { formatDate } from '../core/time'
+import { CategoryLabel } from './CategoryLabel'
 import { Icon } from './Icon'
-import { creditedSpeakers, displayTime, label, RoomLabel, timeRange, timeZoneLabel } from './Programme'
+import { displayTime, label, RoomLabel, timeRange, timeZoneLabel } from './Programme'
 import type { ForumPanelProps } from './props'
+import './session-thread.css'
 
-export function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function Modal({ title, close, children, sessionFocus }: {
+  title: string
+  close: () => void
+  children: ReactNode
+  sessionFocus?: 'title' | 'comments'
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   const heading = useId()
   useEffect(() => {
-    ref.current?.showModal()
-  }, [])
+    const dialog = ref.current
+    dialog?.showModal()
+    if (sessionFocus === 'comments') {
+      const comments = dialog?.querySelector<HTMLElement>('[data-session-comments]')
+      comments?.focus({ preventScroll: true })
+      comments?.scrollIntoView({ block: 'start' })
+    }
+  }, [sessionFocus])
+
+  function dismiss() {
+    if (sessionFocus) ref.current?.close()
+    close()
+  }
+
   return (
-    <dialog ref={ref} className="forum-modal" aria-labelledby={heading} onCancel={event => {
+    <dialog ref={ref} className={sessionFocus ? 'forum-modal session-modal' : 'forum-modal'} aria-labelledby={heading} onCancel={event => {
       event.preventDefault()
-      close()
+      dismiss()
     }}>
       <header className="forum-modal-head">
         <h2 id={heading}>{title}</h2>
-        <button className="forum-icon-button" aria-label="Close dialog" type="button" onClick={close}><Icon name="close" /></button>
+        <button className="forum-icon-button" aria-label="Close dialog" type="button" onClick={dismiss}><Icon name="close" /></button>
       </header>
       {children}
     </dialog>
@@ -85,15 +104,15 @@ export function SessionForm({ profiles, actor, dispatch, close }: Pick<ForumPane
   )
 }
 
-function BookingOptions({ event, actor, zone, dispatch, session }: Pick<ForumPanelProps, 'event' | 'actor' | 'zone' | 'dispatch'> & {
+function BookingOptions({ event, actor, zone, dispatch, session, heading }: Pick<ForumPanelProps, 'event' | 'actor' | 'zone' | 'dispatch'> & {
   session: Session
+  heading: string
 }) {
   const [pendingSlot, setPendingSlot] = useState<string | null>(null)
   const activeBooking = event.bookings.find(booking => booking.sessionId === session.id)
   const compatible = event.published.slots
     .filter(slot => slot.format === session.format)
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
-  if (actor?.id !== session.ownerId || (event.phase !== 'booking' && event.phase !== 'extension')) return null
 
   async function book(slotId: string) {
     setPendingSlot(slotId)
@@ -108,21 +127,21 @@ function BookingOptions({ event, actor, zone, dispatch, session }: Pick<ForumPan
   }
 
   return (
-    <section className="forum-modal-section">
-      <h3>{activeBooking ? 'Manage booking' : 'Book a slot'}</h3>
+    <section className="session-thread-booking" aria-labelledby={heading}>
+      <h3 id={heading} tabIndex={-1}>{activeBooking ? 'Manage booking' : 'Book a slot'}</h3>
       <p>Audience estimates use the availability and agendas of people who saved this session.</p>
       {compatible.length > 0 ? (
-        <ul className="forum-booking-list">{compatible.map(slot => {
+        <ul className="session-thread-slots">{compatible.map(slot => {
           const active = activeBooking?.slotId === slot.id
           const room = event.rooms.find(item => item.id === slot.roomId)
           const problem = bookingProblem(event, actor?.id ?? null, session.id, slot.id)
           const metrics = audienceForSlot(event, session.id, slot.id)
           return (
-            <li key={slot.id} className="forum-slot-card">
+            <li key={slot.id}>
               <div>
                 <strong>{formatDate(slot.start, zone)} · {timeRange(slot, zone)} · {timeZoneLabel(zone)}</strong>
                 <small>{room?.name}{active && ' · Current booking'}</small>
-                <dl className="forum-slot-metrics">
+                <dl className="session-thread-metrics">
                   <div><dt>Fully available</dt><dd>{metrics.full}</dd></div>
                   <div><dt>Partially available</dt><dd>{metrics.partial}</dd></div>
                   <div><dt>Unavailable</dt><dd>{metrics.unavailable}</dd></div>
@@ -151,53 +170,83 @@ export function SessionDetails({ event, profiles, actor, zone, dispatch, session
 }) {
   const [comment, setComment] = useState('')
   const [posting, setPosting] = useState(false)
+  const commentId = useId()
+  const discussionHeading = useId()
+  const bookingHeading = useId()
+  const composer = useRef<HTMLTextAreaElement>(null)
   const booking = event.bookings.find(item => item.sessionId === session.id)
   const slot = event.published.slots.find(item => item.id === booking?.slotId)
   const room = event.rooms.find(item => item.id === slot?.roomId)
-  const speakers = creditedSpeakers(session, profiles)
+  const profileName = (id: string) => profiles.find(profile => profile.id === id)?.name ?? id
+  const coPresenters = [...new Set(session.speakers.filter(id => id !== session.ownerId))].map(profileName)
+  const comments = [...session.comments].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+  const commentDate = new Intl.DateTimeFormat('en-GB', { timeZone: zone, day: 'numeric', month: 'short', year: 'numeric' })
+  const canManageBooking = actor?.id === session.ownerId && (event.phase === 'booking' || event.phase === 'extension')
   const interested = Boolean(actor && session.interested.includes(actor.id))
   async function post(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!comment.trim()) return
     setPosting(true)
-    if (await dispatch({ type: 'comment', sessionId: session.id, text: comment })) setComment('')
+    if (await dispatch({ type: 'comment', sessionId: session.id, text: comment })) {
+      setComment('')
+      composer.current?.focus()
+    }
     setPosting(false)
   }
 
   return (
-    <>
-      <div className="forum-session-overview">
-        <span>{label(session.format)}</span>
-        {slot
-          ? <p>{formatDate(slot.start, zone)} · {timeRange(slot, zone)} · {timeZoneLabel(zone)}</p>
-          : <p>Unscheduled</p>}
-        <RoomLabel room={room} live={event.phase === 'live'} />
+    <div className="session-thread">
+      <div className="session-thread-context">
+        <div className="session-thread-schedule">
+          <CategoryLabel category={session.format} />
+          {slot
+            ? <time dateTime={slot.start}>{formatDate(slot.start, zone)} · {timeRange(slot, zone)} · {timeZoneLabel(zone)}</time>
+            : <span>Unplanned</span>}
+          <RoomLabel room={room} live={event.phase === 'live'} />
+        </div>
+        {canManageBooking && <button type="button" className="session-thread-jump"
+          onClick={() => document.getElementById(bookingHeading)?.focus()}>Booking options</button>}
       </div>
-      {speakers.length > 0 && <p className="forum-speaker-names">{speakers.join(', ')}</p>}
-      <p className="forum-description">{session.description}</p>
-      <div className="forum-session-overview">
-        {event.phase !== 'live' ? <button type="button" className="forum-button" aria-pressed={interested} onClick={() => {
-          if (actor) void dispatch({ type: 'interest', sessionId: session.id })
-          else identify()
-        }}>{interested ? 'Saved to my agenda' : 'Add to my agenda'}</button> : interested && <p>Saved to my agenda</p>}
-        <p>{session.interested.length} interested</p>
-      </div>
-      <BookingOptions {...{ event, actor, zone, dispatch, session }} />
-      <section className="forum-modal-section">
-        <h3>Discussion</h3>
-        {session.comments.length > 0 ? <ul className="forum-comment-list">
-          {session.comments.map(item => <li key={item.id}>
-            <strong>{profiles.find(profile => profile.id === item.personId)?.name ?? item.personId}</strong>
-            <time dateTime={item.createdAt}>{formatDate(item.createdAt, zone)} · {displayTime(item.createdAt, zone)}</time>
-            <p>{item.text}</p>
+      <article className="session-thread-proposal" aria-label="Original proposal">
+        <header className="session-post-heading">
+          <strong>{profileName(session.ownerId)}</strong>
+          <span>Original proposal</span>
+        </header>
+        <div className="session-proposal-content">
+          {coPresenters.length > 0 && <p className="session-co-presenters">
+            {coPresenters.length === 1 ? 'Co-presenter' : 'Co-presenters'} · {coPresenters.join(', ')}
+          </p>}
+          <p className="session-post-text">{session.description}</p>
+        </div>
+        <footer className="session-proposal-actions">
+          {event.phase !== 'live' ? <button type="button" className="forum-button" aria-pressed={interested} onClick={() => {
+            if (actor) void dispatch({ type: 'interest', sessionId: session.id })
+            else identify()
+          }}>{interested ? 'Saved to my agenda' : 'Add to my agenda'}</button> : interested && <span>Saved to my agenda</span>}
+          <span>{session.interested.length} interested</span>
+        </footer>
+      </article>
+      <section className="session-thread-discussion" aria-labelledby={discussionHeading}>
+        <h3 id={discussionHeading} tabIndex={-1} data-session-comments>
+          <Icon name="comment" size={17} /> Comments <span>({comments.length})</span>
+        </h3>
+        {comments.length > 0 && <ol className="session-thread-comments">
+          {comments.map(item => <li key={item.id}>
+            <header className="session-comment-heading">
+              <strong>{profileName(item.personId)}</strong>
+              <time dateTime={item.createdAt} title={timeZoneLabel(zone)}>{commentDate.format(new Date(item.createdAt))} · {displayTime(item.createdAt, zone)}</time>
+            </header>
+            <p className="session-post-text">{item.text}</p>
           </li>)}
-        </ul> : null}
-        {actor ? <form className="forum-comment-form" onSubmit={post}>
-          <label className="forum-sr-only" htmlFor="forum-discussion">Your comment</label>
-          <textarea id="forum-discussion" placeholder="Add a comment" rows={2} value={comment} required maxLength={2000} onChange={change => setComment(change.currentTarget.value)} />
-          <button className="forum-button" disabled={posting || !comment.trim()}>Post comment</button>
-        </form> : <p>Choose a profile to join the discussion.</p>}
+        </ol>}
+        {actor ? <form className="session-thread-composer" onSubmit={post}>
+          <label htmlFor={commentId}>Add a comment</label>
+          <textarea ref={composer} id={commentId} rows={3} value={comment} readOnly={posting} required maxLength={2000}
+            onChange={change => setComment(change.currentTarget.value)} />
+          <button className="forum-button primary" disabled={posting || !comment.trim()}>Post comment</button>
+        </form> : <p className="session-thread-note">Choose a profile to join the discussion.</p>}
       </section>
-    </>
+      {canManageBooking && <BookingOptions {...{ event, actor, zone, dispatch, session }} heading={bookingHeading} />}
+    </div>
   )
 }
