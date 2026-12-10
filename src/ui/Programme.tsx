@@ -97,10 +97,9 @@ function Schedule({ day, zone, event, actor, profiles, selectSession, toggleInte
       <div className="forum-schedule" style={style}>
         {rooms.length > 0 && <div className="forum-schedule-heading forum-time" style={{ gridArea: '1 / 1' }} aria-hidden="true">Time</div>}
         {rooms.map((id, index) => {
-          const room = event.rooms.find(candidate => candidate.id === id) ?? { name: id, destination: '' }
+          const name = event.rooms.find(room => room.id === id)?.name ?? id
           return <div key={id} id={`programme-room-${day.date}-${index}`} className="forum-schedule-heading" style={{ gridArea: `1 / ${index + 2}` }}>
-            {room.name}
-            {live && room.destination && <span>{room.destination}</span>}
+            {name}
           </div>
         })}
         {timeLabels.map((instant, index) => (
@@ -131,12 +130,13 @@ function Schedule({ day, zone, event, actor, profiles, selectSession, toggleInte
           )
 
           const column = rooms.indexOf(item.roomId)
+          const destination = live && event.rooms.find(room => room.id === item.roomId)?.destination
           const timeId = `programme-time-${day.date}-${encodeURIComponent(key)}`
           const context = `programme-room-${day.date}-${column} ${timeId}`
           return (
             <div key={key} className="forum-schedule-item forum-schedule-slot" data-category={item.format}
               style={{ gridRow: row, gridColumn: column + 2 }}>
-              <div id={timeId} className="forum-slot-time">{timing}</div>
+              <div id={timeId} className="forum-slot-time">{timing}{destination && ` · ${destination}`}</div>
               {item.sessions.map(session => {
                 const speakers = creditedSpeakers(session, profiles)
                 const interested = Boolean(actor && session.interested.includes(actor.id))

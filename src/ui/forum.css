@@ -323,14 +323,6 @@ textarea { resize: vertical; }
   overflow-wrap: anywhere;
 }
 
-.forum-schedule-heading > span {
-  display: block;
-  margin-block-start: .12rem;
-  color: var(--muted);
-  font-size: .75rem;
-  font-weight: 450;
-}
-
 .forum-time {
   position: sticky;
   z-index: 2;
