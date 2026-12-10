@@ -1,13 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useForum } from '../app/useForum'
 import type { ForumEvent, Phase, Profile } from '../core/model'
 import { conferenceTimeZone } from '../core/time'
 import { Availability } from './Availability'
 import { Organizer } from './Organizer'
-import { Programme, timeZoneLabel } from './Programme'
+import { Programme, programmeSessionAnchor, timeZoneLabel } from './Programme'
 import { Icon } from './Icon'
 import { Modal, ProfileForm, SessionDetails, SessionForm } from './Session'
+import { SessionDirectory } from './SessionDirectory'
 import './forum.css'
 
 const phaseLabels: Record<Phase, string> = {
@@ -18,9 +19,31 @@ const phaseLabels: Record<Phase, string> = {
   live: 'Live programme',
 }
 
-const pages = ['Programme', 'Availability', 'Organizer'] as const
-type Page = typeof pages[number]
+const pages = {
+  sessions: 'Sessions', programme: 'Programme', agenda: 'My agenda', availability: 'Availability', organizer: 'Organizer',
+} as const
+type Page = keyof typeof pages
 type Dialog = { kind: 'profile' | 'submit' } | { kind: 'session'; id: string }
+
+function pageHref(page: Page) {
+  return page === 'sessions' ? '#' : `#${page}`
+}
+
+function readRoute() {
+  const url = new URL(location.href)
+  const [path, event, session] = url.hash.slice(1).split('/')
+  const page: Page = Object.hasOwn(pages, path) ? path as Page : 'sessions'
+  const target = page === 'programme' && event && session
+  return {
+    page,
+    eventId: target ? decodeRoutePart(event) : url.searchParams.get('event'),
+    sessionId: target ? decodeRoutePart(session) : null,
+  }
+}
+
+function decodeRoutePart(part: string) {
+  try { return decodeURIComponent(part) } catch { return null }
+}
 
 function closePicker(button: HTMLButtonElement) {
   const picker = button.closest('details')
@@ -126,13 +149,14 @@ function ForumError({ error, clearError }: { error: string; clearError: () => vo
 }
 
 export default function App() {
-  const { event, events, profiles, actor, selectEvent, signIn, signOut, createProfile, dispatch, error, clearError } = useForum()
-  const [page, setPage] = useState<Page>('Programme')
+  const [route, setRoute] = useState(readRoute)
+  const { page, eventId, sessionId } = route
+  const { event, events, profiles, actor, signIn, signOut, createProfile, dispatch, error, clearError } = useForum(eventId)
   const [personalTime, setPersonalTime] = useState(false)
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const deviceZone = ['Etc/UTC', 'Etc/GMT', 'GMT'].includes(browserZone) ? conferenceTimeZone : browserZone
-  const zone = page !== 'Organizer' && personalTime ? deviceZone : conferenceTimeZone
+  const zone = page !== 'organizer' && personalTime ? deviceZone : conferenceTimeZone
   const focusedSession = dialog?.kind === 'session' ? event.sessions.find(session => session.id === dialog.id) : null
 
   function openDialog(next: Dialog) {
@@ -145,8 +169,42 @@ export default function App() {
     setDialog(null)
   }
 
+  function selectEvent(id: string) {
+    const url = new URL(location.href)
+    url.searchParams.set('event', id)
+    url.hash = ''
+    if (url.href !== location.href) history.pushState(null, '', url)
+    setRoute(readRoute())
+    closeDialog()
+  }
+
+  useEffect(() => {
+    function followHistory() {
+      setRoute(readRoute())
+      setDialog(null)
+    }
+    window.addEventListener('hashchange', followHistory)
+    window.addEventListener('popstate', followHistory)
+    return () => {
+      window.removeEventListener('hashchange', followHistory)
+      window.removeEventListener('popstate', followHistory)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!sessionId || eventId !== event.id) return
+    const url = new URL(location.href)
+    if (url.searchParams.get('event') === event.id) return
+    url.searchParams.set('event', event.id)
+    history.replaceState(history.state, '', url)
+  }, [event.id, eventId, sessionId])
+
   const panels = { event, profiles, actor, dispatch, zone }
-  const zoneControl = page !== 'Organizer' && deviceZone !== conferenceTimeZone ? (
+  const sessionActions = {
+    selectSession: (id: string) => openDialog({ kind: 'session', id }),
+    identify: () => openDialog({ kind: 'profile' }),
+  }
+  const zoneControl = page !== 'organizer' && deviceZone !== conferenceTimeZone ? (
     <label className="forum-timezone-control">
       <span className="forum-sr-only">Time zone</span>
       <select value={personalTime ? 'personal' : 'utc'} onChange={change => setPersonalTime(change.currentTarget.value === 'personal')}>
@@ -166,8 +224,6 @@ export default function App() {
               {events.map(item => <button key={item.id} type="button" aria-current={item.id === event.id ? 'true' : undefined} onClick={change => {
                 closePicker(change.currentTarget)
                 selectEvent(item.id)
-                setPage('Programme')
-                closeDialog()
               }}>
                 {item.title}
                 {item.id === event.id && <Icon name="check" size={16} />}
@@ -180,24 +236,20 @@ export default function App() {
       <div className="forum-wrap">
         <EventHeading event={event} zone={zone} zoneControl={zoneControl} />
         <nav className="forum-nav" aria-label="Event pages">
-          {pages.map(name => (
-            <button key={name} type="button" aria-current={page === name ? 'page' : undefined} onClick={() => {
-              setPage(name)
-              clearError()
-            }}>{name}</button>
+          {(Object.keys(pages) as Page[]).map(name => (
+            <a key={name} href={pageHref(name)} aria-current={page === name ? 'page' : undefined} onClick={clearError}>{pages[name]}</a>
           ))}
         </nav>
         <main className="forum-main">
           {error && !dialog && <ForumError error={error} clearError={clearError} />}
-          {page === 'Programme' && <Programme
-            key={event.id}
-            {...panels}
-            selectSession={id => openDialog({ kind: 'session', id })}
+          {page === 'sessions' && <SessionDirectory key={event.id} {...panels} {...sessionActions}
             submit={() => openDialog({ kind: actor ? 'submit' : 'profile' })}
-            identify={() => openDialog({ kind: 'profile' })}
+            programmeHref={id => `#${programmeSessionAnchor(event.id, id)}`}
           />}
-          {page === 'Availability' && <Availability key={event.id} {...panels} />}
-          {page === 'Organizer' && <Organizer key={event.id} {...{ event, profiles, actor, dispatch }} />}
+          {page === 'programme' && <Programme key={JSON.stringify([event.id, sessionId])} {...panels} {...sessionActions} focusSession={sessionId} />}
+          {page === 'agenda' && <Programme key={`${event.id}-agenda`} {...panels} {...sessionActions} agenda />}
+          {page === 'availability' && <Availability key={event.id} {...panels} />}
+          {page === 'organizer' && <Organizer key={event.id} {...{ event, profiles, actor, dispatch }} />}
         </main>
       </div>
       {dialog?.kind === 'profile' && <Modal title="Create a local identity" close={closeDialog}>

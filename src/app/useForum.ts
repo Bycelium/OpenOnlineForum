@@ -14,13 +14,12 @@ function describe(error: unknown) {
   return error instanceof Error ? error.message : 'The change could not be saved.'
 }
 
-export function useForum() {
+export function useForum(eventId: string | null) {
   const services = useContext(ForumContext)
   if (!services) throw new Error('Forum services are missing.')
   const { conferences, identity } = services
   const [data, setData] = useState(() => conferences.read())
   const [actorId, setActorId] = useState(() => identity.current())
-  const [eventId, setEventId] = useState(() => new URL(location.href).searchParams.get('event'))
   const [error, setError] = useState('')
   const event = data.events.find(item => item.id === eventId) ?? data.events[0]
   const actor = data.profiles.find(profile => profile.id === actorId) ?? null
@@ -37,15 +36,6 @@ export function useForum() {
     window.addEventListener('storage', refresh)
     return () => window.removeEventListener('storage', refresh)
   }, [conferences, identity])
-
-  function selectEvent(id: string) {
-    if (!data.events.some(item => item.id === id)) return
-    const url = new URL(location.href)
-    url.searchParams.set('event', id)
-    history.replaceState(null, '', url)
-    setError('')
-    setEventId(id)
-  }
 
   function selectActor(id: string | null) {
     try {
@@ -102,7 +92,7 @@ export function useForum() {
   }
 
   return {
-    event, events: data.events, profiles: data.profiles, actor, dispatch, createProfile, selectEvent,
+    event, events: data.events, profiles: data.profiles, actor, dispatch, createProfile,
     signIn: (id: string) => selectActor(id), signOut: () => selectActor(null),
     error, clearError: () => setError(''),
   }

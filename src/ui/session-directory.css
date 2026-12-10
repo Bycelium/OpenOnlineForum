@@ -1,0 +1,71 @@
+.session-directory-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem 1rem;
+  margin-block-end: .85rem;
+}
+
+.session-directory-filters { min-width: 0; }
+
+.session-directory-list {
+  padding: 0;
+  margin: 0;
+  border-block-start: 1px solid var(--control-line);
+  list-style: none;
+}
+
+.session-directory-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(11rem, 15.5rem) auto;
+  align-items: start;
+  gap: .35rem 1rem;
+  padding-block: .8rem;
+  border-block-end: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.session-directory-main h2 { font-size: 1rem; }
+
+.session-directory-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-block-start: .27rem;
+  color: var(--muted);
+  font-size: .84rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.session-directory-details,
+.session-directory-position {
+  display: grid;
+  justify-items: start;
+  gap: .15rem;
+}
+
+.session-directory-details { font-size: .84rem; }
+.session-directory-position a { font-variant-numeric: tabular-nums; }
+.session-directory-unplanned { color: var(--muted); }
+
+.session-directory-activity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .1rem .7rem;
+  color: var(--muted);
+  font-size: .78rem;
+}
+
+.session-directory-bookmark { margin: -.4rem 0 0; }
+
+@media (max-width: 38rem) {
+  .session-directory-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: .45rem;
+  }
+
+  .session-directory-main { grid-column: 1; }
+  .session-directory-details { grid-column: 1 / -1; }
+  .session-directory-bookmark { grid-column: 2; grid-row: 1; }
+}
