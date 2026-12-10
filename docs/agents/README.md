@@ -6,7 +6,7 @@ The browser starts at `index.html`, which mounts `src/main.tsx` into `#root`.
 
 `src/main.tsx` wires the seed data to `BrowserConferenceRepository` and `BrowserIdentityProvider`, then provides them through `ForumContext`. `src/app/useForum.ts` selects the event and actor, persists commands, and turns errors into UI messages.
 
-The user-facing shell lives in `src/ui/App.tsx`. Its three panels are `src/ui/Programme.tsx`, `src/ui/Availability.tsx`, and `src/ui/Organizer.tsx`. Session dialogs and profile creation live in `src/ui/Session.tsx`.
+The user-facing shell and browser navigation live in `src/ui/App.tsx`. `src/ui/SessionDirectory.tsx` lists proposals and links scheduled sessions to their exact `Programme` entries. `src/ui/Programme.tsx` renders the chronological Programme and My agenda views. `src/ui/Availability.tsx` and `src/ui/Organizer.tsx` render the remaining panels. Session dialogs and profile creation live in `src/ui/Session.tsx`.
 
 Domain rules belong in `src/core/actions.ts`. Shared types live in `src/core/model.ts`. Wall-clock conversion, quarter-hour validation, interval containment, and overlap checks live in `src/core/time.ts`. Seed scenarios are in `src/data/seed.ts`. Browser and in-memory adapters are in `src/data/repository.ts`.
 
@@ -26,9 +26,9 @@ Organizing commands also require the current profile to appear in the event's `o
 
 All events use UTC as their schedule reference. Stored times are instants with an explicit `Z` or numeric offset. Organizer date fields use UTC, and valid intervals start and end on 15-minute boundaries and must have a positive duration. Existing saved instants keep their original timing.
 
-The Programme and Availability panels and participant dialogs display UTC by default. A participant can switch to the browser's local timezone when it differs from UTC. The display choice leaves stored instants and validation intact. Use the shared conversion and formatting functions in `src/core/time.ts` for clock times and dates.
+Sessions, Programme, My agenda, Availability, and participant dialogs display UTC by default. A participant can switch to the browser's local timezone when it differs from UTC. The display choice leaves stored instants and validation intact. Use the shared conversion and formatting functions in `src/core/time.ts` for clock times and dates.
 
-The Availability calendar groups proposed windows by display date using `src/ui/availabilityTime.ts`. `src/ui/AvailabilityVote.tsx` sends quarter-hour additions and removals through the `vote` command. The command applies each edit to the participant's latest stored ranges, preserving quarters outside the edit and combining adjacent ranges. The grid distinguishes repeated clock times by UTC offset.
+Participant Availability and the Organizer heatmap use the shared weekly grid in `src/ui/AvailabilityWeekCalendar.tsx`. `src/ui/availabilityTime.ts` places proposed quarters by display date, distinguishes repeated clock times, and computes response counts for each quarter. Participants and guests can inspect the aggregate response counts. Organizers in Planning or Extension can use a quarter from the UTC heatmap to prefill an item for a proposed window. `src/ui/AvailabilityVote.tsx` sends quarter-hour additions and removals through the `vote` command. The command applies the edits to the participant's latest stored ranges across the affected windows, preserves quarters outside the edits, and combines adjacent ranges.
 
 ## Adapters, permissions, and local limits
 

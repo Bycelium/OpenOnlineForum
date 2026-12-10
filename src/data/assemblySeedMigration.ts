@@ -4,6 +4,7 @@ import type { ForumEvent, GlobalBlock } from '../core/model.ts'
 const originalAssembly = {
   title: 'Open Science Assembly',
   description: 'A working meeting on reproducible research, shared infrastructure, and the communities that sustain them.',
+  meetingUrl: '',
   sessions: [
     {
       id: 'public-research', title: 'Research that others can run',
@@ -47,13 +48,14 @@ function refreshText(saved: TitleAndDescription, original: TitleAndDescription, 
   if (saved.description === original.description) saved.description = current.description
 }
 
-// Refresh only the original demo text. The saved programme and participant data can evolve independently.
-export function refreshAssemblyCopy(saved: ForumEvent[], seed: ForumEvent[]): void {
+// Update saved Assembly defaults that still match the original seed.
+export function refreshAssemblyDefaults(saved: ForumEvent[], seed: ForumEvent[]): void {
   const assembly = saved.find(event => event.id === 'assembly')
   const current = seed.find(event => event.id === 'assembly')
   if (!assembly || !current) return
 
   refreshText(assembly, originalAssembly, current)
+  if (assembly.meetingUrl === originalAssembly.meetingUrl) assembly.meetingUrl = current.meetingUrl
   for (const original of originalAssembly.sessions) {
     const session = assembly.sessions.find(item => item.id === original.id)
     const replacement = current.sessions.find(item => item.id === original.id)

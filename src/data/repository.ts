@@ -1,6 +1,6 @@
 import { formats } from '../core/model.ts'
 import type { ForumEvent, Profile } from '../core/model.ts'
-import { refreshAssemblyCopy } from './assemblyCopyMigration.ts'
+import { refreshAssemblyDefaults } from './assemblySeedMigration.ts'
 
 export type ForumData = { events: ForumEvent[]; profiles: Profile[] }
 type Change = (data: ForumData) => ForumData
@@ -96,7 +96,7 @@ export class BrowserConferenceRepository implements ConferenceRepository {
       throw new Error('Saved conference data has an unreadable structure.')
     const saved = value as ForumData
     for (const event of saved.events) delete (event as ForumEvent & { timezone?: unknown }).timezone
-    refreshAssemblyCopy(saved.events, this.seed.events)
+    refreshAssemblyDefaults(saved.events, this.seed.events)
     return saved
   }
 

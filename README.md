@@ -2,9 +2,11 @@
 
 Open Online Forum is a browser demo for building a scientific conference together. Participants propose talks, panels, workshops, and posters. They mark the proposed times they can attend, save sessions to a personal agenda, discuss proposals, and book their own sessions into published slots. An organizer turns the responses into a programme, maps rooms to a venue, and opens the shared meeting link when the plan is ready.
 
-The demo opens on the Forum for Aligned Scientific Incentives, a two-day example in Booking. The programme asks how to hold published work accountable through peer review, how to tell whether a field has made progress, and how researchers can earn funding through their scientific work. The demo’s people, dates, and sessions are illustrative. The invitation welcomes experiments already underway, ideas to try, and people who want to listen or discuss. See the [original forum invitation](https://www.linkedin.com/posts/mathis-federico_would-you-be-interested-in-an-online-forum-share-7535611242405646336-jrup/).
+The demo opens on the Sessions list for the Forum for Aligned Scientific Incentives, a two-day example in Booking. The programme asks how to hold published work accountable through peer review, how to tell whether a field has made progress, and how researchers can earn funding through their scientific work. The demo’s people, dates, and sessions are illustrative. The invitation welcomes experiments already underway, ideas to try, and people who want to listen or discuss. See the [original forum invitation](https://www.linkedin.com/posts/mathis-federico_would-you-be-interested-in-an-online-forum-share-7535611242405646336-jrup/).
 
 Community Data Roundtable is a practice event in Gathering for trying the early organizer workflow. Asha Raman is an organizer in both examples. The default local identity is Mira Chen.
+
+The planner is intended for [plan-forum.bycelium.com](https://plan-forum.bycelium.com). The first conference will meet at [forum.bycelium.com](https://forum.bycelium.com) when it opens.
 
 ## Run it locally
 
@@ -32,6 +34,11 @@ The app saves changes in this browser. Use the reset instructions below, then re
 
 ## Try the demo
 
+### Browse sessions and build an agenda
+
+1. Open `Sessions` to see all proposals, including posters, with the newest first. Select a title to open its discussion. A scheduled session's time links to its entry in `Programme`. Proposals without a slot show `Unplanned`.
+2. Save a session with its bookmark button and open `My agenda` to see saved sessions and proposals. Both `Programme` and `My agenda` display their scheduled days in order on one page.
+
 ### Move a talk
 
 1. Keep Forum for Aligned Scientific Incentives selected and use `Demo profile` to choose Mira Chen.
@@ -41,15 +48,15 @@ Mira's talk and `Funding based on scientific work` share three interested people
 
 ### Share your availability
 
-1. Open `Availability` and choose a proposed date on the calendar. Use the month arrows when the event has dates in other months.
-2. Click or tap a 15-minute block to toggle it. With a mouse, drag across consecutive blocks. You can also mark the whole window available or unavailable. Each change saves automatically.
+1. Open `Availability` to see the week's proposed times and the crowd's responses. Use the week arrows to see other proposed weeks. Select `View counts` to inspect responses for a time. Guests can inspect counts directly.
+2. Click or tap a 15-minute block to toggle your availability. Drag with a mouse or use `Select a range` and choose its endpoints. You can also mark the whole window available or unavailable. Each run of your available times has a check mark, and changes save automatically.
 3. The calendar and programme start in UTC. If your device uses a different time zone, use `Time zone` to switch to it or back to UTC. Saved times stay the same when you switch views.
 
 ### Plan an afternoon
 
 1. Use `Switch event` to choose Community Data Roundtable. Use `Demo profile` to choose Asha Raman, then open `Organizer`.
 2. Select `Propose a window`, enter the start and end in UTC on 15-minute boundaries, save it, and select `Start planning`. Programme editing also uses UTC.
-3. Add a room with `Add room`. Use `Add programme item` to add an opening, slots, and a conclusion, then choose `Add to draft` for each item.
+3. Add a room with `Add room`. Use `Add programme item` to add an opening, slots, and a conclusion, then choose `Add to draft` for each item. You can also select a time in the weekly heatmap and choose `Use this time` to prefill a draft item.
 4. Select `Publish slots and open booking`.
 
 Participants can keep proposing sessions and sharing availability as the organizer moves through Planning, Booking, and Extension. Organizers can add parallel slots when rooms and audience allow it. A poster hall can host several posters in one slot. After booking, map venue destinations and save a meeting link, then select `Open conference` to enter Live. Participants can keep discussing sessions after the programme goes live.

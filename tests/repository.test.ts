@@ -140,6 +140,24 @@ test('legacy event timezones leave saved instants and participant changes intact
   assert.equal(new BrowserIdentityProvider(storage, null).current(), 'visitor')
 })
 
+test('the Assembly default meeting link fills an old blank link and leaves other events configurable', async () => {
+  const storage = new TestStorage()
+  const key = 'open-online-forum.conferences.v1'
+  const repo = new BrowserConferenceRepository(storage, demoSeed)
+  const conferenceUrl = 'https://forum.bycelium.com/'
+  assert.equal(repo.read().events.find(event => event.id === 'assembly')?.meetingUrl, conferenceUrl)
+
+  const legacy = structuredClone(demoSeed)
+  legacy.events.find(event => event.id === 'assembly')!.meetingUrl = ''
+  storage.setItem(key, JSON.stringify(legacy))
+  const refreshed = repo.read()
+  assert.equal(refreshed.events.find(event => event.id === 'assembly')?.meetingUrl, conferenceUrl)
+  assert.equal(refreshed.events.find(event => event.id === 'roundtable')?.meetingUrl, '')
+  assert.equal(storage.getItem(key), JSON.stringify(legacy))
+  await repo.update(add('visitor'))
+  assert.deepEqual(JSON.parse(storage.getItem(key)!), add('visitor')(refreshed))
+})
+
 test('unreadable saves raise errors and are preserved when an update fails', async () => {
   const storage = new TestStorage()
   const repo = new BrowserConferenceRepository(storage, seed())

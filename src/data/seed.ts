@@ -105,7 +105,7 @@ const assembly: ForumEvent = {
     { sessionId: 'metadata', slotId: 'poster-first' },
     { sessionId: 'citations', slotId: 'talk-second-day' },
   ],
-  meetingUrl: '',
+  meetingUrl: 'https://forum.bycelium.com/',
 }
 
 const roundtable: ForumEvent = {
