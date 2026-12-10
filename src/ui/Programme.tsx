@@ -1,17 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { mainRoom } from '../core/actions'
 import { formats } from '../core/model'
-import type { ForumEvent, GlobalBlock, Interval, Profile, Room, Session, Slot } from '../core/model'
+import type { Interval, Profile, Room, Session } from '../core/model'
 import { conferenceTimeZone, formatDate, formatTime, overlaps, resolveWallTime, wallTime } from '../core/time'
 import { CategoryLabel } from './CategoryLabel'
 import { Icon } from './Icon'
+import { programmeDays, scheduledItems } from './programmeSchedule'
+import type { ProgrammeDay, ScheduleItem } from './programmeSchedule'
 import type { ForumPanelProps } from './props'
-
-type ScheduleItem = Interval & (
-  | { kind: 'session'; session: Session; slot: Slot; room?: Room }
-  | { kind: 'block'; block: GlobalBlock }
-  | { kind: 'slot'; slot: Slot; room?: Room; open: number }
-)
 
 export function label(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1)
@@ -57,26 +54,6 @@ export function RoomLabel({ room, live }: { room?: Pick<Room, 'name' | 'destinat
   return <span className="forum-room">{room.name}{live && room.destination && ` · ${room.destination}`}</span>
 }
 
-function scheduledItems(event: ForumEvent) {
-  const items: ScheduleItem[] = event.published.blocks.map(block => ({ ...block, kind: 'block', block }))
-  for (const booking of event.bookings) {
-    const slot = event.published.slots.find(item => item.id === booking.slotId)
-    const session = event.sessions.find(item => item.id === booking.sessionId)
-    if (slot && session) items.push({
-      ...slot, kind: 'session', slot, session, room: event.rooms.find(room => room.id === slot.roomId),
-    })
-  }
-  if (event.phase === 'booking' || event.phase === 'extension') {
-    for (const slot of event.published.slots) {
-      const open = slot.capacity - event.bookings.filter(booking => booking.slotId === slot.id).length
-      if (open > 0) items.push({
-        ...slot, kind: 'slot', slot, open, room: event.rooms.find(room => room.id === slot.roomId),
-      })
-    }
-  }
-  return items.sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || Date.parse(a.end) - Date.parse(b.end))
-}
-
 interface ProgrammeProps extends ForumPanelProps {
   selectSession: (id: string) => void
   identify: () => void
@@ -84,65 +61,96 @@ interface ProgrammeProps extends ForumPanelProps {
   focusSession?: string | null
 }
 
-function Schedule({ items, zone, event, actor, profiles, selectSession, toggleInterest, agenda }: Pick<ProgrammeProps, 'zone' | 'event' | 'actor' | 'profiles' | 'selectSession' | 'agenda'> & {
-  items: ScheduleItem[]
+function Schedule({ day, zone, event, actor, profiles, selectSession, toggleInterest, agenda }: Pick<ProgrammeProps, 'zone' | 'event' | 'actor' | 'profiles' | 'selectSession' | 'agenda'> & {
+  day: ProgrammeDay
   toggleInterest: (id: string) => void
 }) {
+  const { rooms, boundaries, entries } = day
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [hasMoreRooms, setHasMoreRooms] = useState(false)
+  const live = event.phase === 'live'
   const plenaryRoom = mainRoom(event) ?? { name: 'Main stage', destination: '' }
-  const groups = new Map<string, ScheduleItem[]>()
-  for (const item of items) {
-    const instant = new Date(item.start).toISOString()
-    const group = groups.get(instant) ?? []
-    group.push(item)
-    groups.set(instant, group)
-  }
+  const timeLabels = boundaries.map(instant => new Date(instant).toISOString())
+  const rowSizes = boundaries.slice(1).map((end, index) => {
+    const quarters = (end - boundaries[index]) / (15 * 60_000)
+    return `minmax(${Math.min(quarters, 4) * .85}rem, auto)`
+  })
+  const style = {
+    '--schedule-rooms': Math.max(rooms.length, 1),
+    gridTemplateRows: ['auto', ...rowSizes, 'auto'].join(' '),
+  } as CSSProperties
+
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current
+    if (!scroller) return
+    const measure = () => setHasMoreRooms(scroller.scrollWidth > scroller.clientWidth)
+    const observer = new ResizeObserver(measure)
+    observer.observe(scroller)
+    measure()
+    return () => observer.disconnect()
+  }, [rooms.length])
+
   return (
-    <div className="forum-schedule">
-      {[...groups].map(([start, entries]) => {
-        const sameEnd = entries.every(entry => Date.parse(entry.end) === Date.parse(entries[0].end))
-        return (
-          <div key={start} className="forum-time-row">
-            <div className="forum-time">
-              <time dateTime={start}>{displayTime(start, zone)}</time>
-              {sameEnd && <span>to {endOf(entries[0], zone)}</span>}
-            </div>
-            <div className="forum-time-entries">
-              {entries.map(item => {
-                const end = !sameEnd && <span>Ends {endOf(item, zone)}</span>
-                if (item.kind === 'block') return <article key={item.block.id} className="forum-schedule-item" data-category={item.block.kind}>
-                  <div>
-                    <h3>{item.block.title}</h3>
-                    <div className="forum-session-meta">
-                      <CategoryLabel category={item.block.kind} />
-                      {end}
-                    </div>
-                  </div>
-                  {item.block.kind !== 'break' && <RoomLabel room={plenaryRoom} live={event.phase === 'live'} />}
-                </article>
-                if (item.kind === 'slot') return <article key={item.slot.id} className="forum-schedule-item open-slot" data-category={item.slot.format}>
-                  <div>
-                    <h3>{item.slot.format === 'poster' ? `${item.open} open poster ${item.open === 1 ? 'spot' : 'spots'}` : `Open ${item.slot.format} slot`}</h3>
-                    {end && <div className="forum-session-meta">{end}</div>}
-                  </div>
-                  <RoomLabel room={item.room} live={false} />
-                </article>
-                const { session, room } = item
+    <div ref={scrollRef} className="forum-schedule-scroll" role="region" tabIndex={hasMoreRooms ? 0 : undefined}
+      aria-label={hasMoreRooms ? 'Programme times and rooms. Scroll horizontally for more rooms.' : 'Programme times and rooms'}>
+      {hasMoreRooms && <p className="forum-schedule-scroll-hint" aria-hidden="true">Scroll for more rooms ↔</p>}
+      <div className="forum-schedule" style={style}>
+        {rooms.length > 0 && <div className="forum-schedule-heading forum-time" style={{ gridArea: '1 / 1' }} aria-hidden="true">Time</div>}
+        {rooms.map((id, index) => {
+          const room = event.rooms.find(candidate => candidate.id === id) ?? { name: id, destination: '' }
+          return <div key={id} id={`programme-room-${day.date}-${index}`} className="forum-schedule-heading" style={{ gridArea: `1 / ${index + 2}` }}>
+            {room.name}
+            {live && room.destination && <span>{room.destination}</span>}
+          </div>
+        })}
+        {timeLabels.map((instant, index) => (
+          <div key={instant} className="forum-time" style={{ gridArea: `${index + 2} / 1` }} aria-hidden="true">
+            <time dateTime={instant}>{displayTime(instant, zone)}</time>
+          </div>
+        ))}
+        {timeLabels.map((instant, index) => (
+          <div key={instant} className="forum-schedule-line" style={{ gridArea: `${index + 2} / 2 / auto / -1` }} aria-hidden="true" />
+        ))}
+        {entries.map(({ item, from, to, continued }) => {
+          const key = `${item.id}-${from}`
+          const row = `${from + 2} / ${to + 2}`
+          const range = timeRange({ start: timeLabels[from], end: timeLabels[to] }, zone)
+          const timing = continued ? `Continued · ${range}` : range
+          if (item.type === 'block') return (
+            <article key={key} className="forum-schedule-item forum-schedule-block" data-category={item.kind}
+              style={{ gridRow: row, gridColumn: '2 / -1' }}>
+              <div className="forum-schedule-block-content">
+                <h3>{item.title}</h3>
+                <div className="forum-session-meta">
+                  <CategoryLabel category={item.kind} />
+                  <span>{timing}</span>
+                  {item.kind !== 'break' && <RoomLabel room={plenaryRoom} live={live} />}
+                </div>
+              </div>
+            </article>
+          )
+
+          const column = rooms.indexOf(item.roomId)
+          const timeId = `programme-time-${day.date}-${encodeURIComponent(key)}`
+          const context = `programme-room-${day.date}-${column} ${timeId}`
+          return (
+            <div key={key} className="forum-schedule-item forum-schedule-slot" data-category={item.format}
+              style={{ gridRow: row, gridColumn: column + 2 }}>
+              <div id={timeId} className="forum-slot-time">{timing}</div>
+              {item.sessions.map(session => {
                 const speakers = creditedSpeakers(session, profiles)
                 const interested = Boolean(actor && session.interested.includes(actor.id))
+                const anchor = !agenda && !continued ? programmeSessionAnchor(event.id, session.id) : undefined
                 return (
-                  <article key={session.id} className="forum-schedule-item" data-category={session.format} aria-label={session.title}
-                    id={agenda ? undefined : programmeSessionAnchor(event.id, session.id)} tabIndex={agenda ? undefined : -1}>
-                    <div>
-                      <h3><button type="button" className="forum-session-title" onClick={() => selectSession(session.id)}>{session.title}</button></h3>
+                  <article key={session.id} className="forum-schedule-session" aria-label={session.title} aria-describedby={context}
+                    id={anchor} tabIndex={anchor ? -1 : undefined}>
+                    <h3><button type="button" className="forum-session-title" onClick={() => selectSession(session.id)}>{session.title}</button></h3>
+                    <div className="forum-schedule-session-details">
                       <div className="forum-session-meta">
                         <CategoryLabel category={session.format} />
                         {speakers.length > 0 && <span>{speakers.join(', ')}</span>}
-                        {end}
                       </div>
-                    </div>
-                    <div className="forum-session-actions">
-                      <RoomLabel room={room} live={event.phase === 'live'} />
-                      {event.phase !== 'live' && <button type="button" className="forum-bookmark forum-icon-button" title={interested ? 'Remove from my agenda' : 'Add to my agenda'}
+                      {!live && <button type="button" className="forum-bookmark forum-icon-button" title={interested ? 'Remove from my agenda' : 'Add to my agenda'}
                         aria-label={`Save to my agenda: ${session.title}`} aria-pressed={interested} onClick={() => toggleInterest(session.id)}>
                         <Icon name="bookmark" size={18} />
                       </button>}
@@ -150,10 +158,13 @@ function Schedule({ items, zone, event, actor, profiles, selectSession, toggleIn
                   </article>
                 )
               })}
+              {item.open > 0 && <h3 className="forum-open-slot" aria-describedby={context}>
+                {item.format === 'poster' ? `${item.open} open poster ${item.open === 1 ? 'spot' : 'spots'}` : `Open ${item.format} slot`}
+              </h3>}
             </div>
-          </div>
-        )
-      })}
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -162,38 +173,29 @@ export function Programme({ event, actor, profiles, zone, dispatch, selectSessio
   const [format, setFormat] = useState('all')
   const [query, setQuery] = useState('')
   const allItems = scheduledItems(event)
-  const scheduledSessionIds = new Set(allItems.flatMap(item => item.kind === 'session' ? [item.session.id] : []))
+  const booked = allItems.flatMap(item => item.type === 'slot' ? item.sessions.map(session => ({ session, slot: item })) : [])
+  const scheduledSessionIds = new Set(booked.map(({ session }) => session.id))
   const savedSessions = actor ? event.sessions.filter(session => session.interested.includes(actor.id)) : []
   const interestedIds = new Set(savedSessions.map(session => session.id))
-  const agenda = allItems.filter((item): item is Extract<ScheduleItem, { kind: 'session' }> =>
-    item.kind === 'session' && interestedIds.has(item.session.id))
-  const conflicting = agenda.filter(item => agenda.some(other => other.session.id !== item.session.id && overlaps(item, other)))
-  const source = agendaView
-    ? allItems.filter(item => item.kind === 'block' || (item.kind === 'session' && interestedIds.has(item.session.id)))
-    : allItems
+  const agenda = booked.filter(({ session }) => interestedIds.has(session.id))
+  const conflicting = agenda.filter(item => agenda.some(other => other.session.id !== item.session.id && overlaps(item.slot, other.slot)))
   const needle = query.trim().toLowerCase()
   const matches = (session: Session) => (format === 'all' || session.format === format) &&
     [session.title, session.description, ...creditedSpeakers(session, profiles)]
       .some(value => value.toLowerCase().includes(needle))
-  const visibleItems = source.filter(item => {
-    if (agendaView) return true
-    if (item.kind === 'block') return format === 'all' && item.block.title.toLowerCase().includes(needle)
-    if (item.kind === 'slot') return !needle && (format === 'all' || format === item.slot.format)
-    return matches(item.session)
+  const visibleItems = allItems.flatMap((item): ScheduleItem[] => {
+    if (item.type === 'block') return agendaView || (format === 'all' && item.title.toLowerCase().includes(needle)) ? [item] : []
+    const sessions = item.sessions.filter(session => agendaView ? interestedIds.has(session.id) : matches(session))
+    const open = !agendaView && !needle && (format === 'all' || format === item.format) ? item.open : 0
+    return sessions.length || open ? [{ ...item, sessions, open }] : []
   })
-  const days = new Map<string, ScheduleItem[]>()
-  for (const item of visibleItems) {
-    const day = dayOf(item.start, zone)
-    const items = days.get(day)
-    if (items) items.push(item)
-    else days.set(day, [item])
-  }
+  const days = programmeDays(visibleItems, event.rooms.map(room => room.id), zone)
   const savedProposals = agendaView ? savedSessions.filter(session => !scheduledSessionIds.has(session.id)) : []
 
   useEffect(() => {
     if (!focusSession) return
     const target = document.getElementById(programmeSessionAnchor(event.id, focusSession))
-    target?.scrollIntoView({ block: 'center' })
+    target?.scrollIntoView({ block: 'center', inline: 'nearest' })
     target?.focus({ preventScroll: true })
   }, [event.id, focusSession])
 
@@ -231,14 +233,14 @@ export function Programme({ event, actor, profiles, zone, dispatch, selectSessio
           </label>
         </div>
       )}
-      {[...days].sort(([left], [right]) => left.localeCompare(right)).map(([day, items]) => (
-        <section className="forum-programme-day" key={day} aria-labelledby={`programme-day-${day}`}>
-          <h2 id={`programme-day-${day}`}>{formatDate(items[0].start, zone)}</h2>
-          <Schedule items={items} zone={zone} event={event} actor={actor} profiles={profiles}
+      {days.map(day => (
+        <section className="forum-programme-day" key={day.date} aria-labelledby={`programme-day-${day.date}`}>
+          <h2 id={`programme-day-${day.date}`}>{formatDate(new Date(day.boundaries[0]).toISOString(), zone)}</h2>
+          <Schedule day={day} zone={zone} event={event} actor={actor} profiles={profiles}
             selectSession={selectSession} toggleInterest={toggleInterest} agenda={agendaView} />
         </section>
       ))}
-      {!agendaView && days.size === 0 && (
+      {!agendaView && days.length === 0 && (
         <p className="forum-empty">
           {allItems.length ? 'No scheduled sessions match these filters.' : <>The programme has yet to be published. <a href="#">Browse sessions</a>.</>}
         </p>

@@ -37,7 +37,9 @@ The app saves changes in this browser. Use the reset instructions below, then re
 ### Browse sessions and build an agenda
 
 1. Open `Sessions` to see all proposals, including posters, with the newest first. Select a title to read the proposal, or select the comment count to go straight to the discussion. A scheduled session's time links to its entry in `Programme`. Proposals without a slot show `Unplanned`.
-2. Save a session with its bookmark button and open `My agenda` to see saved sessions and proposals. Both `Programme` and `My agenda` display their scheduled days in order on one page.
+2. Open `Programme` and read each day from top to bottom. Sessions run in room columns, with simultaneous sessions side by side. Event-wide items span the room columns. Scroll across the timetable on a narrow screen to see more rooms.
+3. In a fresh demo, `Tracking published critiques` and three open poster spots are in the Poster Gallery on September 16, 2027, from 18:00 to 19:00 UTC.
+4. Save a session with its bookmark button and open `My agenda` to see saved sessions and proposals. Both `Programme` and `My agenda` display their scheduled days in order on one page.
 
 ### Move a talk
 
