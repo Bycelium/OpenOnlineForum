@@ -2,7 +2,15 @@
 
 Open Online Forum is a browser demo for running recurring scientific conferences. Each forum keeps a shared backlog of talks, panels, workshops, and posters. Organizers open editions, propose dates, and publish bookable slots. Authors decide which editions to join. Participants mark when they can attend and save sessions to a personal agenda.
 
-The demo opens on `Sessions` for the Forum for Aligned Scientific Incentives. The first edition is a two-day example in Booking. The programme asks how to hold published work accountable through peer review, how to tell whether a field has made progress, and how researchers can earn funding through their scientific work. The demo’s people, dates, and sessions are illustrative. The invitation welcomes experiments already underway, ideas to try, and people who want to listen or discuss. See the [original forum invitation](https://www.linkedin.com/posts/mathis-federico_would-you-be-interested-in-an-online-forum-share-7535611242405646336-jrup/).
+[Sessions](#browse-and-propose-sessions) · [Availability](#share-your-availability) · [Programme](#browse-the-programme-and-build-an-agenda) · [Slot booking](#grab-a-talk-slot) · [Edition planning](#open-an-edition-and-plan-an-afternoon)
+
+**The demo uses AI-generated examples.** The screenshots show the running app with fictional participants, proposals, comments, availability, and schedules.
+
+Two proposals are waiting, and Mira’s replication talk is enrolled in Edition 1 and ready for a slot.
+
+![The shared directory keeps proposals visible while enrollment and booking belong to an edition.](docs/screenshots/sessions.png)
+
+The demo opens on `Sessions` for the Forum for Aligned Scientific Incentives. The first edition is a two-day example in Booking. The programme asks how to hold published work accountable through peer review, how to tell whether a field has made progress, and how researchers can earn funding through their scientific work. The invitation welcomes experiments already underway, ideas to try, and people who want to listen or discuss. See the [original forum invitation](https://www.linkedin.com/posts/mathis-federico_would-you-be-interested-in-an-online-forum-share-7535611242405646336-jrup/).
 
 Community Data Roundtable is a practice forum with an edition in Gathering. Asha Raman is an organizer for both forums. The default local identity is Mira Chen.
 
@@ -34,6 +42,8 @@ The app saves changes in this browser. Use the reset instructions below, then re
 
 ## Try the demo
 
+The walkthrough uses AI-generated participants and forum content.
+
 Use the sidebar to move from `Sessions` to `Availability` and `Programme`. `Choose edition` changes the dates, timetable, and organizer tools you see. `Sessions` stays with the forum, and `My agenda` has its own destination.
 
 ### Browse and propose sessions
@@ -44,6 +54,10 @@ Use the sidebar to move from `Sessions` to `Availability` and `Programme`. `Choo
 
 ### Share your availability
 
+These sample responses were added through demo profiles. Counts show how many people are free in each 15-minute interval, and Mira’s hours are green.
+
+![The week grid pairs participant counts with editable quarter-hour blocks.](docs/screenshots/availability.png)
+
 1. Open `Availability` and select a named date proposal. For Community Data Roundtable in a fresh demo, choose `Mid-January` (11–17 January 2027) or `Early February` (1–7 February 2027). Use `All date proposals` to compare another period.
 2. Click or tap a 15-minute block to toggle your availability. Drag with a mouse or use `Select a range` and choose its endpoints. The week arrows and `Go to date` let you mark time on surrounding days or weeks. Your edits appear in green, save automatically, and follow your profile across forums.
 3. The same calendar shows response counts for the selected edition across the proposal’s dates and the week on either side. The calendar marks proposed times so you can distinguish them from nearby hours. Guests can inspect the counts.
@@ -51,11 +65,19 @@ Use the sidebar to move from `Sessions` to `Availability` and `Programme`. `Choo
 
 ### Browse the programme and build an agenda
 
+On Thursday, a peer-review talk and a funding panel run at once in separate rooms. At 17:00 UTC, Main stage has an open talk slot. Room 3 holds two posters and has two open spots.
+
+![Room columns reveal overlapping sessions and open space across the day.](docs/screenshots/programme.png)
+
 1. Open `Programme` and read each day from top to bottom. The room columns are `Main stage`, `Room 1`, `Room 2`, and `Room 3`. Simultaneous sessions appear side by side, and event-wide items span the room columns. Scroll across the timetable on a narrow screen to see more rooms.
 2. In a fresh demo, the poster slot is in `Room 3` on September 16, 2027, from 18:00 to 19:00 UTC. It has two booked posters and two open spots. Select the poster count to see the individual booked posters.
 3. Save a session with its bookmark button and open `My agenda` to see saved sessions and proposals. Both `Programme` and `My agenda` display their scheduled days in order on one page.
 
 ### Grab a talk slot
+
+At 17:00 UTC Thursday, three people interested in Mira’s replication talk are available with no agenda clashes. Friday in Room 2 conflicts with `How fields make progress` for two people.
+
+![The slot chooser compares audience availability and agenda conflicts across days and rooms.](docs/screenshots/booking.png)
 
 1. Keep Mira Chen selected and open `Sessions`. Mira's unplanned talk, `Who gets credit for replication?`, has a `Choose a slot` action on its row. Select it to see the available talk slots, each audience comparison, and the `Claim slot` action.
 2. Choose Thursday at 17:00–17:30 UTC in `Main stage`, review the audience counts, and select `Claim slot`. The session now appears in that Programme slot.
