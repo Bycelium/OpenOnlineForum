@@ -18,7 +18,7 @@ The planner is intended for [plan-forum.bycelium.com](https://plan-forum.byceliu
 
 ## Run it locally
 
-Install Node.js 24 or newer and pnpm 10.33.0. The repository records both requirements in `package.json`.
+Install Node.js 24 or newer and pnpm.
 
 ```sh
 pnpm install

@@ -4,7 +4,6 @@
   "version": "0.1.0",
   "type": "module",
   "engines": { "node": ">=24" },
-  "packageManager": "pnpm@10.33.0",
   "scripts": {
     "dev": "vite --port 5173 --strictPort",
     "check": "tsc --noEmit",
