@@ -2,6 +2,8 @@
 
 Open Online Forum is a browser demo for recurring scientific conferences. Participants propose and discuss talks, panels, workshops, and posters, share when they can attend, and follow sessions in a personal agenda. Organizers use that availability to draft a programme and publish slots for authors to book.
 
+See the [product documentation](docs/README.md) for the journeys, use cases, and domain rules.
+
 [Propose a session and share availability](#participant-walkthrough) · [Draft and publish slots](#organizer-walkthrough) · [Book a slot and follow the programme](#authors-and-attendees) · [Extend booking](#organizer-follow-up) · [Run it locally](#run-it-locally)
 
 Try the [Organizer simulation](http://localhost:5173/?demo=organizer) in its [short exercise](#organizer-simulation).
