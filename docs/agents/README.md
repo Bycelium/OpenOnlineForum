@@ -33,3 +33,13 @@ pnpm build
 ```
 
 Install Chromium once with `pnpm exec playwright install chromium`, then run `pnpm test:e2e` for browser-specific behavior. Playwright runs the demo on port 5174 with isolated in-memory state and covers local sign-in and the clipboard across browser contexts.
+
+## Illustrate implemented journeys
+
+Write the walkthrough around the people and their goal. Use the application’s labels so a reader can follow along.
+
+Tag the Playwright test for the successful path `@walkthrough` and give its `.spec.ts` file the same base name as the journey document. Once the page shows the state you want to illustrate, call `await captureWalkthrough(page, 'read_proposal', testInfo)`.
+
+Use stable filenames and add a matching inline Markdown image for every capture, such as `![Bob reads the public proposal](images/<journey>/read_proposal.png)`. Run `pnpm docs:screenshots` to check that the captures and image references match before writing the PNGs. Commit the generated images with the walkthrough. Use `pnpm test:e2e` for browser verification without refreshing the images.
+
+List the implemented journey in the root README with one screenshot as a linked thumbnail, a linked title, and a one-line teaser. Link both the thumbnail and the title to the walkthrough document.

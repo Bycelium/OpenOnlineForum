@@ -1,17 +1,24 @@
 import { expect, test } from '@playwright/test'
+import { captureWalkthrough } from './walkthrough/capture.ts'
 
-const forumName = 'Forum for Aligned Scientific Incentives'
+const forumName = 'Forum to Rethink Scientific Incentives'
 const title = 'Who gets credit for replication?'
 const abstract = 'We will compare how journals and funders recognize replication work.'
 const credits = 'Alice Nguyen and Mina Jones'
 const clipboardPermissions = ['clipboard-read', 'clipboard-write']
 
-test('Alice sends a proposal link that Bob can open and copy while signed out', async ({ browser, baseURL, page: alice }) => {
+test('Alice sends a proposal link that Bob can open and copy while signed out', {
+  tag: '@walkthrough',
+}, async ({ browser, baseURL, page: alice }, testInfo) => {
   await alice.context().grantPermissions(clipboardPermissions)
   await alice.goto('/')
-  await alice.getByRole('button', { name: 'Sign in as Alice' }).click()
+  const signIn = alice.getByRole('button', { name: 'Sign in as Alice' })
+  await signIn.waitFor()
+  await captureWalkthrough(alice, 'sign_in', testInfo)
+  await signIn.click()
   await alice.getByLabel('Forum name').fill(forumName)
   await alice.getByLabel('Founding description (optional)').fill('A place to discuss how incentives shape scientific research.')
+  await captureWalkthrough(alice, 'create_forum', testInfo)
   await alice.getByRole('button', { name: 'Create forum' }).click()
 
   await expect(alice.getByText(forumName, { exact: true })).toBeVisible()
@@ -19,6 +26,7 @@ test('Alice sends a proposal link that Bob can open and copy while signed out', 
   await alice.getByRole('radio', { name: 'Workshop' }).check()
   await alice.getByLabel('Abstract').fill(abstract)
   await alice.getByLabel('Speaker credits (optional)').fill(credits)
+  await captureWalkthrough(alice, 'propose_session', testInfo)
   await alice.getByRole('button', { name: 'Publish proposal' }).click()
 
   await expect(alice.getByRole('heading', { name: title })).toBeVisible()
@@ -27,7 +35,11 @@ test('Alice sends a proposal link that Bob can open and copy while signed out', 
   const link = await alice.evaluate(() => navigator.clipboard.readText())
   expect(new URL(link).pathname).toMatch(/^\/forums\/[^/]+\/proposals\/[^/]+$/)
 
-  const bobContext = await browser.newContext({ baseURL, permissions: clipboardPermissions })
+  const bobContext = await browser.newContext({
+    baseURL,
+    permissions: clipboardPermissions,
+    viewport: alice.viewportSize(),
+  })
   try {
     const bob = await bobContext.newPage()
     await bob.goto(link)
@@ -38,6 +50,7 @@ test('Alice sends a proposal link that Bob can open and copy while signed out', 
     await expect(bob.getByText('@alice.example.org', { exact: true })).toBeVisible()
     await expect(bob.getByText(abstract, { exact: true })).toBeVisible()
     await expect(bob.getByText(credits, { exact: true })).toBeVisible()
+    await captureWalkthrough(bob, 'read_proposal', testInfo)
 
     await bob.evaluate(() => navigator.clipboard.writeText(''))
     await bob.getByRole('button', { name: 'Copy link' }).click()

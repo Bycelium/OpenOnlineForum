@@ -12,7 +12,7 @@ A session proposal is a public suggestion for a session in one forum.
 
 ## Example
 
-Alice publishes **Who gets credit for replication?** as a workshop in the **Forum for Aligned Scientific Incentives**. She copies the link and sends it to Bob, who reads the proposal while signed out.
+Alice publishes **Who gets credit for replication?** as a workshop in the **Forum to Rethink Scientific Incentives**. She copies the link and sends it to Bob, who reads the proposal while signed out.
 
 ## Related actions and rules
 

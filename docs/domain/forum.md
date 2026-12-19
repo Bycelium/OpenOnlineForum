@@ -11,7 +11,7 @@ A forum is a permanent place where people publish proposals about a shared topic
 
 ## Example
 
-Alice creates the **Forum for Aligned Scientific Incentives** with a founding description that explains what people might discuss. Bob sees the forum name when he reads Alice’s proposal.
+Alice creates the **Forum to Rethink Scientific Incentives** with a founding description that explains what people might discuss. Bob sees the forum name when he reads Alice’s proposal.
 
 ## Related actions and rules
 

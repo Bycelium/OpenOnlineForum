@@ -11,7 +11,7 @@ test('Alice publishes a proposal that Bob can read while signed out', async () =
   const repository = createInMemoryForumRepository()
 
   const creation = await createForum(repository, alice, {
-    name: 'Forum for Aligned Scientific Incentives',
+    name: 'Forum to Rethink Scientific Incentives',
     description: 'A place to discuss how incentives shape scientific research.',
   })
   assert.ok(creation.ok)
@@ -27,7 +27,7 @@ test('Alice publishes a proposal that Bob can read while signed out', async () =
 
   const reading = await readProposal(repository, forum.id, publication.value.id)
   assert.ok(reading)
-  assert.equal(reading.forum.name, 'Forum for Aligned Scientific Incentives')
+  assert.equal(reading.forum.name, 'Forum to Rethink Scientific Incentives')
   assert.equal(reading.proposal.title, 'Who gets credit for replication?')
   assert.equal(reading.proposal.abstract, 'We will compare how journals and funders recognize replication work.')
   assert.equal(reading.proposal.format, 'workshop')

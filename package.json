@@ -9,6 +9,7 @@
     "check": "tsc --noEmit",
     "test": "node --test --test-isolation=none 'tests/**/*.test.ts'",
     "test:e2e": "playwright test",
+    "docs:screenshots": "playwright test --config playwright.docs.config.ts",
     "build": "pnpm check && vite build",
     "preview": "vite preview"
   },

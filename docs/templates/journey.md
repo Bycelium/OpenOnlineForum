@@ -2,12 +2,22 @@
 
 Copy the block to `docs/journeys/verb_object.md` and name the goal in the title. Keep one action per row. Link each row to its canonical use case and every relevant domain document. Reuse those links when an action repeats. Remove optional sections if empty.
 
+For an implemented journey, illustrate key moments using screenshots from its tagged Playwright journey. Store them under `docs/journeys/images/verb_object/` with stable filenames and describe what each image shows in its alt text. See the [contributor guide](../agents/README.md#illustrate-implemented-journeys) for how to refresh screenshots and add a README thumbnail.
+
 See the example journey [Publish and share a proposal](../journeys/publish_and_share_a_proposal.md).
 
 ```markdown
 # [Goal stated as an action]
 
 [Tell the story of who wants what and why. Include any starting conditions that shape the journey.]
+
+## Walkthrough
+
+### [A meaningful action]
+
+[Describe what the reader does, using the labels they see in the application.]
+
+![Describe the screen and the visible details that matter](images/verb_object/action_name.png)
 
 ## Steps
 
