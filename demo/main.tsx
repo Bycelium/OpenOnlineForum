@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { ParticipantApp } from '../src/participant_app.tsx'
+import { ParticipantApp } from '../src/app/participant_app.tsx'
 import { forumClient } from './forum_client.ts'
 import { SignInAsAlice } from './sign_in_as_alice.tsx'
 

@@ -1,6 +1,6 @@
+import type { ParticipantApi } from '../src/app/participant_app.tsx'
+import { forumPath, proposalPath } from '../src/app/paths.ts'
 import type { Identity } from '../src/domain/identity.ts'
-import type { ParticipantApi } from '../src/participant_app.tsx'
-import { forumPath, proposalPath } from '../src/paths.ts'
 
 async function request<T>(path: string, operation = 'GET', body?: object): Promise<T> {
   let response: Response

@@ -1,15 +1,13 @@
 import { useEffect } from 'react'
 import type { Forum } from '../../domain/forum.ts'
 import { sessionFormatLabels, type SessionProposal } from '../../domain/session_proposal.ts'
-import { proposalPath } from '../../paths.ts'
 import { CopyProposalLink } from '../share_proposal/copy_proposal_link.tsx'
 import './read_proposal_page.css'
 
-export function ReadProposalPage({ forum, proposal }: { forum: Forum; proposal: SessionProposal }) {
+export function ReadProposalPage({ forum, proposal, href }: { forum: Forum; proposal: SessionProposal; href: string }) {
   useEffect(() => {
     document.title = `${proposal.title} | Open Online Forum`
   }, [proposal.title])
-  const href = new URL(proposalPath(forum.id, proposal.id), window.location.origin).href
 
   return (
     <main className="shell publication" id="main-content">

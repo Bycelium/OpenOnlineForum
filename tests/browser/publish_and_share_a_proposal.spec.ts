@@ -47,9 +47,15 @@ test('Alice sends a proposal link that Bob can open and copy while signed out', 
   }
 })
 
-test('an unavailable public proposal link explains that the proposal cannot open', async ({ page }) => {
-  await page.goto('/forums/missing/proposals/missing')
+test('missing proposals and malformed public links explain that the proposal cannot open', async ({ page }) => {
+  for (const path of [
+    '/forums/missing/proposals/missing',
+    '/forums/missing/proposals/',
+    '/forums/missing/proposals/missing/extra',
+  ]) {
+    await page.goto(path)
 
-  await expect(page.getByRole('heading', { name: 'Proposal unavailable' })).toBeVisible()
-  await expect(page.getByText('This proposal could not be opened.', { exact: false })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Proposal unavailable' })).toBeVisible()
+    await expect(page.getByText('This proposal could not be opened.', { exact: false })).toBeVisible()
+  }
 })

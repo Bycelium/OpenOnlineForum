@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Forum } from './domain/forum.ts'
-import type { Identity } from './domain/identity.ts'
-import type { SessionProposal } from './domain/session_proposal.ts'
+import type { Forum } from '../domain/forum.ts'
+import type { Identity } from '../domain/identity.ts'
+import type { SessionProposal } from '../domain/session_proposal.ts'
+import type { CreateForumInput } from '../use_cases/create_forum/create_forum.ts'
+import { CreateForumForm } from '../use_cases/create_forum/create_forum_form.tsx'
+import type { ProposeSessionInput } from '../use_cases/propose_session/propose_session.ts'
+import { ProposeSessionForm } from '../use_cases/propose_session/propose_session_form.tsx'
+import { ReadProposalPage } from '../use_cases/read_proposal/read_proposal_page.tsx'
 import { ForumBanner } from './forum_banner.tsx'
 import { forumPath, parseForumPath, parseProposalPath, proposalPath } from './paths.ts'
-import type { CreateForumInput } from './use_cases/create_forum/create_forum.ts'
-import { CreateForumForm } from './use_cases/create_forum/create_forum_form.tsx'
-import type { ProposeSessionInput } from './use_cases/propose_session/propose_session.ts'
-import { ProposeSessionForm } from './use_cases/propose_session/propose_session_form.tsx'
-import { ReadProposalPage } from './use_cases/read_proposal/read_proposal_page.tsx'
 import './participant_app.css'
 
 export interface ParticipantApi {
@@ -153,7 +153,12 @@ function ProposalRoute({ api, forumId, proposalId }: { api: ParticipantApi; foru
       <SiteHeader />
       {result.state === 'loading' && <LoadingPage message="Opening the proposal…" />}
       {result.state === 'failed' && <UnavailablePage title="Proposal unavailable" message={proposalUnavailableMessage} retry={retry} />}
-      {result.state === 'ready' && <ReadProposalPage {...result.value} />}
+      {result.state === 'ready' && (
+        <ReadProposalPage
+          {...result.value}
+          href={new URL(proposalPath(result.value.forum.id, result.value.proposal.id), window.location.origin).href}
+        />
+      )}
     </>
   )
 }

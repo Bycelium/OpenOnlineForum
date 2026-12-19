@@ -18,6 +18,8 @@ Use the journey’s base name in `tests/journeys/<journey>.test.ts`. Fast journe
 
 Group actions in verb-object folders under `use_cases/` that mirror the documented use cases. Keep action-specific styles and permission checks with their action, and import directly from the owning module. Keep repository contracts in `ports/` and their implementations in `adapters/`. Entry points supply the repository, and use cases depend on its contract.
 
+Use `app/` for page composition, navigation, and public URLs.
+
 Keep vocabulary such as session format names with its domain concept, independent of React. Reserve `components/` for reusable components with multiple callers. Avoid catch-all `shared/` and `ui/` folders.
 
 Keep demo-only code, including simulated sign-in and demo server setup, outside the main application.

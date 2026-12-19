@@ -1,7 +1,7 @@
 import type { Identity } from '../../domain/identity.ts'
 import { sessionFormats, type SessionProposal } from '../../domain/session_proposal.ts'
 import type { ForumRepository } from '../../ports/forum_repository.ts'
-import type { Result } from '../../result.ts'
+import type { Result } from '../result.ts'
 
 export const maxProposalTitleLength = 160
 export const maxProposalAbstractLength = 4_000

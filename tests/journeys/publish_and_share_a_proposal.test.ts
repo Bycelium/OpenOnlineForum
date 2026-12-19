@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createInMemoryForumRepository } from '../../src/adapters/in_memory_forum_repository.ts'
-import { parseProposalPath, proposalPath } from '../../src/paths.ts'
 import { createForum } from '../../src/use_cases/create_forum/create_forum.ts'
 import { proposeSession } from '../../src/use_cases/propose_session/propose_session.ts'
 import { readProposal } from '../../src/use_cases/read_proposal/read_proposal.ts'
 
 const alice = { did: 'did:plc:alice', handle: 'alice.example.org' }
 
-test('Alice publishes a proposal that Bob can read and share while signed out', async () => {
+test('Alice publishes a proposal that Bob can read while signed out', async () => {
   const repository = createInMemoryForumRepository()
 
   const creation = await createForum(repository, alice, {
@@ -26,12 +25,7 @@ test('Alice publishes a proposal that Bob can read and share while signed out', 
   })
   assert.ok(publication.ok)
 
-  const aliceLink = proposalPath(forum.id, publication.value.id)
-  assert.equal(aliceLink, `/forums/${forum.id}/proposals/${publication.value.id}`)
-  const address = parseProposalPath(aliceLink)
-  assert.ok(address)
-
-  const reading = await readProposal(repository, address.forumId, address.proposalId)
+  const reading = await readProposal(repository, forum.id, publication.value.id)
   assert.ok(reading)
   assert.equal(reading.forum.name, 'Forum for Aligned Scientific Incentives')
   assert.equal(reading.proposal.title, 'Who gets credit for replication?')
@@ -39,7 +33,6 @@ test('Alice publishes a proposal that Bob can read and share while signed out', 
   assert.equal(reading.proposal.format, 'workshop')
   assert.equal(reading.proposal.speakerCredits, 'Alice Nguyen and Mina Jones')
   assert.deepEqual(reading.proposal.author, alice)
-  assert.equal(proposalPath(reading.forum.id, reading.proposal.id), aliceLink)
 })
 
 test('creating a forum and publishing require sign-in', async () => {
@@ -99,7 +92,7 @@ test('invalid fields are rejected and valid fields are trimmed', async () => {
   assert.equal(Object.hasOwn(proposal.value, 'speakerCredits'), false)
 })
 
-test('a proposal belongs to one forum and requires a valid public path', async () => {
+test('proposal reads match exact IDs within their forum', async () => {
   const repository = createInMemoryForumRepository()
   const fields = { name: 'Research Forum' }
   const founder = { did: 'did:plc:founder', handle: 'founder.example.org' }
@@ -116,10 +109,19 @@ test('a proposal belongs to one forum and requires a valid public path', async (
   assert.ok(!missingForum.ok)
   assert.equal(missingForum.error, 'not_found')
 
-  const proposal = await proposeSession(repository, alice, firstForum.value.id, proposalFields)
-  assert.ok(proposal.ok)
-  assert.equal(await readProposal(repository, secondForum.value.id, proposal.value.id), null)
+  const firstProposal = await proposeSession(repository, alice, firstForum.value.id, proposalFields)
+  const secondProposal = await proposeSession(repository, alice, firstForum.value.id, {
+    ...proposalFields,
+    abstract: 'Discuss how to reproduce published results.',
+  })
+  assert.ok(firstProposal.ok)
+  assert.ok(secondProposal.ok)
+  assert.notEqual(firstProposal.value.id, secondProposal.value.id)
+
+  const firstReading = await readProposal(repository, firstForum.value.id, firstProposal.value.id)
+  const secondReading = await readProposal(repository, firstForum.value.id, secondProposal.value.id)
+  assert.equal(firstReading?.proposal.abstract, 'Compare methods.')
+  assert.equal(secondReading?.proposal.abstract, 'Discuss how to reproduce published results.')
+  assert.equal(await readProposal(repository, secondForum.value.id, firstProposal.value.id), null)
   assert.equal(await readProposal(repository, firstForum.value.id, 'missing'), null)
-  assert.equal(parseProposalPath(`/forums/${firstForum.value.id}/proposals/`), null)
-  assert.equal(parseProposalPath(`/forums/${firstForum.value.id}/proposals/${proposal.value.id}/other`), null)
 })
