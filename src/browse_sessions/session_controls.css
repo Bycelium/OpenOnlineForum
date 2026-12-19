@@ -1,0 +1,66 @@
+.forum-session-title {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  text-align: start;
+  font-weight: 680;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 47%, transparent);
+  text-underline-offset: .17em;
+  overflow-wrap: anywhere;
+}
+
+.forum-session-title:hover { text-decoration-color: currentColor; }
+
+.forum-session-meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .06rem .6rem;
+  color: var(--muted);
+  font-size: .82rem;
+  overflow-wrap: anywhere;
+}
+
+.forum-session-meta:not(:empty) { margin-block-start: .18rem; }
+.forum-session-meta > span:not(.category-label) + span::before {
+  content: '·' / '';
+  margin-inline-end: .6rem;
+}
+
+.forum-room { color: var(--muted); font-size: .82rem; }
+
+.session-lifecycle,
+.session-missed-booking {
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+.forum-interest {
+  display: inline-flex;
+  min-width: 2.5rem;
+  min-height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  padding: 0 .3rem;
+  border: 0;
+  border-radius: .25rem;
+  background: transparent;
+  color: var(--accent);
+  font-size: .88rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+button.forum-interest:is(:hover, :focus-visible) { background: var(--accent-tint); }
+.forum-interest svg { flex: none; }
+.forum-interest:is([aria-pressed="true"], [role="img"]) svg { fill: currentColor; }
+
+.forum-proposal-list .forum-interest { margin-block-start: .32rem; }
+
+@media (pointer: coarse) {
+  .forum-interest { min-width: 2.75rem; min-height: 2.75rem; }
+}

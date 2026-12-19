@@ -1,20 +1,18 @@
 # Open Online Forum
 
-Open Online Forum is a browser demo for running recurring scientific conferences. Each forum keeps a shared backlog of talks, panels, workshops, and posters. Organizers open editions, propose dates, and publish bookable slots. Authors decide which editions to join. Participants mark when they can attend and save sessions to a personal agenda.
+Open Online Forum is a browser demo for recurring scientific conferences. Participants propose and discuss talks, panels, workshops, and posters, share when they can attend, and follow sessions in a personal agenda. Organizers use that availability to draft a programme and publish slots for authors to book.
 
-[Sessions](#browse-and-propose-sessions) · [Availability](#share-your-availability) · [Programme](#browse-the-programme-and-build-an-agenda) · [Slot booking](#grab-a-talk-slot) · [Edition planning](#open-an-edition-and-plan-an-afternoon)
+[Propose a session and share availability](#participant-walkthrough) · [Draft and publish slots](#organizer-walkthrough) · [Book a slot and follow the programme](#authors-and-attendees) · [Extend booking](#organizer-follow-up) · [Run it locally](#run-it-locally)
 
-**The demo uses AI-generated examples.** The screenshots show the running app with fictional participants, proposals, comments, availability, and schedules.
+Try the [Organizer simulation](http://localhost:5173/?demo=organizer) in its [short exercise](#organizer-simulation).
 
-Two proposals are waiting, and Mira’s replication talk is enrolled in Edition 1 and ready for a slot.
+The demo starts as a guest in [Sessions for the Forum for Aligned Scientific Incentives](http://localhost:5173/?forum=aligned-incentives). The forum explores peer review after publication, how to tell whether a field has made progress, and how funders reward scientific work. [Original forum invitation](https://www.linkedin.com/posts/mathis-federico_would-you-be-interested-in-an-online-forum-share-7535611242405646336-jrup/)
 
-![The shared directory keeps proposals visible while enrollment and booking belong to an edition.](docs/screenshots/sessions.png)
+The walkthrough uses Mira Chen and organizer Asha Raman. The booking sample is available from **Forums**. Their profiles are in the Demo menu. **Sessions** shows the unplanned-proposal count as an advisory signal. There is no minimum before planning.
 
-The demo opens on `Sessions` for the Forum for Aligned Scientific Incentives. The first edition is a two-day example in Booking. The programme asks how to hold published work accountable through peer review, how to tell whether a field has made progress, and how researchers can earn funding through their scientific work. The invitation welcomes experiments already underway, ideas to try, and people who want to listen or discuss. See the [original forum invitation](https://www.linkedin.com/posts/mathis-federico_would-you-be-interested-in-an-online-forum-share-7535611242405646336-jrup/).
+Use the **Forums** switcher to move between forums or choose **Create a forum**. Enter a forum name and an optional founding description. The form marks the name and founding description as permanent. A new forum starts with no proposals or editions and has no organizer authority. Fresh browser storage dates the examples relative to today, so your dates may differ from the screenshots. The demo uses AI-generated participants, proposals, comments, and schedules.
 
-Community Data Roundtable is a practice forum with an edition in Gathering. Asha Raman is an organizer for both forums. The default local identity is Mira Chen.
-
-The planner is intended for [plan-forum.bycelium.com](https://plan-forum.bycelium.com). The first conference will meet at [forum.bycelium.com](https://forum.bycelium.com) when it opens.
+The planner is intended for [plan-forum.bycelium.com](https://plan-forum.bycelium.com). The first conference will meet at [forum.bycelium.com](https://forum.bycelium.com) when it opens. This repository contains a local browser demo. Its ATproto-style handles describe a future identity integration and do not connect accounts.
 
 ## Run it locally
 
@@ -25,7 +23,7 @@ pnpm install
 pnpm dev
 ```
 
-Open [the local forum](http://localhost:5173/). Vite uses port 5173 with a strict port check. The production-style local preview is available after a build.
+Open [the local forum](http://localhost:5173/). Vite uses port 5173 with a strict port check. The production-style local preview serves the built files from the dist directory.
 
 ```sh
 pnpm check
@@ -34,85 +32,126 @@ pnpm build
 pnpm preview
 ```
 
-The preview command serves the generated `dist` directory. There is no database or server process to start.
+A private window starts with fresh browser storage. To clear your existing demo state, see [Demo data and reset](#demo-data-and-reset).
 
-## If the demo has old state
+## Organizer simulation
 
-The app saves changes in this browser. Use the reset instructions below, then reload the page. A private browser window starts with a fresh storage area.
+The simulation is a persistent sandbox with its own conference and identity storage. It leaves the normal demo data unchanged. Open it from **Demo > Organizer simulation** or use `/?demo=organizer`.
 
-## Try the demo
+1. Start with **Add 10 random sessions**. Each batch adds ten fake authors, proposals, bookmarks, and availability for the next 28 days. Generated calendars favor Wednesday and Thursday afternoons in UTC, which gives the model a visible planning bias. Repeat the action to create a larger planning set.
+2. On **Sessions**, start with **Plan an edition**. The fresh simulation has no draft. Choose a UTC day and select **Start drafting**.
+3. Add opening and conclusion blocks, then draw compatible session slots between them. Try putting two talks in parallel at 14:00 UTC on a busy day and opening a poster hall. Enter a venue URL, then publish with **Publish slots and invite authors**. The simulation replies to roughly 70% of invitations. Authors book compatible slots or request more time or rooms. Publishing additions keeps existing bookings and retries authors who requested capacity.
+4. Read the summary for invited, responded, booked, time-request, room-request, and audience-clash counts. The audience-clash list identifies concurrent proposal pairs with a common audience. No real notifications are sent.
 
-The walkthrough uses AI-generated participants and forum content.
+On **Sessions**, use **Start over** and confirm to clear the simulation. Use **Organizer simulation > Exit simulation** to return to the regular demo.
 
-Use the sidebar to move from `Sessions` to `Availability` and `Programme`. `Choose edition` changes the dates, timetable, and organizer tools you see. `Sessions` stays with the forum, and `My agenda` has its own destination.
+![Published outcomes from the organizer simulation, including bookings, requests, and concurrent proposals.](docs/screenshots/simulation.png)
+
+## Participant walkthrough
 
 ### Browse and propose sessions
 
-1. Open `Sessions` to see the forum backlog, with the newest proposals first. Select a title to read it, or select the comment count to go straight to the discussion. A booked session’s time links to its `Programme` entry for that edition.
-2. Select `Propose a session`, enter its title and abstract, and choose a format. Add any other credited speakers, then select `Submit proposal`.
-3. `Sessions` shows the number of waiting proposals and the target for the next edition. When an edition opens, authors can use `Author notices` or `Add to …` on their proposal to join. Once compatible slots are published, `Author notices` can take the author to slot choices. A proposal and its discussion stay in the backlog and can be used in another edition.
+![The session directory in guest view with format, comment, bookmark, and programme information.](docs/screenshots/sessions.png)
+
+1. In **Sessions**, open **Search & filter** to search proposals, filter by format, or sort by **Newest first** or **Most interested**. Select a title to read the proposal, its comment count to open the discussion, or a booking time to jump to the published programme.
+2. Select a forum from **Forums**, then select Mira Chen under **Demo profiles** in the **Demo** menu, or use **Sign in** with a local profile. Select the bookmark to show interest and add the proposal to **My agenda**. The number beside the bookmark shows how many people are interested.
+3. Select **Propose a session**, enter a title and abstract, choose a format, and add optional **Speaker credits**. Credits are searchable display text and do not need profiles. For the booking steps below, use Mira’s seeded talk, “Who gets credit for replication?”
+
+**Sessions** has one prominent link to the current edition, and its label follows the edition phase. A proposal author is included exactly once in its interest count and sees a filled bookmark that is informational. Unplanned proposals you own and sessions you have booked appear in **My agenda**. Past sessions outside the selected programme stay out of its saved proposals.
+
+A panel can list speaker credits when proposed or use **Speakers to be confirmed** or **Speakers announced later**. Mira’s “Recognizing the labor of peer review” shows a panel with names pending. Its author chooses **Announce panel speakers**, enters **Speaker names**, and clicks **Publish speaker names** later. Crediting someone leaves their schedule and bookmarks untouched.
+
+Edition discussion helps participants coordinate around the published programme and share a backup meeting link. The programme keeps the official venue link. Past edition discussions remain available as read-only archives.
+
+![Edition discussion with coordination comments and a participant-supplied link.](docs/screenshots/discussion.png)
 
 ### Share your availability
 
-These sample responses were added through demo profiles. Counts show how many people are free in each 15-minute interval, and Mira’s hours are green.
+![A month calendar shows Mira’s answers and the number of participants free together for an hour.](docs/screenshots/availability.png)
 
-![The week grid pairs participant counts with editable quarter-hour blocks.](docs/screenshots/availability.png)
+1. Open **Availability**. The calendar begins with today and the next 27 days in your display time zone. Each date shows the largest group free together for a continuous hour in blue. The forum heatmap counts each person who bookmarked an upcoming or unplanned session in that forum once and shows only totals. A dash means there are no responses. Use the arrows to browse other months.
+2. Select a date or its row’s week icon to see the best hour and the response breakdown. A selected date gets an outline, while the week icon selects the whole week. Your personal answer uses green for available time, orange for **Maybe**, and red for **Not available**. Guests can use **Sign in to mark availability** to edit the same selection.
+3. Use **Maybe** or **Not available** for the selected day or week. They replace each other and keep precise hours already marked green. **Set hours** opens the grid for 15-minute blocks. Click or tap individual times, drag from an unmarked time to add a range, or drag from green to erase one. **Select a range** lets you choose endpoints by touch or keyboard.
+4. **Clear day** or **Clear week** removes every answer in the selection. **Undo** restores your latest edit. Changes save to your calendar across forums.
 
-1. Open `Availability` and select a named date proposal. For Community Data Roundtable in a fresh demo, choose `Mid-January` (11–17 January 2027) or `Early February` (1–7 February 2027). Use `All date proposals` to compare another period.
-2. Click or tap a 15-minute block to toggle your availability. Drag with a mouse or use `Select a range` and choose its endpoints. The week arrows and `Go to date` let you mark time on surrounding days or weeks. Your edits appear in green, save automatically, and follow your profile across forums.
-3. The same calendar shows response counts for the selected edition across the proposal’s dates and the week on either side. The calendar marks proposed times so you can distinguish them from nearby hours. Guests can inspect the counts.
-4. Use the `Time zone` picker on `Availability` to switch between `My time`, `UTC`, or a time zone found by city or name. The calendar and other participant views start in your device time. Named date periods use inclusive UTC dates, and saved times keep their original instants.
+A new bookmark may open a small availability calendar when your upcoming dates are still unanswered. Edit availability there or choose **Later**. Your bookmark is already saved. Submitting a proposal opens the same prompt when your next 28 days have no answers.
 
-### Browse the programme and build an agenda
+## Organizer walkthrough
 
-On Thursday, a peer-review talk and a funding panel run at once in separate rooms. At 17:00 UTC, Main stage has an open talk slot. Room 3 holds two posters and has two open spots.
+### Select a day
 
-![Room columns reveal overlapping sessions and open space across the day.](docs/screenshots/programme.png)
+![Asha’s Organizer view shows the UTC availability calendar and the best hour for the selected date.](docs/screenshots/organizer.png)
 
-1. Open `Programme` and read each day from top to bottom. The room columns are `Main stage`, `Room 1`, `Room 2`, and `Room 3`. Simultaneous sessions appear side by side, and event-wide items span the room columns. Scroll across the timetable on a narrow screen to see more rooms.
-2. In a fresh demo, the poster slot is in `Room 3` on September 16, 2027, from 18:00 to 19:00 UTC. It has two booked posters and two open spots. Select the poster count to see the individual booked posters.
-3. Save a session with its bookmark button and open `My agenda` to see saved sessions and proposals. Both `Programme` and `My agenda` display their scheduled days in order on one page.
+1. Open the [Upcoming edition](http://localhost:5173/?forum=aligned-incentives) as Asha Raman and choose **Organizer**. A signed-in volunteer can start an edition at any time, and each edition has one organizer. Several private drafts can coexist, while only one edition in a forum can be confirmed or live.
+2. Choose a UTC day six days from today and select **Start drafting**. The blue background shows the number available at each quarter. Use **Calendar** in the draft to pick more dates.
 
-### Grab a talk slot
+### Draft and publish slots
 
-At 17:00 UTC Thursday, three people interested in Mira’s replication talk are available with no agenda clashes. Friday in Room 2 conflicts with `How fields make progress` for two people.
+![The contextual item menu lets Asha choose what to add at a time in the draft timetable.](docs/screenshots/slots.png)
 
-![The slot chooser compares audience availability and agenda conflicts across days and rooms.](docs/screenshots/booking.png)
+In the draft and type menu, counts such as **Talks 2/3** show how many of the three unplanned talks have authors who confirmed time to present. Point to a time to check each format’s usual duration, or drag to check the exact range.
 
-1. Keep Mira Chen selected and open `Sessions`. Mira's unplanned talk, `Who gets credit for replication?`, has a `Choose a slot` action on its row. Select it to see the available talk slots, each audience comparison, and the `Claim slot` action.
-2. Choose Thursday at 17:00–17:30 UTC in `Main stage`, review the audience counts, and select `Claim slot`. The session now appears in that Programme slot.
-3. To start in `Programme`, select `Book this slot` under an open talk slot. Review the time, room, and audience counts for `Who gets credit for replication?`, then select `Claim slot`. If you own several eligible proposals, choose the one to book first.
-4. Open the session again to use `Move here` for another compatible open slot or `Release slot` to return it to `Unplanned`.
+1. Click 14:00 UTC in **Main stage**, then choose **Opening**. The 15-minute opening spans all room columns.
+2. Drag from 14:15 through the 14:30 quarter in **Main stage**, then choose **Talk** to end the slot at 14:45. Select 14:45 and choose **Conclusion**. On a keyboard, move between quarters and rooms with the arrow keys, then press Enter to open the item menu.
+3. Select a card to edit or remove it. Drag it to move it, or drag an edge to resize it. **Undo last programme edit** reverses the latest calendar change.
+4. Enter a valid HTTP or HTTPS meeting URL, then select **Publish slots and invite authors**. Publishing confirms the edition and lets authors take slots. Saved programmes start with a month and year such as **March 2027**. Drafts use **Draft for March 2027**. **Early**, **Mid**, or **Late** is added only when visible editions need to share a month. Exact dates remain in the timetable. Room names supply default venue destinations. The schedule freezes automatically at the scheduled opening. The opening must be within 28 days, and every item must end within 28 days of that opening.
 
-### Move a talk
+![The draft includes the opening, a bookable slot, and the conclusion.](docs/screenshots/publish.png)
 
-1. Keep Forum for Aligned Scientific Incentives selected and use `Demo profile` to choose Mira Chen.
-2. After the booking walkthrough leaves `Who gets credit for replication?` in the Thursday slot, open `Peer review after publication`, choose the Friday talk slot in Room 2, and select `Move here`.
+To add a parallel slot before publishing, open the Talk card and choose **Split into parallel sessions**. Choose a compatible room or use **New room**. To make the second slot a Panel, open it and change its format after splitting.
 
-`Peer review after publication` and `Funding based on scientific work` share three interested people in the seeded data. Moving the talk clears the overlap with the funding panel. The Friday slot shows its own audience clash with `How fields make progress`. The owner can move a booking while booking is open.
+![A talk in Main stage and a panel in Room 1 run at the same time.](docs/screenshots/parallel.png)
 
-### Open an edition and plan an afternoon
+## Authors and attendees
 
-1. Use `Switch forum` to choose Community Data Roundtable. Use `Demo profile` to choose Asha Raman, then open `Organizer`. `Plan an edition` and `Create edition` open a new edition at any waiting count. `Proposal target` controls when the backlog prompts you to plan. For the short walkthrough, use the seeded Gathering edition from `Choose edition`.
-2. Review its two candidate date periods and the response counts. To add another period, select `Propose a date period` and enter a name and inclusive first and last UTC dates. Use `Propose a time window` to propose exact hours. When you are ready to lay out the programme, select `Start planning`.
-3. Use `Add programme item` three times for `Mid-January` on January 14, 2027. Add an opening at 12:45–13:00 UTC, a panel slot in `Roundtable Room` at 13:00–13:30 UTC, and a conclusion at 13:30–13:45 UTC. Select `Add to draft` after each item. `Use this time` in the organizer heatmap prefills a draft item when you select a proposed quarter. Propose a window first if you want to schedule one of the nearby times.
-4. Select `Publish slots and open booking`. Switch to Rafael Ortiz and open `Programme` to book `What does ongoing consent look like?` into the new panel slot.
+### Book a slot
 
-New editions start with their own schedule and an empty enrollment list. Authors can keep proposing sessions in the forum as editions progress. Organizers can add parallel slots in separate rooms, and a poster hall can host several posters in one slot. After booking, map venue destinations and save a meeting link, then select `Open conference` to enter Live. Participants can keep editing their personal calendar and discussing proposals after an edition goes live.
+![Mira reviews a talk slot in the published programme.](docs/screenshots/claim.png)
+
+1. Switch back to Mira Chen. On **Sessions**, select **Choose a slot** in the banner to see the booking timetable. You can also start from **Programme**. To focus on compatible openings for “Who gets credit for replication?”, use **Choose a slot** on that proposal’s row. [Choose a session](docs/screenshots/choose-session.png) shows the proposal choice after selecting a free slot.
+2. Open the **+ Talk** card at 14:15 UTC. If several of your unplanned proposals fit, choose which one to present. Otherwise, continue to review. Confirm the time, room, audience breakdown, and any agenda conflicts, then select **Claim slot**. Nothing is reserved before confirmation. Use **Manage booking** to move or release the talk while booking is open. The swap arrows mark a booking **Open to swap**.
+3. If none of the times work, select **Request more slots** below the timetable and choose **More time** or **More parallel rooms**. If every slot is taken, this link appears at the top.
+
+If any part of the slot is marked **Not available**, **Maybe**, or unanswered, [check your availability](docs/screenshots/check-availability.png) first. You can edit that day or confirm just the slot. Calendar edits stay saved even if you cancel the booking.
+
+Open **Programme** for the full schedule or **My agenda** for your saved proposals and bookings. For another author’s proposal, select its filled bookmark again to remove it from your agenda. Another author’s swap arrows open their discussion so you can coordinate a change.
+
+### Review past sessions
+
+Open “Keeping a public record of peer review” as Mira to see a past session and its original booking and discussion. Sessions become past when their booked time ends. The author can choose **It didn’t happen** to return the proposal to the backlog while keeping the missed booking in its history. “Writing a summary of open research questions” shows a seeded missed booking.
+
+To run a past session again, choose **Offer a rerun**. This opens a prefilled proposal. Review and submit it to start a new thread. Only your own bookmark carries over. [Organizer debrief follow-up](https://github.com/Bycelium/OpenOnlineForum/issues/2)
+
+## Organizer follow-up
+
+1. As Asha, open **Organizer**. Review the slot requests, then select **Add slots**. You can place new items on further dates. The preview shows when the conclusion needs to move after them. **Publish additions** keeps existing bookings and the original opening.
+2. At the scheduled opening, the edition becomes Live automatically. **Join conference** uses the published meeting URL, the schedule is frozen, and the edition becomes Past after its final published item ends.
+
+## Booking sample
+
+Open the [booking sample](http://localhost:5173/?event=assembly) as Mira and choose a slot for “Who gets credit for replication?” Compare compatible openings on both scheduled days. The people icon shows how many interested people can attend the whole slot. The warning icon counts people who also bookmarked an overlapping session. Click an open card for confirmed, partly available, maybe, unavailable, and unknown counts. [Slot review](docs/screenshots/confirm.png)
+
+![Mira compares compatible slots, audience totals, and clashes in separate room columns.](docs/screenshots/booking.png)
+
+In the [sample programme](http://localhost:5173/?event=assembly#programme), parallel sessions appear side by side and event-wide items span all rooms. Select the poster count in **Room 3** on the first scheduled day to browse booked posters. The plus count shows remaining places. Jules’s “How fields make progress” illustrates the **Open to swap** marker.
+
+![The booking sample programme shows concurrent sessions and open slots.](docs/screenshots/programme.png)
+
+[Programme additions preview](docs/screenshots/extension.png) · [Launch issue](https://github.com/Bycelium/OpenOnlineForum/issues/1)
 
 ## Demo data and reset
 
-The demo uses local browser storage. It stores forums, editions, proposals, personal availability, and programme details under `open-online-forum.conferences.v1`. It stores the selected identity under `open-online-forum.identity.v1`. The browser keeps previously saved edition dates and bookings. The January and February sample periods and extra waiting proposals appear when the demo starts with fresh storage.
-
-To reset only this demo, open DevTools on `http://localhost:5173` and run the following in the Console.
+The demo saves forums, editions, proposals, personal availability, and programme details in this browser. To reset this demo, open DevTools on the local forum and run this in the Console.
 
 ```js
-localStorage.removeItem('open-online-forum.conferences.v1')
-localStorage.removeItem('open-online-forum.identity.v1')
+localStorage.removeItem('open-online-forum.conferences.v2')
+localStorage.removeItem('open-online-forum.identity.v2')
 localStorage.removeItem('open-online-forum.display-time-zone')
 location.reload()
 ```
 
-This preserves other sites' storage. A profile created in the UI is a local demo identity. Its handle is checked using ATproto-style syntax such as `mira.example.org`, but no ATproto network, resolver, account, or remote repository is contacted.
+The organizer simulation has separate storage. Use **Start over** in its **Sessions** view to reset it.
 
-For implementation details, see the [agent guide](docs/agents/README.md).
+Demo sign-in checks ATproto-style handle syntax, such as mira.example.org. A matching handle selects the local profile in this browser. Account verification and cross-device synchronization are launch work.
+
+[Agent and implementation guide](docs/agents/README.md)

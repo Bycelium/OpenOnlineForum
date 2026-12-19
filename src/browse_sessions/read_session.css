@@ -1,0 +1,195 @@
+.forum-modal.session-modal {
+  --session-thread-inset: clamp(.85rem, 3vw, 1.5rem);
+  width: min(45rem, calc(100% - 1rem));
+  padding: 0;
+  scroll-padding-block-start: 7rem;
+}
+
+.session-modal .forum-modal-head {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: 0;
+  margin: 0;
+  padding: .85rem var(--session-thread-inset) .65rem;
+  border-block-end: 1px solid var(--line);
+  background: var(--page);
+}
+
+.session-modal .forum-modal-head h2 {
+  color: var(--accent);
+  font-size: clamp(1.12rem, 4vw, 1.42rem);
+}
+
+.session-modal > .forum-error { margin: .7rem var(--session-thread-inset) 0; }
+.session-modal-back { padding: .5rem var(--session-thread-inset) 0; }
+
+.session-thread {
+  display: grid;
+  gap: 1.2rem;
+  padding: .8rem var(--session-thread-inset) var(--session-thread-inset);
+}
+
+.session-thread-context,
+.session-thread-schedule,
+.session-post-heading,
+.session-proposal-actions,
+.session-comment-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .2rem .6rem;
+  color: var(--muted);
+  font-size: .83rem;
+}
+
+.session-thread-context { justify-content: space-between; }
+.session-thread-schedule time, .session-comment-heading time { font-variant-numeric: tabular-nums; }
+.session-thread-schedule .category-label { align-self: center; }
+
+.session-thread-jump {
+  min-height: 1.75rem;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+.session-thread-proposal {
+  border-block: 1px solid var(--line);
+}
+
+.session-post-heading {
+  justify-content: space-between;
+  padding-block: .55rem;
+}
+
+.session-post-heading strong, .session-comment-heading strong { color: var(--ink); }
+.session-post-heading strong { font-size: .97rem; }
+.session-proposal-content { padding-block: 0 .6rem; }
+.session-thread .session-proposal-note { margin-block: .15rem .5rem; color: var(--muted); font-size: .86rem; overflow-wrap: anywhere; }
+.session-post-text { white-space: pre-wrap; }
+
+.session-proposal-actions {
+  align-items: center;
+  justify-content: space-between;
+  padding-block: .5rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.session-thread-discussion h3 {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  color: var(--accent);
+}
+
+.session-thread-discussion h3 span { color: var(--muted); font-size: .86rem; font-weight: 500; }
+.session-thread :is(h3, a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.session-thread-comments {
+  margin: .5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-thread-comments > li { padding-block: .53rem; border-block-end: 1px solid var(--line); }
+.session-comment-heading { justify-content: space-between; }
+.session-thread .session-thread-note { margin-block: .55rem 0; color: var(--muted); font-size: .9rem; }
+
+.session-thread-composer { display: grid; gap: .4rem; margin-block-start: .7rem; }
+.session-thread-composer label { color: var(--ink); font-size: .88rem; font-weight: 650; }
+.session-thread-composer textarea { width: 100%; }
+.session-thread-composer .forum-button { justify-self: start; }
+
+.booking-review {
+  display: grid;
+  gap: .65rem;
+}
+
+.booking-review-proposal {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .2rem .55rem;
+}
+
+.booking-review-time {
+  display: grid;
+  gap: .15rem;
+  font-size: .9rem;
+  color: var(--muted);
+}
+
+.booking-review-time :is(time, strong) { color: var(--ink); font-weight: 650; }
+
+.forum-modal:has(.booking-session-choices, .booking-availability) { width: min(32rem, calc(100% - 2rem)); }
+
+.booking-availability-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .85rem;
+}
+
+.booking-availability-actions :is(.forum-button, .booking-availability-link) { min-height: 2.75rem; }
+
+.booking-availability-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: .88rem;
+  font-weight: 650;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+.booking-availability-link:not(:disabled):hover { color: var(--accent-hover); }
+
+.booking-session-choices ul {
+  margin: 0;
+  padding: 0;
+  border-block-start: 1px solid var(--line);
+  list-style: none;
+}
+
+.booking-session-choices li { border-block-end: 1px solid var(--line); }
+
+.booking-session-choices button {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .55rem .25rem;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 650;
+  text-align: start;
+}
+
+.booking-session-choices button:hover { background: var(--accent-tint); }
+.booking-session-choices button:focus-visible { outline-offset: -2px; }
+
+.booking-review-audience {
+  display: grid;
+  gap: .4rem;
+  padding-block: .6rem;
+  border-block: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.booking-review-audience :is(strong, dd) { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
+.booking-review-totals, .booking-review-availability { display: flex; flex-wrap: wrap; gap: .3rem .9rem; }
+.booking-review-metric, .booking-review-availability > div { display: inline-flex; align-items: center; gap: .3rem; }
+.booking-review-metric svg { flex: none; color: var(--accent); }
+.booking-review-availability, .booking-review-availability dd { margin: 0; }
+.booking-review-availability dd { order: -1; }
+.booking-review-clashes { display: grid; gap: .15rem; margin: 0; padding: 0; list-style: none; }
+.booking-review-clashes li { display: flex; align-items: baseline; gap: .45rem; }
+.booking-review-problem { font-size: .9rem; font-weight: 650; }
+.booking-request-back { margin-block-start: .65rem; }

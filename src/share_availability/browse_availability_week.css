@@ -1,0 +1,139 @@
+.availability-week-scroll {
+  --availability-gutter-width: 3.4rem;
+  --availability-day-width: 4.25rem;
+  --availability-header-height: 2.3rem;
+  max-block-size: clamp(15rem, 63vh, 35rem);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+  scroll-padding-inline-start: var(--availability-gutter-width);
+  scroll-padding-block-start: var(--availability-header-height);
+}
+
+.availability-week-scroll[data-compact] { max-block-size: 15rem; }
+
+.availability-week-grid {
+  --availability-quarter-height: 1.15rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--availability-gutter-width) repeat(var(--availability-week-days), minmax(var(--availability-day-width), 1fr));
+  grid-template-rows: var(--availability-header-height) auto;
+  min-width: calc(var(--availability-gutter-width) + var(--availability-week-days) * var(--availability-day-width));
+}
+
+.availability-week-gutter-heading,
+.availability-week-date {
+  position: sticky;
+  z-index: 3;
+  inset-block-start: 0;
+  grid-row: 1;
+  background: var(--page);
+  border-block-end: 1px solid var(--line);
+}
+
+.availability-week-date {
+  display: grid;
+  grid-auto-flow: column;
+  place-content: center;
+  align-items: baseline;
+  gap: .28rem;
+  padding: .15rem;
+  border-inline-start: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .69rem;
+  font-weight: 670;
+}
+
+.availability-week-date time {
+  color: var(--ink);
+  font-size: .95rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 710;
+}
+
+.availability-week-gutter-heading,
+.availability-week-axis {
+  position: sticky;
+  z-index: 4;
+  inset-inline-start: 0;
+  grid-column: 1;
+  background: var(--page);
+}
+
+.availability-week-gutter-heading {
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: .7rem;
+  font-weight: 670;
+}
+
+.availability-week-axis,
+.availability-week-lines,
+.availability-week-day {
+  display: grid;
+  grid-template-rows: repeat(var(--availability-week-rows), var(--availability-quarter-height));
+}
+
+.availability-week-axis {
+  grid-row: 2;
+  color: var(--muted);
+  box-shadow: 1px 0 var(--line);
+  font-size: .69rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.availability-week-axis span {
+  display: flex;
+  align-items: flex-start;
+  gap: .16rem;
+  padding-inline: .36rem .18rem;
+  padding-block-start: .12rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.availability-week-lines {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--line) 20%, var(--page));
+}
+
+.availability-week-lines span { border-block-start: 1px solid var(--line); }
+
+.availability-week-days {
+  position: relative;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 2 / -1;
+  grid-row: 2;
+}
+
+.availability-week-day {
+  min-width: 0;
+  border-inline-start: 1px solid var(--line);
+}
+
+.availability-week-cell {
+  box-sizing: border-box;
+  position: relative;
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-block-start: 1px solid color-mix(in srgb, var(--accent) 9%, transparent);
+  border-radius: 0;
+}
+
+.availability-week-cell[data-hour] { border-block-start-color: color-mix(in srgb, var(--accent) 19%, transparent); }
+
+.availability-week-cell:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (pointer: coarse) {
+  .availability-week-grid { --availability-quarter-height: 1.6rem; }
+}

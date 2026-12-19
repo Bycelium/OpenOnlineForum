@@ -1,0 +1,299 @@
+.availability-aggregate {
+  --availability-fill: #f7f9fc;
+  --availability-fill-ink: #21456c;
+  background: var(--availability-fill);
+  color: var(--availability-fill-ink);
+}
+
+.availability-aggregate[data-availability-answered='false'] {
+  --availability-fill: repeating-linear-gradient(135deg, #fff 0 8px, #f1f4f7 8px 9px);
+}
+
+.availability-aggregate[data-availability-intensity='1'] { --availability-fill: #e7eff8; }
+.availability-aggregate[data-availability-intensity='2'] { --availability-fill: #cddff0; }
+.availability-aggregate[data-availability-intensity='3'] { --availability-fill: #a9c6e2; }
+.availability-aggregate[data-availability-intensity='4'] { --availability-fill: #759ec6; --availability-fill-ink: #102c48; }
+
+.availability-panel,
+.availability-month {
+  display: grid;
+  min-width: 0;
+  gap: .65rem;
+}
+
+.availability-month { container: availability-month / inline-size; }
+
+.availability-panel-heading,
+.availability-month-heading,
+.availability-month-navigation {
+  display: flex;
+  align-items: center;
+  gap: .35rem .65rem;
+  flex-wrap: wrap;
+}
+
+.availability-panel-heading,
+.availability-month-heading { justify-content: space-between; }
+.availability-panel-heading h2 { margin: 0; font-size: 1.45rem; }
+
+.availability-month-heading h3 {
+  margin: 0;
+  font-size: clamp(.95rem, 2.5vw, 1.25rem);
+  color: var(--accent);
+}
+
+.availability-month-navigation { margin-inline-start: auto; gap: .25rem; }
+
+.availability-arrow,
+.availability-week-choice,
+.availability-date {
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  background: var(--page);
+  font: inherit;
+  cursor: pointer;
+}
+
+.availability-arrow {
+  display: grid;
+  inline-size: 2rem;
+  block-size: 2rem;
+  place-content: center;
+  border: 1px solid var(--line);
+  border-radius: .25rem;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.availability-arrow:hover,
+.availability-week-choice:hover { background: var(--accent-tint); }
+
+.availability-month-grid {
+  display: grid;
+  grid-template-columns: clamp(1.75rem, 4cqi, 2.7rem) repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--line);
+  background: var(--line);
+}
+
+.availability-month-grid > span {
+  background: var(--page);
+}
+
+.availability-weekday {
+  padding: .45rem .05rem;
+  color: var(--muted);
+  font-size: clamp(.58rem, 1.7cqi, .77rem);
+  font-weight: 650;
+  text-align: center;
+}
+
+.availability-month-date { display: contents; }
+
+.availability-week-choice {
+  display: grid;
+  place-content: center;
+}
+
+.availability-week-choice[aria-pressed='true'] { background: var(--accent); color: white; }
+
+.availability-month-grid .availability-date {
+  position: relative;
+  display: grid;
+  min-inline-size: 0;
+  min-height: clamp(3.25rem, 6vw, 4.5rem);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  padding: .35rem clamp(.2rem, 1cqi, .6rem);
+  background: var(--availability-fill);
+  color: var(--availability-fill-ink);
+}
+
+.availability-month[data-compact] .availability-date { min-height: 3.1rem; }
+.availability-month[data-compact] { gap: .4rem; }
+
+.availability-date-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .08rem;
+  align-self: start;
+  min-height: 1.4rem;
+}
+
+.availability-date time {
+  display: grid;
+  flex: none;
+  place-content: center;
+  min-width: 1.45rem;
+  min-height: 1.45rem;
+  font-size: 1.3rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  font-weight: 680;
+  white-space: nowrap;
+}
+
+.availability-date[data-today] time {
+  inline-size: 1.95rem;
+  block-size: 1.95rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+}
+
+.availability-date[data-outside-month] time { opacity: .58; }
+
+.availability-month-grid .availability-date:hover,
+.availability-month-grid .availability-date[aria-pressed='true'] {
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.availability-month-grid .availability-date[data-week-selected] {
+  box-shadow: inset 0 2px var(--accent), inset 0 -2px var(--accent);
+}
+.availability-month-grid .availability-date[data-week-start] {
+  box-shadow: inset 2px 0 var(--accent), inset 0 2px var(--accent), inset 0 -2px var(--accent);
+}
+.availability-month-grid .availability-date[data-week-end] {
+  box-shadow: inset -2px 0 var(--accent), inset 0 2px var(--accent), inset 0 -2px var(--accent);
+}
+
+.availability-month-grid .availability-date:focus-visible,
+.availability-week-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; z-index: 2; }
+
+.availability-date-count {
+  display: flex;
+  align-items: center;
+  gap: .18rem;
+  justify-self: end;
+  color: #496781;
+  font-size: .76rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.availability-date:is([data-availability-intensity='3'], [data-availability-intensity='4']) .availability-date-count {
+  color: var(--availability-fill-ink);
+}
+
+.availability-date[data-availability-answered='false'] .availability-date-count { color: #627487; font-weight: 500; }
+
+.availability-day-mark {
+  display: grid;
+  flex: none;
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  place-content: center;
+  color: #a33131;
+  font-size: 1rem;
+  font-weight: 750;
+  line-height: 1;
+}
+
+.availability-day-mark:is([data-status='available'], [data-status='partial']) { color: #17633c; }
+.availability-day-mark[data-status='maybe'] { color: #8a5709; }
+
+.availability-date[data-availability-intensity='4'] .availability-day-mark {
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 8%, var(--page));
+}
+
+.availability-day-mark[data-status='partial'] { font-size: 0; }
+
+.availability-day-mark[data-status='partial']::before {
+  content: '';
+  inline-size: .66rem;
+  block-size: .66rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: linear-gradient(to right, currentColor 50%, transparent 50%);
+}
+
+.availability-scheduled {
+  position: absolute;
+  bottom: .35rem;
+  inset-inline-start: .45rem;
+  width: .28rem;
+  height: .28rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.availability-month-key,
+.availability-save-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: .79rem;
+}
+
+.availability-month-key > span { margin-inline-start: .15rem; }
+.availability-save-status:empty { display: none; }
+
+.availability-selection {
+  display: grid;
+  gap: .6rem;
+  padding-block-start: .5rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.availability-selection-summary { display: grid; gap: .3rem; }
+.availability-selection-summary h3 { margin: 0; color: var(--ink); font-size: 1rem; }
+.availability-selection-summary p { margin: 0; color: var(--muted); font-size: .85rem; }
+.availability-selection-summary p strong { color: var(--accent); }
+
+.availability-selection-summary ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .2rem .85rem;
+  margin: .05rem 0 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: .78rem;
+  list-style: none;
+}
+
+.availability-selection-summary li strong { color: var(--ink); }
+.availability-selection-action { justify-self: start; }
+
+@container availability-month (max-width: 30rem) {
+  .availability-day-mark { inline-size: .9rem; block-size: .9rem; font-size: .85rem; }
+  .availability-date time { min-width: 1.1rem; min-height: 1.1rem; font-size: 1rem; }
+  .availability-date[data-today] time { inline-size: 1.5rem; block-size: 1.5rem; }
+  .availability-date-count { font-size: .7rem; }
+  .availability-date-count svg { width: 10px; height: 10px; }
+}
+
+@container availability-month (max-width: 23rem) {
+  .availability-month-grid {
+    grid-template-columns: 1.6rem repeat(7, minmax(0, 1fr));
+  }
+
+  .availability-month-grid .availability-date { padding: .25rem .18rem; }
+  .availability-date-top { justify-content: center; }
+  .availability-date-count { gap: .1rem; }
+
+  .availability-day-mark {
+    position: absolute;
+    inset-inline-start: .15rem;
+    inset-block-end: .2rem;
+    inline-size: .75rem;
+    block-size: .75rem;
+  }
+
+  .availability-scheduled { inset-inline-start: .2rem; }
+}
+
+@container availability-month (max-width: 20rem) {
+  .availability-date-count svg { display: none; }
+}
+
+@media (forced-colors: active) {
+  .availability-day-mark[data-status='partial'] { font-size: .85rem; }
+  .availability-day-mark[data-status='partial']::before { display: none; }
+}

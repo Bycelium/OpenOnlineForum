@@ -1,0 +1,282 @@
+.availability-selection-editor {
+  --availability-green: #17633c;
+  --availability-orange: #8a5709;
+  --availability-red: #a33131;
+  container: availability-answer / inline-size;
+  display: grid;
+  gap: .5rem;
+  min-width: 0;
+}
+
+.availability-answer-label {
+  margin: 0;
+  color: var(--ink);
+  font-size: .96rem;
+  font-weight: 700;
+}
+
+.availability-selection-editor .availability-selection-summary h3 { display: none; }
+
+.availability-answer-actions,
+.availability-answer-utilities {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.availability-answer-actions { gap: .12rem .65rem; }
+.availability-answer-utilities { gap: .12rem; }
+
+.availability-response-group {
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, auto));
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+  background: var(--page);
+}
+
+.availability-response,
+.availability-editor-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .28rem;
+  padding: .28rem .5rem;
+  border: 0;
+  border-radius: .24rem;
+  background: transparent;
+  font-size: .79rem;
+  font-weight: 650;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.availability-response {
+  position: relative;
+  min-block-size: 1.95rem;
+  background: var(--response-tint);
+  color: var(--response-ink);
+}
+
+.availability-response[data-answer='available'] {
+  --response-tint: #f0f8f3;
+  --response-active: #def2e5;
+  --response-ink: var(--availability-green);
+}
+
+.availability-response[data-answer='maybe'] {
+  --response-tint: #fff8eb;
+  --response-active: #faecc9;
+  --response-ink: var(--availability-orange);
+}
+
+.availability-response[data-answer='unavailable'] {
+  --response-tint: #fff3f1;
+  --response-active: #f9e4e0;
+  --response-ink: var(--availability-red);
+}
+
+.availability-response > :is(span, svg) {
+  flex: none;
+  inline-size: .88rem;
+  text-align: center;
+  font-size: .93rem;
+  font-weight: 760;
+}
+
+.availability-response:is([aria-pressed='true'], [aria-expanded='true']) {
+  background: var(--response-active);
+  box-shadow: inset 0 0 0 1px var(--response-ink);
+}
+
+.availability-response:focus-visible { z-index: 1; outline-offset: 1px; }
+
+.availability-editor-action {
+  min-block-size: 2.3rem;
+  color: var(--accent);
+}
+
+.availability-editor-action[aria-pressed='true'] {
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.availability-editor-action[data-available='false'] { color: var(--muted); opacity: .62; }
+.availability-selection-editor [aria-disabled='true'] { cursor: default; }
+
+.availability-editor-action > span { font-size: .97rem; line-height: 1; }
+
+.availability-editor {
+  display: grid;
+  gap: .28rem;
+  min-width: 0;
+}
+
+.availability-editor-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: .45rem;
+}
+
+.availability-editor[data-slot-context] .availability-editor-actions { grid-template-columns: auto minmax(0, 1fr) auto; }
+
+.availability-range-action { min-block-size: 1.9rem; }
+
+.availability-editor-help,
+.availability-quarter-detail {
+  margin: 0;
+  color: var(--muted);
+  font-size: .77rem;
+  line-height: 1.35;
+}
+
+.availability-quarter-detail {
+  block-size: 1lh;
+  overflow: auto;
+}
+
+.availability-editor-help-mouse { display: none; }
+.availability-editor-grid { user-select: none; }
+.availability-editor-grid .availability-week-day { container-type: inline-size; }
+
+.availability-editor-grid .availability-week-cell {
+  display: flex;
+  align-items: center;
+  padding-inline: .34rem;
+  touch-action: manipulation;
+  color: var(--availability-fill-ink);
+  cursor: pointer;
+}
+
+.availability-editor-grid .availability-week-cell[data-availability-answered='false'] {
+  --availability-fill: repeating-linear-gradient(135deg, #fdfefe 0 7px, #f4f7fa 7px 8px);
+}
+
+.availability-editor-grid .availability-week-cell[data-personal='available'] {
+  border-block-start-color: #a9d6b8;
+  background: #d8f0e0;
+  box-shadow: inset 2px 0 #4d976a;
+  color: var(--availability-green);
+}
+
+.availability-editor-grid .availability-week-cell[data-personal='available']:not([data-run-start]) {
+  border-block-start-color: transparent;
+}
+
+.availability-editor-grid .availability-week-cell[data-personal='maybe'] {
+  background: linear-gradient(#f5bf552e, #f5bf552e), var(--availability-fill);
+  box-shadow: inset 2px 0 #cb9b51;
+  --quarter-status-ink: var(--availability-orange);
+  --quarter-status-tint: #fff5e0;
+}
+
+.availability-editor-grid .availability-week-cell[data-personal='unavailable'] {
+  background: linear-gradient(#e19b9233, #e19b9233), var(--availability-fill);
+  box-shadow: inset 2px 0 #ca8179;
+  --quarter-status-ink: var(--availability-red);
+  --quarter-status-tint: #fff0ed;
+}
+
+.availability-editor-grid .availability-week-cell[data-clearing] {
+  border: 1px dashed var(--availability-green);
+  background: #f1fbf4;
+}
+
+.availability-editor-grid .availability-week-cell[data-booking-slot]::after {
+  position: absolute;
+  inset: 0;
+  border-inline: 2px solid var(--accent);
+  content: '';
+  pointer-events: none;
+}
+
+.availability-editor-grid .availability-week-cell[data-booking-slot-start]::after { border-block-start: 2px solid var(--accent); }
+.availability-editor-grid .availability-week-cell[data-booking-slot-end]::after { border-block-end: 2px solid var(--accent); }
+
+.availability-editor-run {
+  display: inline-flex;
+  align-items: center;
+  gap: .18rem;
+  min-width: 0;
+  color: var(--availability-green);
+  font-size: .72rem;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.availability-editor-run svg { flex: none; }
+.availability-editor-run span { display: none; }
+
+.availability-quarter-status {
+  display: grid;
+  inline-size: .85rem;
+  block-size: .85rem;
+  place-content: center;
+  border-radius: 50%;
+  background: var(--quarter-status-tint);
+  color: var(--quarter-status-ink);
+  font-size: .72rem;
+  font-weight: 750;
+}
+
+.availability-heatmap-count {
+  margin-inline-start: auto;
+  font-size: .68rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+@container (min-width: 6.25rem) {
+  .availability-editor-run span { display: inline; }
+}
+
+@container availability-answer (max-width: 19rem) {
+  .availability-response-group { inline-size: 100%; }
+
+  .availability-response {
+    flex-direction: column;
+    gap: .2rem;
+    min-block-size: 2.75rem;
+    min-inline-size: 0;
+    padding: .3rem .2rem;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .availability-response > :is(span, svg) {
+    block-size: .9rem;
+    line-height: 1;
+  }
+}
+
+@container availability-answer (max-width: 27rem) {
+  .availability-editor-help { min-block-size: 2lh; }
+  .availability-quarter-detail { block-size: 2lh; }
+}
+
+@media (pointer: coarse) {
+  .availability-response,
+  .availability-editor-action { min-block-size: 2.75rem; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .availability-editor-help-touch { display: none; }
+  .availability-editor-help-mouse { display: inline; }
+
+  .availability-editor-grid .availability-week-cell:hover:not(:focus-visible) {
+    z-index: 1;
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+  }
+
+  .availability-response:hover:not([aria-disabled='true']) { background: var(--response-active); }
+  .availability-editor-action:hover:not([aria-disabled='true']) { background: var(--subtle); }
+}
