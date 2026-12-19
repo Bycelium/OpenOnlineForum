@@ -8,6 +8,9 @@ Use the [domain template](../templates/domain.md) to add a glossary entry.
 | --- | --- |
 | [Identity](identity.md) | The stable ATproto account that identifies a person when they sign in and act. |
 | [Forum](forum.md) | A permanent place where people publish proposals about a shared topic. |
-| [Session proposal](session_proposal.md) | An author’s public suggestion for a session in one forum. |
+| [Forum name](forum_name.md) | The permanent, unique public title of a forum. |
+| [Session](session.md) | The type that groups the supported kinds of proposals. |
+| [Talk](talk.md) | A proposed presentation with an abstract describing what the speaker plans to cover. |
+| [Slug](slug.md) | A permanent path segment in the public address of a forum or talk. |
 
 Earlier discussions about scheduling, bookings, and programme history are in the [historical domain discussion](https://github.com/Bycelium/OpenOnlineForum/blob/885cd69/docs/domain.md).

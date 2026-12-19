@@ -11,11 +11,13 @@ export interface CreateForumInput {
   description?: string
 }
 
+export type CreateForumResult = Result<Forum> | { ok: false; error: 'name_taken'; forum: Forum; message: string }
+
 export async function createForum(
   repository: ForumRepository,
   identity: Identity | null,
   input: CreateForumInput,
-): Promise<Result<Forum>> {
+): Promise<CreateForumResult> {
   if (!identity) {
     return { ok: false, error: 'sign_in_required', message: 'Sign in to create a forum.' }
   }
@@ -29,12 +31,13 @@ export async function createForum(
     return { ok: false, error: 'invalid_input', message: `Keep the founding description to ${maxForumDescriptionLength} characters.` }
   }
 
-  const forum: Forum = {
+  const result = await repository.addForum({
     id: crypto.randomUUID(),
     name,
     ...(description ? { description } : {}),
     createdBy: { did: identity.did, handle: identity.handle },
-  }
-  await repository.addForum(forum)
-  return { ok: true, value: forum }
+  })
+  return result.ok
+    ? result
+    : { ok: false, error: 'name_taken', forum: result.forum, message: 'A forum with this name already exists.' }
 }

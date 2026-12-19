@@ -1,0 +1,91 @@
+.account-menu {
+  min-width: 0;
+  margin-inline-start: auto;
+}
+
+.button.account-menu-trigger {
+  max-width: 100%;
+  min-height: 2.5rem;
+  gap: .5rem;
+  padding: .375rem .625rem;
+  color: var(--oxford-blue);
+  background: transparent;
+  font-size: .875rem;
+}
+
+.account-menu-handle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-menu-icon { display: none; }
+
+.account-menu-trigger::after {
+  content: '';
+  width: .375rem;
+  height: .375rem;
+  flex: none;
+  margin-block-start: -.1875rem;
+  border-block-end: 1.5px solid currentColor;
+  border-inline-end: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.account-menu-trigger[aria-expanded='true']::after {
+  margin-block-start: .1875rem;
+  transform: rotate(225deg);
+}
+
+.account-menu-panel {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: calc(100% - .375rem);
+  inset-inline-end: 0;
+  width: min(100%, 16rem);
+  padding: .375rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: #fff;
+  box-shadow: 0 .25rem .75rem rgb(24 55 85 / .12);
+}
+
+.account-menu-identity {
+  margin: 0;
+  padding: .375rem .625rem;
+  color: var(--text-muted);
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+
+.button.account-menu-sign-out {
+  width: 100%;
+  min-height: 2.5rem;
+  justify-content: start;
+  padding: .375rem .625rem;
+  color: var(--oxford-blue);
+  background: transparent;
+  font-size: .875rem;
+}
+
+.button.account-menu-trigger:is(:hover, [aria-expanded='true']),
+.button.account-menu-sign-out:hover { background: var(--surface-blue); }
+
+.account-menu-sign-out[aria-disabled='true'] { cursor: progress; }
+
+.account-menu-panel .form-problem {
+  padding: .375rem .625rem;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 25.625rem) {
+  .button.account-menu-trigger {
+    min-width: 2.5rem;
+    gap: .375rem;
+    padding-inline: .5rem;
+  }
+
+  .account-menu-handle { display: none; }
+  .account-menu-icon { display: block; flex: none; }
+}

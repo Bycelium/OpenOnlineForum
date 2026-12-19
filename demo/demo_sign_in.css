@@ -1,0 +1,31 @@
+.demo-accounts-title {
+  margin-bottom: .5rem;
+  color: var(--oxford-dark);
+  font-weight: 650;
+}
+
+.demo-account-list {
+  margin: 0;
+  padding: 0;
+  border-block-start: 1px solid var(--border);
+  list-style: none;
+}
+
+.demo-account-list li { border-block-end: 1px solid var(--border); }
+
+.demo-account {
+  display: grid;
+  gap: .125rem;
+  width: 100%;
+  padding: .75rem 0;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.demo-account[aria-disabled='true'] { cursor: progress; }
+.demo-account-name { font-weight: 650; }
+.demo-account-handle { color: var(--text-muted); font-size: .875rem; }
+.demo-sign-in-status { margin: .75rem 0 0; }

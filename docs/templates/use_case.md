@@ -1,29 +1,24 @@
 # Use case template
 
-Copy the block to `docs/use_cases/verb_object.md` and name one action in the title. Reuse the use case across journeys that call for the same action. Remove optional sections if empty.
+Copy the block to `docs/use_cases/verb_object.md` and name one action in the title. Reuse the use case across journeys that call for the same action.
 
-See the example use case [Propose a session](../use_cases/propose_session.md).
+Give each scenario concrete starting conditions, the complete action, and an observable outcome. Put form entry and submission under **When**. Use separate scenarios for relevant failures and recovery paths.
+
+See the example use case [Propose a talk](../use_cases/propose_talk.md).
 
 ```markdown
 # [Action stated as a verb and object]
 
-[Name who acts, what they want, and any requirements that must be met before they can act.]
+[Name who acts and what they want.]
 
-## Behavior
+## [Outcome or situation]
 
-1. [Describe what the person does.]
-2. [Describe how the application responds.]
-
-## Result
-
-[Describe what the person can see or do after the action succeeds.]
-
-## Alternate paths
-
-[Optional. Describe relevant failures and how the person can recover.]
+- **Given** [the actor and the starting conditions]
+- **When** [the actor performs the complete action]
+- **Then** [the actor sees or can do something that demonstrates the outcome].
 
 ## Related documents
 
 - [Domain term](../domain/term_name.md)
-- [Journey](../journeys/journey_name.md)
+- [Journey](../journeys/journey_name/README.md)
 ```

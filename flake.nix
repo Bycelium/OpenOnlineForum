@@ -1,5 +1,5 @@
 {
-  description = "Open Online Forum development environment";
+  description = "Development environment for Open Online Forums";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 

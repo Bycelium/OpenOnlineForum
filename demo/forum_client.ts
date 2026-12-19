@@ -1,11 +1,12 @@
 import type { ParticipantApi } from '../src/app/participant_app.tsx'
-import { forumPath, proposalPath } from '../src/app/paths.ts'
+import type { Forum } from '../src/domain/forum.ts'
 import type { Identity } from '../src/domain/identity.ts'
+import { proposalApiPath, proposalsApiPath } from './api_paths.ts'
+import type { DemoAccountId } from './demo_accounts.ts'
 
-async function request<T>(path: string, operation = 'GET', body?: object): Promise<T> {
-  let response: Response
+async function sendRequest(path: string, operation: string, body?: object): Promise<Response> {
   try {
-    response = await fetch(`/api${path}`, {
+    return await fetch(`/api${path}`, {
       method: operation,
       ...(body && {
         headers: { 'Content-Type': 'application/json' },
@@ -15,6 +16,9 @@ async function request<T>(path: string, operation = 'GET', body?: object): Promi
   } catch {
     throw new Error('The local forum service could not be reached. Try again.')
   }
+}
+
+async function readResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const problem = await response.json().catch(() => null)
     throw new Error(typeof problem?.message === 'string' ? problem.message : 'The forum service could not complete the request. Try again.')
@@ -24,11 +28,32 @@ async function request<T>(path: string, operation = 'GET', body?: object): Promi
   })
 }
 
-export const forumClient: ParticipantApi & { signIn: () => Promise<Identity> } = {
+async function request<T>(path: string, operation = 'GET', body?: object): Promise<T> {
+  return readResponse(await sendRequest(path, operation, body))
+}
+
+export const forumClient: ParticipantApi & { signIn: (account: DemoAccountId) => Promise<Identity> } = {
   session: () => request('/session'),
-  signIn: () => request('/sign-in', 'POST'),
-  createForum: input => request('/forums', 'POST', input),
-  forum: forumId => request(forumPath(forumId)),
-  publishProposal: (forumId, input) => request(`${forumPath(forumId)}/proposals`, 'POST', input),
-  proposal: (forumId, proposalId) => request(proposalPath(forumId, proposalId)),
+  signIn: account => request('/sign-in', 'POST', { account }),
+  async signOut(expectedDid) {
+    await request('/sign-out', 'POST', { expectedDid })
+  },
+  forums: () => request('/forums'),
+  findForumByName: name => request(`/forums?${new URLSearchParams({ name })}`),
+  forum: slug => request(`/forums?${new URLSearchParams({ slug })}`),
+  async createForum(input, expectedDid) {
+    const response = await sendRequest('/forums', 'POST', { ...input, expectedDid })
+    if (response.status === 409) {
+      const conflict = await response.json().catch(() => null) as { forum?: Forum; message?: string } | null
+      if (typeof conflict?.message === 'string') {
+        if (conflict.forum) return { ok: false, error: 'name_taken', forum: conflict.forum, message: conflict.message }
+        throw new Error(conflict.message)
+      }
+      throw new Error('The forum service could not complete the request. Try again.')
+    }
+    return { ok: true, value: await readResponse<Forum>(response) }
+  },
+  publishProposal: (forumId, input, expectedDid) => request(proposalsApiPath(forumId), 'POST', { ...input, format: 'talk', expectedDid }),
+  proposals: forumId => request(proposalsApiPath(forumId)),
+  proposal: (forumId, proposalId) => request(proposalApiPath(forumId, proposalId)),
 }

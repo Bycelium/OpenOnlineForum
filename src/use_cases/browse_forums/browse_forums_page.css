@@ -1,0 +1,46 @@
+.forum-directory-content { padding-block: clamp(1rem, 3vw, 1.75rem) 3rem; }
+
+.forum-directory-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.forum-directory-list li { border-bottom: 1px solid var(--border); }
+
+.forum-directory-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1rem;
+  align-items: center;
+  gap: 1rem;
+  min-block-size: 5.25rem;
+  padding-block: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.forum-directory-chevron {
+  justify-self: center;
+  color: var(--oxford-blue);
+  width: .5rem;
+  height: .5rem;
+  border-block-start: 1.5px solid currentColor;
+  border-inline-end: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.forum-directory-list .add-list-row {
+  min-block-size: 5.25rem;
+  padding-block: 1rem;
+}
+
+.forum-directory-row-title, .forum-directory-list .add-list-row {
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+
+.forum-directory-row p {
+  margin: .25rem 0 0;
+  max-width: 70ch;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}

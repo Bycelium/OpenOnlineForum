@@ -1,7 +1,7 @@
-# Open Online Forum documentation
+# Open Online Forums documentation
 
 - [Journeys](journeys/README.md) follow people through a complete task.
-- [Use cases](use_cases/README.md) describe actions people can take.
+- [Use cases](use_cases/README.md) describe actions and their outcomes in Given / When / Then scenarios.
 - [Domain](domain/README.md) defines the concepts and rules behind those actions.
 - [Agent guide](agents/README.md) covers project structure and contributor guidance.
 

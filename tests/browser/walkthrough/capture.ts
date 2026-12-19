@@ -7,13 +7,20 @@ export async function captureWalkthrough(page: Page, name: string, testInfo: Tes
   if (!/^[a-z0-9_-]+$/.test(name)) throw new Error(`Invalid walkthrough image name ${name}.`)
 
   await page.mouse.move(0, 0)
-  await page.evaluate(async () => {
+  const clip = await page.evaluate(async () => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     window.scrollTo(0, 0)
     await document.fonts.ready
+
+    const main = document.querySelector('main')
+    if (!main || document.querySelector('dialog:modal') || window.scrollY || window.scrollX) return
+
+    const height = Math.ceil(main.getBoundingClientRect().bottom)
+    if (height <= 0 || height >= window.innerHeight || window.innerWidth <= 0) return
+    return { x: 0, y: 0, width: window.innerWidth, height }
   })
   const filename = `${name}.png`
   const path = testInfo.outputPath(filename)
-  await page.screenshot({ path, animations: 'disabled', caret: 'hide', scale: 'css' })
+  await page.screenshot({ path, clip, animations: 'disabled', caret: 'hide', scale: 'css' })
   await testInfo.attach(walkthroughAttachmentPrefix + filename, { path, contentType: 'image/png' })
 }

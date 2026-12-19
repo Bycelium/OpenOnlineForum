@@ -1,23 +1,24 @@
 # Read a proposal
 
-A reader has a link to a public proposal and wants to read it. They can use a fresh browser while signed out.
+A reader wants to open an exact proposal from its public link.
 
-## Behavior
+## Open a proposal while signed out
 
-1. The reader opens the link.
-2. The page shows the proposal identified by that link.
+- **Given** Charlie is signed out and has the public link to **Who gets credit for replication?** in **Rethink Scientific Incentives**
+- **When** he opens `/rethink-scientific-incentives/who-gets-credit-for-replication`
+- **Then** the forum banner shows the name and founding description, and the linked proposal opens in its place in the [proposal list](browse_proposals.md). Charlie sees its title, **Talk** label, author’s handle, publication date, and plain-text abstract with its line breaks preserved. He can [copy the same public link](share_proposal.md) from **Share** beside the title.
 
-## Result
+## Open an unavailable proposal
 
-The reader can see the title, format, abstract, forum name, author, and any speaker credits. They can [copy the same proposal’s public link](share_proposal.md) while signed out.
-
-## Alternate paths
-
-If the link is invalid or the proposal is unavailable, the page explains that the requested proposal could not be opened. If the link is invalid, the reader can ask the sender for a fresh copy.
+- **Given** Charlie has a link with a talk slug that does not exist in the forum named by the link
+- **When** he opens the link
+- **Then** the page explains that the requested proposal could not be opened. Charlie can ask the sender to share the link again.
 
 ## Related documents
 
-- [Session proposal](../domain/session_proposal.md)
+- [Session](../domain/session.md)
+- [Talk](../domain/talk.md)
+- [Slug](../domain/slug.md)
 - [Forum](../domain/forum.md)
 - [Identity](../domain/identity.md)
-- [Publish and share a proposal](../journeys/publish_and_share_a_proposal.md)
+- [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)

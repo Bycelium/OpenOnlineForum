@@ -1,21 +1,23 @@
 # Share a proposal
 
-A person viewing a published proposal wants someone else to read it. They can share the link while signed out.
+A reader wants to give someone the public link to a proposal.
 
-## Behavior
+## Copy and share the public link
 
-1. The person copies the proposal’s public link.
-2. They send the link through a channel of their choice.
+- **Given** Charlie is signed out and has **Who gets credit for replication?** open in **Rethink Scientific Incentives**
+- **When** he opens **Share** beside the title and selects **Copy link**
+- **Then** the clipboard contains the proposal’s public address ending in `/rethink-scientific-incentives/who-gets-credit-for-replication`, and the interface confirms the link was copied. Charlie can send it to someone who can [open the same proposal](read_proposal.md).
 
-## Result
+## Recover when copying fails
 
-The recipient can [open that proposal directly](read_proposal.md).
-
-## Alternate paths
-
-If copying fails, the sender can retry or copy the public address from the proposal page. If the recipient reports an invalid link, the sender can reopen the proposal and copy its link again.
+- **Given** Charlie has **Who gets credit for replication?** open and his browser blocks clipboard writes
+- **When** he opens **Share** and selects **Copy link**
+- **Then** he sees feedback that copying failed and can select the public address in the menu to copy it manually.
 
 ## Related documents
 
-- [Session proposal](../domain/session_proposal.md)
-- [Publish and share a proposal](../journeys/publish_and_share_a_proposal.md)
+- [Session](../domain/session.md)
+- [Slug](../domain/slug.md)
+- [Forum](../domain/forum.md)
+- [Identity](../domain/identity.md)
+- [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)

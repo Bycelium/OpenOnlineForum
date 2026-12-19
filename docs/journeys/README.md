@@ -4,4 +4,4 @@ Journeys follow people through a complete task. Implemented journeys include an 
 
 Use the [journey template](../templates/journey.md) to add a journey.
 
-- [Publish and share a proposal](publish_and_share_a_proposal.md) follows Alice as she publishes a workshop proposal and invites Bob to read it while signed out.
+- [Share a talk idea with other researchers](share_a_talk_idea_with_other_researchers/README.md) follows Alice as she finds a home for her talk idea and shares it with Charlie.
