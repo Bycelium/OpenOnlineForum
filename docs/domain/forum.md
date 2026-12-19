@@ -1,9 +1,19 @@
 # Forum
 
-A forum is a permanent place where people publish proposals about a shared topic. Its identity is fixed at creation and includes a required name and an optional founding description. Its identifier distinguishes it from other forums with the same name. The founding description stays absent if the creator leaves it blank.
+A forum is a permanent place where people publish proposals about a shared topic.
 
-Any signed-in person can create a forum. Creating a forum grants no organizer authority. A new forum starts without proposals or editions. A signed-in person can publish a proposal in it before any edition exists.
+## Rules
 
-Alice creates the **Forum for Aligned Scientific Incentives** and uses the founding description to explain which scientific incentives people might discuss. Bob sees the forum’s name when he reads Alice’s proposal.
+- Each forum has its own identifier, so forums with the same name remain distinct.
+- The required name and optional founding description are permanent. A blank founding description stays absent.
+- Any signed-in person can create a forum. Creating it grants no organizer authority.
+- A new forum starts without proposals or editions. Signed-in people can publish proposals before any edition exists.
 
-[Create a forum](../use_cases/create_forum.md) · [Propose a session](../use_cases/propose_session.md)
+## Example
+
+Alice creates the **Forum for Aligned Scientific Incentives** with a founding description that explains what people might discuss. Bob sees the forum name when he reads Alice’s proposal.
+
+## Related actions and rules
+
+- [Create a forum](../use_cases/create_forum.md)
+- [Propose a session](../use_cases/propose_session.md)

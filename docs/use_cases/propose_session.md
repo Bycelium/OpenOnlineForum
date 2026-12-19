@@ -2,10 +2,23 @@
 
 A signed-in person wants to publish a session proposal in an existing forum. They can do so before the forum has any editions.
 
+## Behavior
+
 1. The person opens the forum and starts a proposal.
-2. They enter a title and abstract, choose a format (talk, panel, workshop, or poster), and optionally enter free-text speaker credits.
-3. They publish. The proposal has a public link and identifies the person as its author.
+2. They enter a title of up to 160 characters and an abstract of up to 4,000 characters. They choose talk, workshop, panel, or poster, and may add single-line speaker credits.
+3. They publish the proposal.
 
-If any required details are missing or invalid, the person can correct them and try publishing again. If publication fails, the person is told it failed and can retry. A successful publication makes the [public link available to share](share_proposal.md).
+## Result
 
-See [Forum](../domain/forum.md), [Session proposal](../domain/session_proposal.md), [Identity](../domain/identity.md), and the [Publish and share a proposal journey](../journeys/publish_and_share_a_proposal.md).
+The published proposal identifies the person as its author and has a [public link to share](share_proposal.md).
+
+## Alternate paths
+
+If required details are missing or invalid, the person can correct them and submit again. If publication fails, the application explains the failure and the person can retry.
+
+## Related documents
+
+- [Forum](../domain/forum.md)
+- [Session proposal](../domain/session_proposal.md)
+- [Identity](../domain/identity.md)
+- [Publish and share a proposal](../journeys/publish_and_share_a_proposal.md)
