@@ -1,11 +1,8 @@
-import { nonempty } from '../validation.ts'
+import type { Identity } from './identity.ts'
 
-export interface ForumIdentity {
+export interface Forum {
   readonly id: string
-  readonly title: string
-  readonly description: string
-}
-
-export function createForum({ id, title, description }: ForumIdentity): ForumIdentity {
-  return { id: nonempty(id, 'a forum ID'), title: nonempty(title, 'a forum name'), description: description.trim() }
+  readonly name: string
+  readonly description?: string
+  readonly createdBy: Identity
 }

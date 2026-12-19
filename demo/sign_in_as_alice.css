@@ -1,0 +1,43 @@
+.sign-in-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 1.25rem 2.5rem;
+  margin-inline: auto;
+  max-width: 59rem;
+  padding: 2.5rem 0;
+}
+
+.sign-in-panel h2 {
+  margin-bottom: .4rem;
+}
+
+.sign-in-panel p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.sign-in-panel .form-actions {
+  align-items: end;
+}
+
+.sign-in-panel .form-problem {
+  max-width: 17rem;
+  color: var(--text-error);
+  text-align: right;
+}
+
+@media (max-width: 38rem) {
+  .sign-in-panel {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: .25rem;
+  }
+
+  .sign-in-panel .form-actions {
+    align-items: start;
+  }
+
+  .sign-in-panel .form-problem {
+    text-align: left;
+  }
+}

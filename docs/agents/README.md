@@ -2,7 +2,7 @@
 
 ## Trace the behavior
 
-Start from the [product documentation](../README.md). A [journey](../journeys/README.md) describes a person's goal and the actions that achieve it. A [use case](../use_cases/README.md) defines one action and its outcomes. The [domain glossary](../domain/README.md) defines terms, business rules, and authority shared by those actions.
+Start from the [product documentation](../README.md). A journey describes a person’s goal and the actions that achieve it. A use case defines an action and its outcomes. The domain glossary defines terms, business rules, and authority shared by those actions.
 
 Write the journey steps in order in a table with Step, Actor, Action, Use case, and Domain columns. Use one row per action and name who performs it. In each row, link to the canonical use case and each relevant domain document with relative Markdown links. When two actors take the same action or an actor repeats it, use the same links in both rows.
 
@@ -14,9 +14,13 @@ When adding a product document, start from the template linked in its index. Add
 
 ## Implement and verify
 
-Use the journey's base name in `tests/journeys/<journey>.test.ts`. Use fast in-memory journey tests by default. Exercise the user's path through the application's supported entry points and assert visible results. Reserve browser tests for browser-specific behavior. Add focused tests for distinct rules or failures that the journey does not cover. Run the relevant test in each stage of red, green, refactor and rerun the affected journeys afterward.
+Use the journey’s base name in `tests/journeys/<journey>.test.ts`. Fast journey tests call use cases directly, supply identity as needed, and create a fresh in-memory repository per test. They run without the demo, network, or server. Add focused tests for distinct rules or failures that the journey does not cover. Run the relevant test in each stage of red, green, refactor and rerun the affected journeys afterward.
 
-Keep code with the feature that owns the action. Prefer verb-object names for action files and folders, import directly from the owning module, and keep feature-specific styles with their feature. Enforce domain rules and permissions in the action that applies them. Keep dependencies directed from entry points toward application code and supply service implementations through the application's interfaces. Share code where it has multiple consumers.
+Group actions in verb-object folders under `use_cases/` that mirror the documented use cases. Keep action-specific styles and permission checks with their action, and import directly from the owning module. Keep repository contracts in `ports/` and their implementations in `adapters/`. Entry points supply the repository, and use cases depend on its contract.
+
+Keep vocabulary such as session format names with its domain concept, independent of React. Reserve `components/` for reusable components with multiple callers. Avoid catch-all `shared/` and `ui/` folders.
+
+Keep demo-only code, including simulated sign-in and demo server setup, outside the main application.
 
 For interaction changes, follow the [design guide](design.md) and exercise the affected controls in the browser. Use the project scripts for full verification.
 
@@ -25,3 +29,5 @@ pnpm check
 pnpm test
 pnpm build
 ```
+
+Install Chromium once with `pnpm exec playwright install chromium`, then run `pnpm test:e2e` for browser-specific behavior. Playwright runs the demo on port 5174 with isolated in-memory state and covers local sign-in and the clipboard across browser contexts.
