@@ -1,6 +1,8 @@
 # Open Online Forums
 
-Researchers can use Open Online Forums to browse forums, propose talks, and share public links to their proposals.
+Have an idea for a talk? Share it with other researchers before anyone sets a conference date. Anyone can start a permanent forum on a research topic. Authors publish proposals directly for anyone to read.
+
+The local demo covers forums, talk proposals, and public links. For future online editions, participants could indicate their interests and availability. Organizers would publish time slots, and authors would choose when to present.
 
 ## [Browse](docs/use_cases/browse_forums.md) and [create forums](docs/use_cases/create_forum.md)
 
@@ -21,6 +23,8 @@ Copy a public link so anyone can read the talk in its forum.
 ![A public talk proposal about credit for replication shows Copy link in its Share menu.](docs/journeys/share_a_talk_idea_with_other_researchers/images/read_proposal.png)
 
 [Read the full walkthrough](docs/journeys/share_a_talk_idea_with_other_researchers/README.md)
+
+See the [project vision](docs/vision.md) and [roadmap](docs/roadmap.md).
 
 ## Run the demo
 

@@ -1,5 +1,7 @@
 # Open Online Forums documentation
 
+- [Vision](vision.md) describes the product’s purpose and direction.
+- [Roadmap](roadmap.md) records candidate journeys and open product decisions.
 - [Journeys](journeys/README.md) follow people through a complete task.
 - [Use cases](use_cases/README.md) describe actions and their outcomes in Given / When / Then scenarios.
 - [Domain](domain/README.md) defines the concepts and rules behind those actions.
