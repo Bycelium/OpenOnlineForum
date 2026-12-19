@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext, type Page, type Request } from '@playwright/test'
+import { expect, type APIRequestContext, type Page, type Request } from '@playwright/test'
+import { closePage, test } from './coverage/fixtures.ts'
 import type { Forum } from '../../src/domain/forum.ts'
 import type { Session } from '../../src/domain/session.ts'
 import { captureWalkthrough } from './walkthrough/capture.ts'
@@ -154,7 +155,7 @@ test('Alice sends a talk proposal link that Charlie can open and copy while sign
     await copyLink.click()
     await expect.poll(() => charlie.evaluate(() => navigator.clipboard.readText())).toBe(link)
   } finally {
-    await charlie.close()
+    await closePage(charlie)
   }
 })
 

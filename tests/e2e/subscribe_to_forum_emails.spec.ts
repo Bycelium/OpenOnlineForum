@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { closePage } from './coverage/fixtures.ts'
 import { aliceTitle, bobAbstract, bobProposalPath, bobTitle, forumDescription, forumName, publish, publishFirstProposal, seedForum, signIn, test } from './forum_updates_fixtures.ts'
 import { captureWalkthrough } from './walkthrough/capture.ts'
 
@@ -173,7 +174,7 @@ test('a mobile reader can subscribe before the first proposal and retry with the
   ])
   await expect(privacyPage.getByRole('heading', { name: 'Privacy information' })).toBeVisible()
   await expect(privacyPage.getByText(/Use an example email address/i)).toBeVisible()
-  await privacyPage.close()
+  await closePage(privacyPage)
   await email.fill('invalid-address')
   await email.press('Enter')
   await expect(form.getByRole('alert')).toContainText(/valid email address/i)
@@ -198,7 +199,7 @@ test('a mobile reader can subscribe before the first proposal and retry with the
     await bob.goto(`/${otherForum.slug}`)
     await publish(bob, 'Giving credit to sample libraries', 'How labs can cite shared samples in publications.')
   } finally {
-    await bob.close()
+    await closePage(bob)
   }
   await page.getByRole('main').getByRole('link', { name: 'Demo inbox', exact: true }).click()
   const message = page.getByRole('article')

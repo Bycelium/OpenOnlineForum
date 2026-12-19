@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readProposal } from '../../src/use_cases/read_proposal/read_proposal.ts'
 import { forumPublicationFixture, methodsTalk } from '../support/forum_publication.ts'
+import { openProposalLink } from '../support/public_links.ts'
 
 type ProposalReading = Awaited<ReturnType<typeof readProposal>>
 
@@ -14,6 +15,9 @@ function givenAnEmptySite() {
     whenReadingByIds(forumId: string, proposalId: string) {
       return readProposal(repository, forumId, proposalId)
     },
+    whenOpeningPublicLink(path: string) {
+      return openProposalLink(repository, path)
+    },
     thenTheReadingsHaveSeparateProposals(
       first: ProposalReading,
       second: ProposalReading,
@@ -23,8 +27,8 @@ function givenAnEmptySite() {
       assert.equal(first?.proposal.abstract, firstAbstract)
       assert.equal(second?.proposal.abstract, secondAbstract)
     },
-    thenTheProposalIsUnavailable(reading: ProposalReading) {
-      assert.equal(reading, null)
+    thenTheProposalIsUnavailable(reading: ProposalReading, path?: string) {
+      assert.equal(reading, null, path)
     },
   }
 }
@@ -64,4 +68,22 @@ test('a missing proposal ID is unavailable in an existing forum', async () => {
   const reading = await fixture.whenReadingByIds(forum.id, 'missing')
 
   fixture.thenTheProposalIsUnavailable(reading)
+})
+
+test('malformed links and links to missing forums or talks cannot open a proposal', async () => {
+  const fixture = givenAnEmptySite()
+  const forum = await fixture.givenForum()
+  await fixture.givenTalk(forum)
+
+  for (const path of [
+    '/research-forum',
+    '/research%ZZ-forum/research-methods',
+    '/research-forum/research%2Fmethods',
+    '/missing-forum/research-methods',
+    '/research-forum/missing-talk',
+  ]) {
+    const reading = await fixture.whenOpeningPublicLink(path)
+
+    fixture.thenTheProposalIsUnavailable(reading, path)
+  }
 })

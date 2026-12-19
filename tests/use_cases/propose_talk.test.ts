@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { parseProposeSessionPath, proposalPath, proposeSessionPath } from '../../src/app/paths.ts'
 import type { Forum } from '../../src/domain/forum.ts'
 import type { Identity } from '../../src/domain/identity.ts'
 import type { Talk } from '../../src/domain/talk.ts'
@@ -7,6 +8,7 @@ import { proposeTalk, type ProposeTalkInput } from '../../src/use_cases/propose_
 import { readProposal } from '../../src/use_cases/read_proposal/read_proposal.ts'
 import type { Result } from '../../src/use_cases/result.ts'
 import { alice, bob, forumPublicationFixture, methodsTalk } from '../support/forum_publication.ts'
+import { openProposalLink } from '../support/public_links.ts'
 
 function givenAnEmptySite() {
   const { repository, newsletter, announcements, givenForum } = forumPublicationFixture()
@@ -65,6 +67,17 @@ function givenAnEmptySite() {
     thenTheTalkUsesSlug(result: Result<Talk>, slug: string) {
       assert.ok(result.ok)
       assert.equal(result.value.slug, slug)
+    },
+    async thenTheProposalFormAndTalkHaveDistinctLinks(forum: Forum, result: Result<Talk>) {
+      assert.ok(result.ok)
+      const editorPath = proposeSessionPath(forum.slug)
+      const talkPath = proposalPath(forum.slug, result.value.slug)
+      assert.equal(editorPath, '/research-forum/propose')
+      assert.equal(parseProposeSessionPath(editorPath), forum.slug)
+      assert.equal(await openProposalLink(repository, editorPath), null)
+      assert.equal(talkPath, '/research-forum/propose-2')
+      assert.equal(parseProposeSessionPath(talkPath), null)
+      assert.deepEqual(await openProposalLink(repository, talkPath), { forum, proposal: result.value })
     },
   }
 }
@@ -141,12 +154,20 @@ test('Alice can publish talks with the same slug in two forums another person fo
   fixture.thenEachForumHasItsOwnTalkWithSlug([firstForum, secondForum], [first, second], 'research-methods')
 })
 
-test('talk slugs preserve Unicode and handle reserved paths and titles made entirely of punctuation', async () => {
+test('a talk titled Propose keeps the forum’s proposal form link available', async () => {
+  const fixture = givenAnEmptySite()
+  const forum = await fixture.givenForum()
+
+  const publication = await fixture.whenPublishingTalk(alice, forum.id, { ...methodsTalk, title: 'Propose' })
+
+  await fixture.thenTheProposalFormAndTalkHaveDistinctLinks(forum, publication)
+})
+
+test('talk slugs preserve Unicode and handle titles made entirely of punctuation', async () => {
   const fixture = givenAnEmptySite()
   const forum = await fixture.givenForum({ name: 'Talk routes' })
 
   for (const [title, slug] of [
-    ['Propose', 'propose-2'],
     ['E\u0301criture et 研究', 'écriture-et-研究'],
     ['?#', 'session'],
   ]) {

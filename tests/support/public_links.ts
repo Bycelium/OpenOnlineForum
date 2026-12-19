@@ -14,11 +14,10 @@ export async function openForumLink(repository: ForumRepository, path: string) {
 
 export async function openProposalLink(repository: ForumRepository, path: string) {
   const link = parseProposalPath(path)
-  assert.ok(link)
+  if (!link) return null
   const forum = await repository.findForumBySlug(link.forumSlug)
-  assert.ok(forum)
+  if (!forum) return null
   const proposals = await browseProposals(repository, forum.id)
   const proposal = proposals?.find(proposal => proposal.slug === link.proposalSlug)
-  assert.ok(proposal)
-  return readProposal(repository, forum.id, proposal.id)
+  return proposal ? readProposal(repository, forum.id, proposal.id) : null
 }

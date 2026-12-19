@@ -7,7 +7,7 @@ export const webServer = {
 }
 
 export default defineConfig({
-  testDir: './tests/browser',
+  testDir: './tests/e2e',
   use: {
     ...devices['Desktop Chrome'],
     baseURL: origin,

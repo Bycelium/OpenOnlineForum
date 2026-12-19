@@ -40,16 +40,16 @@ pnpm test
 pnpm build
 ```
 
-Install Chromium once with `pnpm exec playwright install chromium`, then run `pnpm test:e2e` for browser-specific behavior. Playwright runs the demo on port 5174 with isolated in-memory state and covers signing in, signing out, and copying a public link in the same browser.
+Install Chromium once with `pnpm exec playwright install chromium`, then run `pnpm test:e2e` for the end-to-end (E2E) tests. Playwright starts the demo on port 5174 with isolated in-memory state and checks signing in, signing out, and copying a public link through API requests and the UI.
 
-GitHub Actions runs the build, fast tests with coverage, and Playwright tests on pull requests and pushes to `main`. Run `pnpm test:coverage` to check the same thresholds locally. The report measures `.ts` files in `src/domain/` and `src/use_cases/` and requires 100% line, branch, and function coverage. Playwright checks browser behavior through the demo and its UI.
+GitHub Actions runs the build, fast tests with coverage, and E2E tests on pull requests and pushes to `main`. Run `pnpm test:coverage` to check 100% line, branch, and function coverage for every `.ts` file under `src/`, including unimported files. Journey and use-case tests exercise in-memory adapters through product behavior. CI also runs `pnpm test:e2e:coverage` and uploads its informational `.tsx` coverage report from `coverage/e2e/` as the `e2e-coverage` artifact.
 
 ## Illustrate implemented journeys
 
 Give each journey its own folder under `docs/journeys/`. Tell the story in its `README.md` and keep its screenshots in the adjacent `images/` folder. Use the application’s labels so a reader can follow along.
 
-Give each journey one Playwright test tagged `@walkthrough` and use the journey folder name in `tests/browser/<journey>.spec.ts`. Once the page shows the state you want to illustrate, call `await captureWalkthrough(page, 'read_proposal', testInfo)`.
+Give each journey one Playwright test tagged `@walkthrough` and use the journey folder name in `tests/e2e/<journey>.spec.ts`. Once the page shows the state you want to illustrate, call `await captureWalkthrough(page, 'read_proposal', testInfo)`.
 
-Use stable filenames and add a matching inline Markdown image for every capture, such as `![Charlie reads the public proposal](images/read_proposal.png)`. Run `pnpm docs:screenshots` to check that the captures and image references match before writing the PNGs. Remove any unused screenshots the generator reports. Commit the generated images with the walkthrough. Use `pnpm test:e2e` for browser verification without refreshing the images.
+Use stable filenames and add a matching inline Markdown image for every capture, such as `![Charlie reads the public proposal](images/read_proposal.png)`. Run `pnpm docs:screenshots` to check that the captures and image references match before writing the PNGs. Remove any unused screenshots the generator reports. Commit the generated images with the walkthrough. Use `pnpm test:e2e` to run the E2E tests without refreshing the images.
 
 In the root README, introduce selected actions with headings that link to their use cases. Follow each heading with a short description of what the reader can do and an inline screenshot reused from the journey. Describe the screen in the alt text. Link to the full walkthrough after the screenshots and keep named people in the walkthrough.

@@ -4,3 +4,4 @@ dist/
 /result
 /playwright-report/
 /test-results/
+/coverage/

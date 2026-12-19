@@ -1,6 +1,7 @@
-import { expect, test as base, type APIRequestContext, type Browser, type Page } from '@playwright/test'
+import { expect, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 import { createServer } from 'vite'
 import type { Forum } from '../../src/domain/forum.ts'
+import { closePage, test as base } from './coverage/fixtures.ts'
 
 export const forumName = 'Rethink Scientific Incentives'
 export const forumDescription = 'A place to discuss how incentives shape scientific research.'
@@ -45,6 +46,7 @@ export const bobProposalPath = '/rethink-scientific-incentives/rewarding-shared-
 export const test = base.extend<{ emptyForumLink: string }>({
   async emptyForumLink({ playwright }, use, testInfo) {
     const server = await createServer({
+      configFile: testInfo.config.metadata.coverageConfig,
       mode: 'walkthrough',
       cacheDir: testInfo.outputPath('vite-cache'),
       server: { host: '127.0.0.1', port: 0 },
@@ -69,6 +71,6 @@ export async function publishFirstProposal(browser: Browser, forumLink: string) 
     await signIn(bob, 'bob')
     await publish(bob, bobTitle, bobAbstract)
   } finally {
-    await bob.close()
+    await closePage(bob)
   }
 }

@@ -67,9 +67,9 @@ pnpm build
 
 `pnpm test` runs all fast tests. Use `pnpm test:journeys` to run the successful path for each documented journey. These journey tests call use cases directly with a fresh in-memory repository and run without a browser, server, or network connection. Focused tests in `tests/use_cases/` use `given…()`, `when…()`, and `then…()` calls to cover additional rules, edge cases, and failures.
 
-Run `pnpm test:coverage` to check the CI requirement of 100% line, branch, and function coverage for `.ts` files in `src/domain/` and `src/use_cases/`. Journey and use-case tests exercise the in-memory repositories through their product behavior.
+Run `pnpm test:coverage` to check 100% line, branch, and function coverage for every `.ts` file under `src/`, including adapters. The gate includes files that are not imported by the test suite. Journey and use-case tests exercise in-memory adapters through product behavior.
 
-Install Playwright’s Chromium once with `pnpm exec playwright install chromium`, then run `pnpm test:e2e`. Playwright starts the demo on port 5174 with isolated in-memory state and exercises accounts, public proposal links, subscriptions, and proposal emails.
+Install Playwright’s Chromium once with `pnpm exec playwright install chromium`, then use `pnpm test:e2e` for end-to-end (E2E) tests. They start the demo on port 5174 with isolated in-memory state and exercise accounts, public proposal links, subscriptions, and proposal emails through API requests and the UI. Run `pnpm test:e2e:coverage` to generate an informational coverage report for `.tsx` files at `coverage/e2e/index.html`. This report has no coverage threshold.
 
 Run `pnpm docs:screenshots` to refresh the journey images.
 
