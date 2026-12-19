@@ -10,8 +10,9 @@ import { CreateForumForm } from '../use_cases/create_forum/create_forum_form.tsx
 import type { ProposeTalkInput } from '../use_cases/propose_talk/propose_talk.ts'
 import { ProposeTalkForm } from '../use_cases/propose_talk/propose_talk_form.tsx'
 import { ReadProposalPage } from '../use_cases/read_proposal/read_proposal_page.tsx'
+import { SubscribeToForumEmails } from '../use_cases/subscribe_to_forum_emails/subscribe_to_forum_emails.tsx'
 import { AccountMenu, type AccountMenuProps } from './account_menu.tsx'
-import { createForumPath, forumPath, parseForumPath, parseProposalPath, parseProposeSessionPath, proposalPath, proposeSessionPath, signInPath } from './paths.ts'
+import { createForumPath, emailPrivacyPath, forumPath, parseForumPath, parseProposalPath, parseProposeSessionPath, proposalPath, proposeSessionPath, signInPath, signInReturnPath } from './paths.ts'
 import './participant_app.css'
 
 export interface ParticipantApi {
@@ -24,11 +25,13 @@ export interface ParticipantApi {
   publishProposal: (forumId: string, input: ProposeTalkInput, expectedDid: string) => Promise<Session>
   proposals: (forumId: string) => Promise<readonly ProposalSummary[]>
   proposal: (forumId: string, proposalId: string) => Promise<{ forum: Forum; proposal: Session }>
+  subscribeToForum: (forumId: string, email: string) => Promise<void>
 }
 
 interface ParticipantAppProps {
   api: ParticipantApi
   renderSignIn: (onSignIn: (identity: Identity) => void) => ReactNode
+  demoInboxHref?: string
 }
 
 type LoadState<T> = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; value: T }
@@ -66,7 +69,7 @@ function useAccount(api: ParticipantApi, initialIdentity: Identity | null) {
   return { account, identity, signIn: setChangedIdentity }
 }
 
-function SiteHeader({ account, signIn = false }: { account?: AccountMenuProps; signIn?: boolean }) {
+function SiteHeader({ account, signInHref }: { account?: AccountMenuProps; signInHref?: string }) {
   const homeLink = useRef<HTMLAnchorElement>(null)
 
   return (
@@ -77,7 +80,7 @@ function SiteHeader({ account, signIn = false }: { account?: AccountMenuProps; s
           Open Online Forums
         </a>
         {account && <AccountMenu {...account} afterSignOut={() => homeLink.current?.focus({ preventScroll: true })} />}
-        {signIn && <a className="button button-primary site-header-sign-in" href={signInPath}>Sign in</a>}
+        {signInHref && <a className="button button-primary site-header-sign-in" href={signInHref}>Sign in</a>}
       </div>
     </header>
   )
@@ -104,7 +107,7 @@ function HomeRoute({ api }: { api: ParticipantApi }) {
 
   return (
     <>
-      <SiteHeader account={account} signIn={!account && session.state !== 'loading'} />
+      <SiteHeader account={account} signInHref={!account && session.state !== 'loading' ? signInPath : undefined} />
       {result.state === 'loading' && <LoadingPage message="Opening the forum directory…" />}
       {result.state === 'failed' && (
         <UnavailablePage title="Forum directory unavailable" message="The forum directory could not be loaded." retry={retry} />
@@ -118,10 +121,14 @@ function HomeRoute({ api }: { api: ParticipantApi }) {
 
 function SignInRoute({ api, renderSignIn }: ParticipantAppProps) {
   const { result, retry } = useRemoteValue(api.session)
+  const returnTo = new URLSearchParams(window.location.search).get('returnTo')
+  const destination = returnTo && (parseForumPath(returnTo) || parseProposalPath(returnTo))
+    ? returnTo
+    : '/'
 
   useEffect(() => {
-    if (result.state === 'ready' && result.value) window.location.replace('/')
-  }, [result])
+    if (result.state === 'ready' && result.value) window.location.replace(destination)
+  }, [result, destination])
 
   return (
     <>
@@ -137,7 +144,7 @@ function SignInRoute({ api, renderSignIn }: ParticipantAppProps) {
                 <button className="button button-primary" type="button" onClick={retry}>Try again</button>
               </>
             )}
-            {result.state === 'ready' && !result.value && renderSignIn(() => window.location.replace('/'))}
+            {result.state === 'ready' && !result.value && renderSignIn(() => window.location.replace(destination))}
           </div>
         </div>
       </main>
@@ -225,7 +232,10 @@ function AuthorRoute({ api, renderSignIn, forumSlug }: ParticipantAppProps & { f
 
 const proposalUnavailableMessage = 'This proposal could not be opened. If you received this link, ask the sender to share it again.'
 
-function PublicForumRoute({ api, forumSlug, proposalSlug }: { api: ParticipantApi; forumSlug: string; proposalSlug?: string }) {
+function PublicForumRoute({ api, forumSlug, proposalSlug, demoInboxHref }: Pick<ParticipantAppProps, 'api' | 'demoInboxHref'> & {
+  forumSlug: string
+  proposalSlug?: string
+}) {
   const load = useCallback(async () => {
     const forum = await openForum(api, forumSlug)
     const summaries = await api.proposals(forum.id)
@@ -244,9 +254,11 @@ function PublicForumRoute({ api, forumSlug, proposalSlug }: { api: ParticipantAp
   }, [api, forumId])
   const { result: session } = useRemoteValue(api.session)
   const { account } = useAccount(api, session.state === 'ready' ? session.value : null)
+  const [pagePath, setPagePath] = useState(window.location.pathname)
+
   return (
     <>
-      <SiteHeader account={account} />
+      <SiteHeader account={account} signInHref={!account && session.state !== 'loading' ? signInReturnPath(pagePath) : undefined} />
       {result.state === 'loading' && <LoadingPage message={proposalSlug ? 'Opening the proposal…' : 'Opening the forum…'} />}
       {result.state === 'failed' && (
         <UnavailablePage
@@ -256,31 +268,70 @@ function PublicForumRoute({ api, forumSlug, proposalSlug }: { api: ParticipantAp
         />
       )}
       {result.state === 'ready' && (
-        <ReadProposalPage {...result.value} initialProposalSlug={proposalSlug} loadProposal={loadProposal} />
+        <ReadProposalPage
+          {...result.value}
+          initialProposalSlug={proposalSlug}
+          loadProposal={loadProposal}
+          forumHeader={<SubscribeToForumEmails forum={result.value.forum} subscribe={api.subscribeToForum} demoInboxHref={demoInboxHref} />}
+          onProposalPathChange={setPagePath}
+        />
       )}
     </>
   )
 }
 
-export function ParticipantApp(props: ParticipantAppProps) {
+function EmailPrivacyRoute({ demoInboxHref }: Pick<ParticipantAppProps, 'demoInboxHref'>) {
+  return (
+    <>
+      <SiteHeader />
+      <main id="main-content">
+        <ForumBanner title="Privacy information" heading />
+        <div className="shell">
+          <section className="editor-form" aria-labelledby="email-privacy-title">
+            <h2 id="email-privacy-title">Proposal emails</h2>
+            {demoInboxHref && <p>Use an example email address in this demo. Messages stay in the local <a href={demoInboxHref}>Demo inbox</a>.</p>}
+            <p>Open Online Forums uses your address to send you each new proposal from the forum you subscribe to. Your email address stays private from other readers, forum creators, and proposal authors.</p>
+            <p>Each email includes an Unsubscribe link that stops proposal emails to that address for that forum.</p>
+          </section>
+        </div>
+      </main>
+    </>
+  )
+}
+
+function ParticipantRoute(props: ParticipantAppProps) {
   const { pathname } = window.location
   if (pathname === '/') return <HomeRoute api={props.api} />
   if (pathname === signInPath) return <SignInRoute {...props} />
   if (pathname === createForumPath) return <AuthorRoute {...props} forumSlug={null} />
+  if (pathname === emailPrivacyPath) return <EmailPrivacyRoute demoInboxHref={props.demoInboxHref} />
 
   const editorForumSlug = parseProposeSessionPath(pathname)
   if (editorForumSlug) return <AuthorRoute {...props} forumSlug={editorForumSlug} />
 
   const proposal = parseProposalPath(pathname)
-  if (proposal) return <PublicForumRoute api={props.api} {...proposal} />
+  if (proposal) return <PublicForumRoute api={props.api} demoInboxHref={props.demoInboxHref} {...proposal} />
 
   const forumSlug = parseForumPath(pathname)
-  if (forumSlug) return <PublicForumRoute api={props.api} forumSlug={forumSlug} />
+  if (forumSlug) return <PublicForumRoute api={props.api} demoInboxHref={props.demoInboxHref} forumSlug={forumSlug} />
 
   return (
     <>
       <SiteHeader />
       <UnavailablePage title="Page unavailable" message="This page could not be opened. Check the address and try again." />
+    </>
+  )
+}
+
+export function ParticipantApp(props: ParticipantAppProps) {
+  return (
+    <>
+      <ParticipantRoute {...props} />
+      {props.demoInboxHref && (
+        <footer className="shell site-footer">
+          <a href={props.demoInboxHref}>Demo inbox</a>
+        </footer>
+      )}
     </>
   )
 }

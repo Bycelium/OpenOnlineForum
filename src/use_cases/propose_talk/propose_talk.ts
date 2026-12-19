@@ -1,5 +1,7 @@
+import { proposalPath } from '../../app/paths.ts'
 import type { Identity } from '../../domain/identity.ts'
 import type { Talk } from '../../domain/talk.ts'
+import type { ForumNewsletter } from '../../ports/forum_newsletter.ts'
 import type { ForumRepository } from '../../ports/forum_repository.ts'
 import type { Result } from '../result.ts'
 
@@ -11,17 +13,23 @@ export interface ProposeTalkInput {
   abstract: string
 }
 
+type ProposeTalkResult =
+  | Extract<Result<Talk>, { ok: false }>
+  | { ok: true; value: Talk; newsletter: 'accepted' | 'failed' }
+
 export async function proposeTalk(
   repository: ForumRepository,
+  newsletter: Pick<ForumNewsletter, 'publishProposal'>,
   identity: Identity | null,
   forumId: string,
   input: ProposeTalkInput,
   now: () => Date = () => new Date(),
-): Promise<Result<Talk>> {
+): Promise<ProposeTalkResult> {
   if (!identity) {
     return { ok: false, error: 'sign_in_required', message: 'Sign in to publish a proposal.' }
   }
-  if (!await repository.findForum(forumId)) {
+  const forum = await repository.findForum(forumId)
+  if (!forum) {
     return { ok: false, error: 'not_found', message: 'The requested forum could not be opened.' }
   }
 
@@ -42,5 +50,18 @@ export async function proposeTalk(
     author: { did: identity.did, handle: identity.handle },
     publishedAt: now().toISOString(),
   })
-  return { ok: true, value: proposal }
+  try {
+    await newsletter.publishProposal({
+      forumId: forum.id,
+      proposalId: proposal.id,
+      forumName: forum.name,
+      proposalTitle: proposal.title,
+      authorHandle: proposal.author.handle,
+      publishedAt: proposal.publishedAt,
+      proposalPath: proposalPath(forum.slug, proposal.slug),
+    })
+    return { ok: true, value: proposal, newsletter: 'accepted' }
+  } catch {
+    return { ok: true, value: proposal, newsletter: 'failed' }
+  }
 }

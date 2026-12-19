@@ -1,5 +1,10 @@
 export const createForumPath = '/create-forum'
 export const signInPath = '/sign-in'
+export const emailPrivacyPath = '/privacy/email/notifications'
+
+export function signInReturnPath(returnTo: string): string {
+  return `${signInPath}?${new URLSearchParams({ returnTo })}`
+}
 
 export function forumPath(forumSlug: string): string {
   return `/${encodeURIComponent(forumSlug)}`

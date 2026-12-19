@@ -8,4 +8,4 @@ In **Rethink Scientific Incentives**, a researcher proposes [Who gets credit for
 
 In a future edition, participants could indicate which talks they want to attend and when they are available. Authors could use that information to choose a time for their own talks from the published slots. As new proposals arrive and interests change, the same forum could provide a starting point for the next edition.
 
-The local prototype covers forum creation, public talk proposals, and sharing. See the [roadmap](roadmap.md) for the next steps toward online editions.
+The local demo covers forum creation, public talk proposals, and sharing. Any reader can [subscribe to forum emails](journeys/subscribe_to_forum_emails/README.md) with an email address. Proposal emails link to the exact talk. See the [roadmap](roadmap.md) for the next steps toward online editions.

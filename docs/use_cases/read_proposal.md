@@ -21,4 +21,6 @@ A reader wants to open an exact proposal from its public link.
 - [Slug](../domain/slug.md)
 - [Forum](../domain/forum.md)
 - [Identity](../domain/identity.md)
+- [Subscribe to forum emails](subscribe_to_forum_emails.md)
 - [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)
+- [Subscribe to forum emails journey](../journeys/subscribe_to_forum_emails/README.md)

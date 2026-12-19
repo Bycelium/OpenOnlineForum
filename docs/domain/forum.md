@@ -26,3 +26,4 @@ Alice creates **Rethink Scientific Incentives** with a founding description that
 - [Forum name](forum_name.md)
 - [Session](session.md)
 - [Slug](slug.md)
+- [Forum subscription](forum_subscription.md)

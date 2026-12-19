@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import './forum_banner.css'
 
 function ForumOrbits() {
@@ -14,24 +14,25 @@ function ForumOrbits() {
   )
 }
 
-export function ForumBanner({ title, description, heading = false, headingRef }: {
+export function ForumBanner({ title, description, heading = false, headingRef, actions }: {
   title: string
   description?: string
   heading?: boolean
   headingRef?: Ref<HTMLHeadingElement>
+  actions?: ReactNode
 }) {
   const Banner = heading ? 'header' : 'div'
 
   return (
     <Banner className="forum-banner">
-      <div className="shell forum-banner-inner">
+      <div className={actions ? 'shell forum-banner-inner forum-banner-with-actions' : 'shell forum-banner-inner'}>
         <div className="forum-banner-copy">
           {heading
             ? <h1 className="forum-banner-title" ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{title}</h1>
             : <p className="forum-banner-title">{title}</p>}
           {description && <p className="forum-banner-description">{description}</p>}
         </div>
-        <ForumOrbits />
+        {actions ? <div className="forum-banner-actions">{actions}</div> : <ForumOrbits />}
       </div>
     </Banner>
   )

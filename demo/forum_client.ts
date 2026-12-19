@@ -1,14 +1,16 @@
 import type { ParticipantApi } from '../src/app/participant_app.tsx'
 import type { Forum } from '../src/domain/forum.ts'
 import type { Identity } from '../src/domain/identity.ts'
-import { proposalApiPath, proposalsApiPath } from './api_paths.ts'
+import { proposalApiPath, proposalsApiPath, subscribeApiPath } from './api_paths.ts'
 import type { DemoAccountId } from './demo_accounts.ts'
+import type { DemoInboxMessage } from './demo_newsletter_provider.ts'
+import { demoInboxPath, unsubscribePath } from './newsletter_paths.ts'
 
-async function sendRequest(path: string, operation: string, body?: object): Promise<Response> {
+async function sendRequest(path: string, operation: string, body?: object | URLSearchParams): Promise<Response> {
   try {
     return await fetch(`/api${path}`, {
       method: operation,
-      ...(body && {
+      ...(body instanceof URLSearchParams ? { body } : body && {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       }),
@@ -21,7 +23,8 @@ async function sendRequest(path: string, operation: string, body?: object): Prom
 async function readResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const problem = await response.json().catch(() => null)
-    throw new Error(typeof problem?.message === 'string' ? problem.message : 'The forum service could not complete the request. Try again.')
+    const message = typeof problem?.message === 'string' ? problem.message : 'The forum service could not complete the request. Try again.'
+    throw new Error(message, { cause: response.status })
   }
   return response.json().catch(() => {
     throw new Error('The local forum service could not complete the request. Try again.')
@@ -56,4 +59,26 @@ export const forumClient: ParticipantApi & { signIn: (account: DemoAccountId) =>
   publishProposal: (forumId, input, expectedDid) => request(proposalsApiPath(forumId), 'POST', { ...input, format: 'talk', expectedDid }),
   proposals: forumId => request(proposalsApiPath(forumId)),
   proposal: (forumId, proposalId) => request(proposalApiPath(forumId, proposalId)),
+  async subscribeToForum(forumId, email) {
+    const signup = () => request(subscribeApiPath(forumId), 'POST', { email })
+    // Let the first signup set the shared inbox cookie before another tab submits.
+    await (navigator.locks ? navigator.locks.request('demo-forum-signup', signup) : signup())
+  },
+}
+
+interface UnsubscribeInfo {
+  forumName: string
+  unsubscribed: boolean
+}
+
+export function loadDemoInbox(): Promise<DemoInboxMessage[]> {
+  return request(demoInboxPath)
+}
+
+export function loadDemoUnsubscribe(token: string): Promise<UnsubscribeInfo> {
+  return request(unsubscribePath(token))
+}
+
+export async function confirmDemoUnsubscribe(token: string): Promise<UnsubscribeInfo> {
+  return readResponse(await sendRequest(unsubscribePath(token), 'POST', new URLSearchParams({ 'List-Unsubscribe': 'One-Click' })))
 }

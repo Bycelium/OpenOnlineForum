@@ -40,9 +40,9 @@ A visitor wants to scan and read proposals in a forum.
 
 ## Find no proposals in a forum
 
-- **Given** Alice has created **Rethink Scientific Incentives** and it has no proposals
-- **When** she opens its public page
-- **Then** **Sessions** shows a single **Propose a session** row, which she can select to [start a talk proposal](propose_talk.md).
+- **Given** Alice has created **Rethink Scientific Incentives** and shared its public link before anyone published a proposal
+- **When** Charlie opens that link while signed out
+- **Then** the forum banner shows **Rethink Scientific Incentives**, and **Sessions** shows a single **Propose a session** row. Charlie can select the row to [start a talk proposal](propose_talk.md) or use the banner to [subscribe to forum emails](subscribe_to_forum_emails.md).
 
 ## Open an unavailable forum
 
@@ -57,4 +57,6 @@ A visitor wants to scan and read proposals in a forum.
 - [Talk](../domain/talk.md)
 - [Identity](../domain/identity.md)
 - [Read a proposal](read_proposal.md)
+- [Subscribe to forum emails](subscribe_to_forum_emails.md)
 - [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)
+- [Subscribe to forum emails journey](../journeys/subscribe_to_forum_emails/README.md)

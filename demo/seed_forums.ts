@@ -1,10 +1,14 @@
 import type { Identity } from '../src/domain/identity.ts'
+import type { ForumNewsletter } from '../src/ports/forum_newsletter.ts'
 import type { ForumRepository } from '../src/ports/forum_repository.ts'
 import { createForum } from '../src/use_cases/create_forum/create_forum.ts'
 import { proposeTalk } from '../src/use_cases/propose_talk/propose_talk.ts'
 import { demoAccounts } from './demo_accounts.ts'
 
 const [alice, bob] = demoAccounts
+const seedNewsletter: Pick<ForumNewsletter, 'publishProposal'> = {
+  async publishProposal() {},
+}
 const demoFounder: Identity = { did: 'did:plc:demo-founder', handle: 'demo-founder.example.org' }
 const demoForums = [
   {
@@ -44,7 +48,7 @@ export async function seedDemoForums(repository: ForumRepository) {
     if (!forum.ok) throw new Error(forum.message)
 
     await Promise.all(talks.map(async ({ author, date, title, abstract }) => {
-      const proposal = await proposeTalk(repository, author, forum.value.id, { title, abstract }, () => new Date(date))
+      const proposal = await proposeTalk(repository, seedNewsletter, author, forum.value.id, { title, abstract }, () => new Date(date))
       if (!proposal.ok) throw new Error(proposal.message)
     }))
   }))

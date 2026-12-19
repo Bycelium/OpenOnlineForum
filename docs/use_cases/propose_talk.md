@@ -6,7 +6,7 @@ A researcher wants to publish a talk proposal in an existing forum.
 
 - **Given** Alice is signed in and has opened **Rethink Scientific Incentives**, a forum with no editions
 - **When** she selects **Propose a session**, enters **Who gets credit for replication?** as the title, enters a plain-text abstract describing how she will compare the ways journals and funders recognize replication work, and selects **Publish proposal**
-- **Then** the proposal [opens in the forum’s list](read_proposal.md) at `/rethink-scientific-incentives/who-gets-credit-for-replication`. Alice sees a **Talk** label, her handle, the abstract, the publication date, and a [public link to share](share_proposal.md).
+- **Then** the proposal [opens in the forum’s list](read_proposal.md) at `/rethink-scientific-incentives/who-gets-credit-for-replication`. Alice sees a **Talk** label, her handle, the abstract, the publication date, and a [public link to share](share_proposal.md). In the demo, the application [announces the saved proposal to the newsletter service](notify_forum_subscribers.md). The saved proposal can appear in [the proposed forum digest](notify_forum_subscribers.md#make-a-saved-proposal-eligible-for-the-forum-digest).
 
 ## Start a proposal while signed out
 
@@ -46,3 +46,4 @@ A researcher wants to publish a talk proposal in an existing forum.
 - [Slug](../domain/slug.md)
 - [Identity](../domain/identity.md)
 - [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)
+- [Subscribe to forum emails journey](../journeys/subscribe_to_forum_emails/README.md)

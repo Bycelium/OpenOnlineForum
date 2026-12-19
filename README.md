@@ -2,7 +2,7 @@
 
 Have an idea for a talk? Share it with other researchers before anyone sets a conference date. Anyone can start a permanent forum on a research topic. Authors publish proposals directly for anyone to read.
 
-The local demo covers forums, talk proposals, and public links. For future online editions, participants could indicate their interests and availability. Organizers would publish time slots, and authors would choose when to present.
+The local demo covers forums, talk proposals, public links, and email updates. For future online editions, participants could indicate their interests and availability. Organizers would publish time slots, and authors would choose when to present.
 
 ## [Browse](docs/use_cases/browse_forums.md) and [create forums](docs/use_cases/create_forum.md)
 
@@ -24,6 +24,14 @@ Copy a public link so anyone can read the talk in its forum.
 
 [Read the full walkthrough](docs/journeys/share_a_talk_idea_with_other_researchers/README.md)
 
+## [Subscribe to forum emails](docs/use_cases/subscribe_to_forum_emails.md)
+
+Subscribe with an email address to get one email per new talk proposal. Open the exact talk from the email.
+
+![The Demo inbox shows the new talk Rewarding shared research data with a link to open it.](docs/journeys/subscribe_to_forum_emails/images/proposal_email.png)
+
+[Walk through subscribing to forum emails](docs/journeys/subscribe_to_forum_emails/README.md)
+
 See the [project vision](docs/vision.md) and [roadmap](docs/roadmap.md).
 
 ## Run the demo
@@ -39,7 +47,15 @@ Open [the local demo](http://127.0.0.1:5173/).
 
 The demo simulates ATproto sign-in. Select **Sign in** or start an action that requires an account, then choose an account under **Demo accounts** on the sign-in page.
 
-The demo starts with two public forums. **Mapping the Ocean Floor** has three example talks. **Urban Bird Ecology** starts with an empty session list so you can try proposing its first talk. The server holds changes in memory and resets to those examples when it restarts. Links are reachable while that local server is running. To try the built app, run `pnpm build` and `pnpm preview`, then open `http://127.0.0.1:4173/`. The preview uses its own in-memory server instance.
+The demo starts with two public forums. **Mapping the Ocean Floor** has three example talks. **Urban Bird Ecology** starts with an empty session list so you can try proposing its first talk. The server holds changes in memory and resets forums, subscriptions, and the inbox when it restarts. Links are reachable while that local server is running. To try the built app, run `pnpm build` and `pnpm preview`, then open `http://127.0.0.1:4173/`. The preview uses its own in-memory server instance.
+
+### Try email updates
+
+1. While signed out, open **Urban Bird Ecology**, select **Subscribe by email**, and subscribe with an example address such as `charlie@example.org`.
+2. In another browser profile or private window, sign in as Bob. Open **Urban Bird Ecology** and publish its first talk with **Propose a session**.
+3. From the subscription success message in the original browser, open **Demo inbox** and select the talk’s title. Use the message’s **Unsubscribe** link to stop future updates.
+
+The demo captures messages in a private local inbox scoped to the browser profile that started the subscription. **Subscribe by email** is available whether you’re signed in or signed out, and the address belongs to the subscription.
 
 ## Verify the application
 
@@ -49,9 +65,11 @@ pnpm check
 pnpm build
 ```
 
-`pnpm test` runs fast journey tests that call use cases directly with a fresh in-memory repository and supply identity as needed. They run without the demo, network, or server.
+`pnpm test` runs all fast tests. Use `pnpm test:journeys` to run the successful path for each documented journey. These journey tests call use cases directly with a fresh in-memory repository and run without a browser, server, or network connection. Focused tests in `tests/use_cases/` use `given…()`, `when…()`, and `then…()` calls to cover additional rules, edge cases, and failures.
 
-Install Playwright’s Chromium once with `pnpm exec playwright install chromium`, then run `pnpm test:e2e`. Playwright starts the demo on port 5174 with isolated in-memory state and exercises signing in, signing out, and copying a public link in the same browser.
+Run `pnpm test:coverage` to check the CI requirement of 100% line, branch, and function coverage for `.ts` files in `src/domain/` and `src/use_cases/`. Journey and use-case tests exercise the in-memory repositories through their product behavior.
+
+Install Playwright’s Chromium once with `pnpm exec playwright install chromium`, then run `pnpm test:e2e`. Playwright starts the demo on port 5174 with isolated in-memory state and exercises accounts, public proposal links, subscriptions, and proposal emails.
 
 Run `pnpm docs:screenshots` to refresh the journey images.
 

@@ -8,6 +8,8 @@
     "dev": "vite",
     "check": "tsc --noEmit",
     "test": "node --test --test-isolation=none 'tests/**/*.test.ts'",
+    "test:coverage": "node --test --test-isolation=none --experimental-test-coverage --test-coverage-include='src/{domain,use_cases}/**/*.ts' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --import=./tests/support/coverage.ts 'tests/**/*.test.ts'",
+    "test:journeys": "node --test --test-isolation=none 'tests/journeys/*.test.ts'",
     "test:e2e": "playwright test",
     "docs:screenshots": "playwright test --config playwright.docs.config.ts",
     "build": "pnpm check && vite build",

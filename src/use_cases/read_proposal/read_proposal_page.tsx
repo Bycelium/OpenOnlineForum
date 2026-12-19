@@ -1,7 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { parseProposalPath } from '../../app/paths.ts'
 import { AddListRow } from '../../components/add_list_row.tsx'
-import { ForumBanner } from '../../components/forum_banner.tsx'
 import type { Forum } from '../../domain/forum.ts'
 import type { Session } from '../../domain/session.ts'
 import type { ProposalSummary } from '../../ports/forum_repository.ts'
@@ -17,6 +16,8 @@ interface ReadProposalPageProps {
   loadProposal: (proposalId: string) => Promise<Session>
   proposeHref: string
   forumHref: string
+  forumHeader: ReactNode
+  onProposalPathChange: (pathname: string) => void
 }
 
 type ProposalDetails = { state: 'loading' | 'failed' } | { state: 'ready'; proposal: Session }
@@ -154,7 +155,7 @@ function ExpandedProposal({ summary, loadProposal, forumHref, collapse }: {
   )
 }
 
-export function ReadProposalPage({ forum, proposals, initialProposalSlug, loadProposal, proposeHref, forumHref }: ReadProposalPageProps) {
+export function ReadProposalPage({ forum, proposals, initialProposalSlug, loadProposal, proposeHref, forumHref, forumHeader, onProposalPathChange }: ReadProposalPageProps) {
   const [openSlug, setOpenSlug] = useState(initialProposalSlug)
   const [oldestFirst, setOldestFirst] = useState(false)
   const collapseTarget = useRef<{ proposalId: string; top: number } | null>(null)
@@ -173,8 +174,10 @@ export function ReadProposalPage({ forum, proposals, initialProposalSlug, loadPr
     history.scrollRestoration = 'manual'
 
     function readHistory() {
-      const path = parseProposalPath(window.location.pathname)
+      const pathname = window.location.pathname
+      const path = parseProposalPath(pathname)
       setOpenSlug(path?.forumSlug === forum.slug ? path.proposalSlug : undefined)
+      onProposalPathChange(pathname)
     }
 
     window.addEventListener('popstate', readHistory)
@@ -182,7 +185,7 @@ export function ReadProposalPage({ forum, proposals, initialProposalSlug, loadPr
       history.scrollRestoration = previousRestoration
       window.removeEventListener('popstate', readHistory)
     }
-  }, [forum.slug])
+  }, [forum.slug, onProposalPathChange])
 
   useLayoutEffect(() => {
     const target = collapseTarget.current
@@ -210,13 +213,14 @@ export function ReadProposalPage({ forum, proposals, initialProposalSlug, loadPr
 
     window.history.pushState(null, '', event.currentTarget.href)
     setOpenSlug(proposalSlug)
+    onProposalPathChange(window.location.pathname)
   }
 
   const orderedProposals = oldestFirst ? proposals.toReversed() : proposals
 
   return (
     <main id="main-content">
-      <ForumBanner title={forum.name} description={forum.description} />
+      {forumHeader}
       <div className="shell proposal-content">
         {unavailable && (
           <div className="proposal-unavailable">

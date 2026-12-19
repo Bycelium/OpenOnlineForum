@@ -63,6 +63,17 @@ a { color: var(--oxford-blue); }
 
 .site-header { border-bottom: 1px solid var(--border); }
 
+.site-footer {
+  padding-block: .75rem 1.5rem;
+  border-block-start: 1px solid var(--border);
+  font-size: .875rem;
+}
+
+.site-footer a {
+  color: var(--text-muted);
+  text-underline-offset: .16em;
+}
+
 .site-header-inner {
   position: relative;
   min-height: 4.625rem;

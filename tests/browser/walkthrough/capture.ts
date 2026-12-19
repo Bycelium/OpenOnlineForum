@@ -15,7 +15,13 @@ export async function captureWalkthrough(page: Page, name: string, testInfo: Tes
     const main = document.querySelector('main')
     if (!main || document.querySelector('dialog:modal') || window.scrollY || window.scrollX) return
 
-    const height = Math.ceil(main.getBoundingClientRect().bottom)
+    let bottom = main.getBoundingClientRect().bottom
+    for (const dialog of document.querySelectorAll('dialog, [role="dialog"]')) {
+      if (dialog.checkVisibility({ visibilityProperty: true })) {
+        bottom = Math.max(bottom, dialog.getBoundingClientRect().bottom + 16)
+      }
+    }
+    const height = Math.ceil(bottom)
     if (height <= 0 || height >= window.innerHeight || window.innerWidth <= 0) return
     return { x: 0, y: 0, width: window.innerWidth, height }
   })

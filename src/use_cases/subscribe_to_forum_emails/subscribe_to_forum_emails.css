@@ -1,0 +1,84 @@
+.forum-subscription {
+  position: fixed;
+  inset: 1rem var(--page-gutter) auto auto;
+  width: min(22rem, calc(100% - 2 * var(--page-gutter)));
+  max-height: calc(100dvh - 2rem);
+  margin: 0;
+  padding: 1rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: .625rem;
+  color: var(--oxford-dark);
+  background: #fff;
+  box-shadow: 0 .5rem 1.5rem rgb(24 55 85 / .16), 0 .125rem .375rem rgb(24 55 85 / .08);
+  font-size: .9375rem;
+}
+
+.forum-subscription-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-block-end: .5rem;
+}
+
+.forum-subscription-heading h2 { margin: 0; }
+
+.button.forum-subscription-close {
+  width: 2.5rem;
+  min-height: 2.5rem;
+  flex: none;
+  margin: -.375rem -.375rem -.375rem 0;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+}
+
+.button.forum-subscription-close:hover { background: var(--surface-blue); }
+
+.forum-subscription-form {
+  display: grid;
+  gap: .75rem;
+}
+
+.forum-subscription p { margin: 0; line-height: 1.5; }
+.forum-subscription p:first-child { color: var(--text-muted); }
+.forum-subscription p strong { color: var(--oxford-dark); }
+
+.forum-subscription-form .form-field { gap: .375rem; }
+.forum-subscription-form input[aria-invalid='true'] { border-color: var(--text-error); }
+.forum-subscription-form .form-hint { margin-block-start: -.375rem; font-size: .8125rem; }
+.forum-subscription-form .button[aria-disabled='true'] { opacity: .72; cursor: progress; }
+
+.forum-subscription-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem .75rem;
+  padding-block-start: .625rem;
+  border-block-start: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: .8125rem;
+  line-height: 1.5;
+}
+
+p.forum-subscription-footer { display: block; margin-block-start: .75rem; }
+.forum-subscription-footer a { text-underline-offset: .16em; }
+
+.forum-subscription-success:not(:empty) {
+  display: flex;
+  align-items: start;
+  gap: .5rem;
+}
+
+.forum-subscription-success svg { flex: none; margin-block-start: .125rem; }
+
+@media (max-width: 38rem) and (max-height: 36rem) {
+  .forum-subscription { padding: .75rem; }
+  .forum-subscription-heading { margin-block-end: .375rem; }
+  .forum-subscription-form { gap: .5rem; }
+  .forum-subscription-form .form-hint { margin-block-start: -.125rem; }
+  .forum-subscription-footer { gap: .25rem .5rem; padding-block-start: .5rem; }
+}

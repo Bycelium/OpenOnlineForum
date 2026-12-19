@@ -29,6 +29,31 @@
 
 .forum-banner-title:only-child { margin-bottom: 0; }
 
+.forum-banner-with-actions {
+  justify-content: space-between;
+  align-items: start;
+  gap: .75rem 2rem;
+  padding-inline-end: 0;
+}
+
+.forum-banner-actions { flex: 0 1 auto; }
+
+.button.banner-button {
+  min-height: 2.5rem;
+  padding: .5rem .75rem;
+  border-color: rgb(255 255 255 / .48);
+  color: var(--oxford-dark);
+  background: #fff;
+  white-space: nowrap;
+}
+
+.button.banner-button:is(:hover, [aria-expanded='true']) { background: #e1ebf5; }
+.button.banner-button:focus-visible { outline-color: #d8eaff; }
+
+@media (max-width: 38rem) {
+  .forum-banner-with-actions { flex-direction: column; }
+}
+
 .forum-banner-description {
   max-width: 56ch;
   margin-bottom: 0;

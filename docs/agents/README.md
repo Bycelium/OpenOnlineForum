@@ -16,7 +16,13 @@ When adding a product document, start from the template linked in its index. Add
 
 ## Implement and verify
 
-Use the journey folder name in `tests/journeys/<journey>.test.ts`. Fast journey tests call use cases directly, supply identity as needed, and create a fresh in-memory repository per test. They run without the demo, network, or server. Add focused tests for distinct rules or failures that the journey does not cover. Run the relevant test in each stage of red, green, refactor and rerun the affected journeys afterward.
+Write one fast test per documented journey in `tests/journeys/<journey>.test.ts` using the journey folder name. Call use cases directly, supply identity as needed, and use a fresh in-memory repository.
+
+Cover the ordinary successful path in its journey test. Put focused tests for additional rules, edge cases, and failures in `tests/use_cases/`. Reuse shared setup in small typed fixtures. Use descriptive `given…()`, `when…()`, and `then…()` calls to set up the initial conditions, perform the action, and assert the observable outcomes of the documented use case. A `given…()` fixture factory can supply the default starting conditions.
+
+Exercise in-memory repository behavior through journey and use-case tests that verify product outcomes.
+
+Run the relevant test in each stage of red, green, refactor and rerun the affected journeys afterward. Use `pnpm test:journeys` for the journey tests and `pnpm test` for all fast tests.
 
 Group actions in verb-object folders under `use_cases/` that mirror the documented use cases. Keep action-specific styles and permission checks with their action, and import directly from the owning module. Keep repository contracts in `ports/` and their implementations in `adapters/`. Entry points supply the repository, and use cases depend on its contract.
 
@@ -36,11 +42,13 @@ pnpm build
 
 Install Chromium once with `pnpm exec playwright install chromium`, then run `pnpm test:e2e` for browser-specific behavior. Playwright runs the demo on port 5174 with isolated in-memory state and covers signing in, signing out, and copying a public link in the same browser.
 
+GitHub Actions runs the build, fast tests with coverage, and Playwright tests on pull requests and pushes to `main`. Run `pnpm test:coverage` to check the same thresholds locally. The report measures `.ts` files in `src/domain/` and `src/use_cases/` and requires 100% line, branch, and function coverage. Playwright checks browser behavior through the demo and its UI.
+
 ## Illustrate implemented journeys
 
 Give each journey its own folder under `docs/journeys/`. Tell the story in its `README.md` and keep its screenshots in the adjacent `images/` folder. Use the application’s labels so a reader can follow along.
 
-Tag the Playwright test for the successful path `@walkthrough` and use the journey folder name in `tests/browser/<journey>.spec.ts`. Once the page shows the state you want to illustrate, call `await captureWalkthrough(page, 'read_proposal', testInfo)`.
+Give each journey one Playwright test tagged `@walkthrough` and use the journey folder name in `tests/browser/<journey>.spec.ts`. Once the page shows the state you want to illustrate, call `await captureWalkthrough(page, 'read_proposal', testInfo)`.
 
 Use stable filenames and add a matching inline Markdown image for every capture, such as `![Charlie reads the public proposal](images/read_proposal.png)`. Run `pnpm docs:screenshots` to check that the captures and image references match before writing the PNGs. Remove any unused screenshots the generator reports. Commit the generated images with the walkthrough. Use `pnpm test:e2e` for browser verification without refreshing the images.
 

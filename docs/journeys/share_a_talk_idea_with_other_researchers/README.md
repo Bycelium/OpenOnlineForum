@@ -2,6 +2,20 @@
 
 Alice wants feedback on a talk about how researchers get credit for replication work. She’s looking for a forum where she can develop the idea and share it with Charlie, who has no account.
 
+## Steps
+
+| Step | Actor | Action | Use case | Domain |
+| --- | --- | --- | --- | --- |
+| [1](#alice-looks-for-a-forum) | Alice | Looks for a relevant forum in the public directory. | [Browse forums](../../use_cases/browse_forums.md) | [Forum](../../domain/forum.md), [Forum name](../../domain/forum_name.md), [Identity](../../domain/identity.md) |
+| [2](#alice-looks-for-a-forum) | Alice | Opens **Mapping the Ocean Floor** and scans its talks while signed out. | [Browse proposals](../../use_cases/browse_proposals.md) | [Talk](../../domain/talk.md), [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Identity](../../domain/identity.md) |
+| [3](#alice-starts-a-forum) | Alice | Selects **Create a forum**, then signs in to open the form. | [Sign in with ATproto](../../use_cases/sign_in_with_atproto.md) | [Identity](../../domain/identity.md), [Forum](../../domain/forum.md) |
+| [4](#alice-starts-a-forum) | Alice | Fills in and confirms the permanent details for **Rethink Scientific Incentives** and opens the new forum. | [Create a forum](../../use_cases/create_forum.md) | [Forum](../../domain/forum.md), [Forum name](../../domain/forum_name.md), [Identity](../../domain/identity.md), [Slug](../../domain/slug.md) |
+| [5](#alice-shares-her-talk-idea) | Alice | Enters the title and abstract for **Who gets credit for replication?** and publishes it. | [Propose a talk](../../use_cases/propose_talk.md) | [Talk](../../domain/talk.md), [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Identity](../../domain/identity.md), [Slug](../../domain/slug.md) |
+| [6](#alice-shares-her-talk-idea) | Alice | Copies the public link and sends it to Charlie. | [Share a proposal](../../use_cases/share_proposal.md) | [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Identity](../../domain/identity.md), [Slug](../../domain/slug.md) |
+| [7](#alice-signs-out) | Alice | Signs out so Charlie can use the same browser. | [Sign out](../../use_cases/sign_out.md) | [Identity](../../domain/identity.md) |
+| [8](#charlie-opens-the-talk) | Charlie | Opens the link and reads Alice’s talk proposal while signed out. | [Read a proposal](../../use_cases/read_proposal.md) | [Talk](../../domain/talk.md), [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Identity](../../domain/identity.md), [Slug](../../domain/slug.md) |
+| [9](#charlie-opens-the-talk) | Charlie | Copies the same public link while signed out. | [Share a proposal](../../use_cases/share_proposal.md) | [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Identity](../../domain/identity.md), [Slug](../../domain/slug.md) |
+
 ## Walkthrough
 
 To follow along, [start the local demo](../../../README.md#run-the-demo) and open it while signed out.
@@ -57,20 +71,6 @@ Alice opens her profile menu in the top-right corner and selects **Sign out** so
 Charlie pastes the copied link into the same browser while signed out. He sees Alice’s talk open in **Rethink Scientific Incentives**. The abstract reminds him of a colleague who recently ran a replication study. He opens **Share** and selects **Copy link** so he can pass the idea along.
 
 ![Alice’s talk is expanded in Rethink Scientific Incentives, with Copy link visible in the Share menu.](images/read_proposal.png)
-
-## Steps
-
-| Step | Actor | Action | Use case | Domain |
-| --- | --- | --- | --- | --- |
-| 1 | Alice | Looks for a relevant forum in the public directory. | [Browse forums](../../use_cases/browse_forums.md) | [Forum](../../domain/forum.md), [Forum name](../../domain/forum_name.md), [Identity](../../domain/identity.md) |
-| 2 | Alice | Opens **Mapping the Ocean Floor** and scans its talks while signed out. | [Browse proposals](../../use_cases/browse_proposals.md) | [Talk](../../domain/talk.md), [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Identity](../../domain/identity.md) |
-| 3 | Alice | Selects **Create a forum**, then signs in to open the form. | [Sign in with ATproto](../../use_cases/sign_in_with_atproto.md) | [Identity](../../domain/identity.md), [Forum](../../domain/forum.md) |
-| 4 | Alice | Fills in and confirms the permanent details for **Rethink Scientific Incentives** and opens the new forum. | [Create a forum](../../use_cases/create_forum.md) | [Forum](../../domain/forum.md), [Forum name](../../domain/forum_name.md), [Identity](../../domain/identity.md), [Slug](../../domain/slug.md) |
-| 5 | Alice | Enters the title and abstract for **Who gets credit for replication?** and publishes it. | [Propose a talk](../../use_cases/propose_talk.md) | [Talk](../../domain/talk.md), [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Identity](../../domain/identity.md), [Slug](../../domain/slug.md) |
-| 6 | Alice | Copies the public link and sends it to Charlie. | [Share a proposal](../../use_cases/share_proposal.md) | [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Identity](../../domain/identity.md), [Slug](../../domain/slug.md) |
-| 7 | Alice | Signs out so Charlie can use the same browser. | [Sign out](../../use_cases/sign_out.md) | [Identity](../../domain/identity.md) |
-| 8 | Charlie | Opens the link and reads Alice’s talk proposal while signed out. | [Read a proposal](../../use_cases/read_proposal.md) | [Talk](../../domain/talk.md), [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Identity](../../domain/identity.md), [Slug](../../domain/slug.md) |
-| 9 | Charlie | Copies the same public link while signed out. | [Share a proposal](../../use_cases/share_proposal.md) | [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Identity](../../domain/identity.md), [Slug](../../domain/slug.md) |
 
 ## Success
 

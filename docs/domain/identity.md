@@ -10,6 +10,7 @@ An ATproto account is an external entity identified by its decentralized identif
 
 - Only a signed-in person can create a forum or publish a proposal. Visitors can browse public forums, read proposals, and copy proposal links while signed out.
 - When a page shows an account, the active session must match that account before the page can create a forum, publish a proposal, or sign out. The active session determines authorship.
+- [Forum subscriptions](forum_subscription.md) use the address entered by the reader and operate independently of account identity.
 - Signing out ends the current browser’s session.
 
 ## Example
@@ -24,3 +25,4 @@ Alice publishes a talk proposal from her account. Charlie sees Alice as the auth
 - [Propose a talk](../use_cases/propose_talk.md)
 - [Read a proposal](../use_cases/read_proposal.md)
 - [Share a proposal](../use_cases/share_proposal.md)
+- [Forum subscription](forum_subscription.md)
