@@ -193,6 +193,7 @@ test('Alice can revise forum details before confirming a forum with no descripti
   expect(creationCount).toBe(0)
 
   await description.clear()
+  await expect(description).toHaveValue('')
   await review.click()
   await expect(confirmation.getByText('Research Methods Exchange', { exact: true })).toBeVisible()
   await expect(confirmation.getByText('The founding description will stay blank.', { exact: true })).toBeVisible()
@@ -250,6 +251,7 @@ test('Bob can choose another forum name after a name conflict', async ({ page, r
   expect(await conflict.json()).toMatchObject({ message: expect.any(String), forum: competingForum })
   await expect(page.getByRole('link', { name: competingName, exact: true })).toHaveAttribute('href', `/${competingForum.slug}`)
   await expect(confirmation).toBeHidden()
+  await expect(name).toBeFocused()
   await expect(description).toHaveValue('Research credit and methods.')
 
   const availableName = 'Discussion of Replication Credit'

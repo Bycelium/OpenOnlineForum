@@ -15,7 +15,7 @@
         in
         {
           default = pkgs.mkShell {
-            packages = [ pkgs.nodejs_24 pkgs.pnpm ];
+            packages = [ pkgs.nodejs_26 pkgs.pnpm ];
           };
           infra = pkgs.mkShell {
             packages = with pkgs; [

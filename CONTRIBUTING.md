@@ -4,7 +4,7 @@ Use this guide to run the local demo and check a change before sharing. The [pro
 
 ## Set up the development environment
 
-Use a current Node.js 24 release and pnpm 12.9.0, the version used in CI. If you use Nix, `nix develop` provides Node.js 24 and pnpm. Install the project dependencies once after cloning.
+Use a current Node.js 26 release and pnpm 12.9.0, the version used in CI. If you use Nix, `nix develop` provides Node.js 26 and pnpm. Install the project dependencies once after cloning.
 
 ```sh
 pnpm install
@@ -45,7 +45,7 @@ curl --fail --silent --show-error \
 
 The fixture starts a fresh PDS and local DID directory for each run. Stopping the command discards the fixture data.
 
-The PDS commands install their own pinned dependencies with `pnpm setup:pds`. They use the reference PDS's native SQLite dependency and require Node.js 24.11.1 or newer in the Node 24 release line. The package patch binds the PDS and DID directory to loopback. The server uses disposable local accounts and captures simulated email.
+The PDS commands install their own pinned dependencies with `pnpm setup:pds`. They use the reference PDS’s native SQLite dependency and require Node.js 26. The package patch binds the PDS and DID directory to loopback. The server uses disposable local accounts and captures simulated email.
 
 ### Check email updates locally
 
