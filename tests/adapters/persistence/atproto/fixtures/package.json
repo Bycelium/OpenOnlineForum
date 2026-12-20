@@ -2,7 +2,7 @@
   "name": "open-online-forum-pds-fixture",
   "private": true,
   "type": "module",
-  "engines": { "node": "^24.11.1" },
+  "engines": { "node": "^26.0.0" },
   "packageManager": "pnpm@12.9.0",
   "dependencies": {
     "@atproto/dev-env": "0.10.2"

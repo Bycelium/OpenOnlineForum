@@ -15,9 +15,7 @@ export function CreateForumForm({ findForumByName, create }: {
   const conflictId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const nameField = useRef<HTMLInputElement>(null)
-  const reviewButton = useRef<HTMLButtonElement>(null)
   const request = useRef<PendingAction | null>(null)
-  const restoreNameFocus = useRef(false)
   const [draft, setDraft] = useState<CreateForumInput | null>(null)
   const [pending, setPending] = useState<PendingAction | null>(null)
   const [existingForum, setExistingForum] = useState<ForumView | null>(null)
@@ -73,8 +71,8 @@ export function CreateForumForm({ findForumByName, create }: {
         dialog.current?.close()
       } else if (result.error === 'name_taken') {
         setExistingForum(result.forum)
-        restoreNameFocus.current = true
         dialog.current?.close()
+        nameField.current?.focus()
       } else {
         setCreationProblem(result.message)
       }
@@ -115,7 +113,7 @@ export function CreateForumForm({ findForumByName, create }: {
           <textarea name="description" rows={4} maxLength={maxForumDescriptionLength} readOnly={checking} />
         </label>
         <div className="form-actions">
-          <button ref={reviewButton} className="button button-primary" type="submit" aria-disabled={checking}>
+          <button className="button button-primary" type="submit" aria-disabled={checking}>
             {checking ? 'Checking forum name…' : 'Create forum'}
           </button>
           {reviewProblem && <p className="form-problem" role="alert">{reviewProblem}</p>}
@@ -129,11 +127,6 @@ export function CreateForumForm({ findForumByName, create }: {
         aria-describedby={warningId}
         onCancel={event => {
           if (request.current === 'create') event.preventDefault()
-        }}
-        onClose={() => {
-          const target = restoreNameFocus.current ? nameField.current : reviewButton.current
-          target?.focus()
-          restoreNameFocus.current = false
         }}
       >
         <h2 id={titleId}>Create this forum?</h2>
