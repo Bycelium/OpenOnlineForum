@@ -1,12 +1,12 @@
 import { defineConfig } from '@playwright/test'
-import config, { webServer } from './playwright.config.ts'
+import config, { webServer } from '../playwright.config.ts'
 
 export default defineConfig({
   ...config,
   grep: /(?:^| )@walkthrough(?:$| )/,
   metadata: { captureWalkthrough: true },
-  outputDir: './test-results/walkthrough',
-  reporter: [['list'], ['./tests/ui/walkthrough/publish.ts']],
+  outputDir: '../test-results/walkthrough',
+  reporter: [['list'], ['./ui/walkthrough/publish.ts']],
   webServer: { ...webServer, command: `${webServer.command} --mode walkthrough` },
   use: {
     ...config.use,
