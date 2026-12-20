@@ -12,3 +12,11 @@ When starting a journey, read the [vision](docs/vision.md) and [roadmap](docs/ro
 8. Keep one fast test and one authored browser walkthrough per shipped journey. Use in-memory persistence for the fast, HTTP, and UI suites and for the default development and preview servers. Keep the local PDS fixture and its dependencies under `tests/adapters/persistence/atproto/fixtures/`. Share it across opt-in development, real persistence tests, and the end-to-end suite that reuses the browser walkthroughs.
 
 See the [contributor guide](docs/agents/README.md) for how to apply this workflow.
+
+## Pull requests
+
+Use `gh stack` for pull requests. Prefer one independently reviewable PR. Split larger changes with dependencies into small stacked PRs.
+
+1. Start from an up-to-date `main` and run `gh stack init --base main <branch>` to create and check out the first branch. Commit each layer before running `gh stack add <branch>` for the next dependent layer.
+2. Review the branch order and bases with `gh stack view`. When authorized to publish, run `gh stack submit` to push the branches and create or update the PRs. Use `--auto` for noninteractive draft creation and `--auto --open` for noninteractive submission of PRs ready for review.
+3. Verify that `Application`, `HTTP and UI`, `ATproto`, and `Infrastructure` pass before merging. Merge through GitHub when authorized and keep direct pushes off `main`. CI skips `Publish hosted image` on PRs. The job runs on protected `main` in the public repository after the CI checks pass.
