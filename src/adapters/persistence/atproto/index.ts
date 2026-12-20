@@ -5,14 +5,15 @@ import type { Persistence } from '../../../ports/persistence.ts'
 import { forumView, proposalDetails, proposalSummaries } from '../public_views.ts'
 import { createPdsClient, isPdsError, PdsError, type PdsOptions } from './pds_client.ts'
 import {
-  accountCredit, decodeForum, decodeTalk, forumCollection, recordId, recordUri, requireRecordId,
-  talkCollection, validateRecord, type Collection, type ForumRecord, type TalkRecord,
+  accountCredit, createRecordCodecs, recordId, recordUri, requireRecordId,
+  type Collection, type ForumRecord, type TalkRecord,
 } from './records.ts'
 
 const maxWriteAttempts = 6
 
-export async function createAtprotoPersistence(options: PdsOptions): Promise<Persistence> {
-  const { repoDid } = options
+export async function createAtprotoPersistence(options: PdsOptions & { lexiconNamespace?: string }): Promise<Persistence> {
+  const { repoDid, lexiconNamespace } = options
+  const { forumCollection, talkCollection, decodeForum, decodeTalk, validateRecord } = createRecordCodecs(lexiconNamespace)
   const pds = createPdsClient(options)
 
   async function getRecord(collection: Collection, id: string) {

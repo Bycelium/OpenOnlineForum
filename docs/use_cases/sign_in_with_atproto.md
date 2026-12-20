@@ -1,8 +1,14 @@
 # Sign in with ATproto
 
-A visitor wants to sign in to create a forum or publish a proposal. The local app offers ATproto sign-in and two predefined demo accounts on one sign-in page. The default `pnpm dev` and local `pnpm preview` modes share in-memory forums and proposals across accounts. The optional local PDS demo uses the same choices and writes public records through the Open Online Forums repository. Each browser profile has one active account at a time.
+A visitor wants to sign in to create a forum or publish a proposal. The hosted pilot uses existing ATproto accounts. The local app also offers two predefined demo accounts on its sign-in page. The default `pnpm dev` and local `pnpm preview` modes share in-memory forums and proposals across accounts. The optional local PDS demo uses the same choices and writes public records through the Open Online Forums repository. Each browser profile has one active account at a time.
 
-## Use the combined sign-in page
+## Sign in on the hosted pilot
+
+- **Given** Alice is signed out and has an existing ATproto account
+- **When** she opens **Sign in** from the hosted pilot header or selects an action that requires an account, enters her handle in **ATProto handle**, selects **Sign in with ATProto**, and completes sign-in at her provider
+- **Then** she returns to the page or form she requested and stays signed in for 12 hours. She can create forums and publish proposals. Anyone can browse public forums and proposals while signed out.
+
+## Use the combined sign-in page in the local demo
 
 - **Given** Alice is signed out and starts the app with `pnpm dev` at `http://127.0.0.1:5173/` or opens the local `pnpm preview`
 - **When** she opens **Sign in** from the header or selects an action that requires an account
@@ -28,13 +34,13 @@ A visitor wants to sign in to create a forum or publish a proposal. The local ap
 
 ## Sign in with an existing ATproto account
 
-- **Given** Alice is viewing the combined sign-in page
+- **Given** Alice is viewing the sign-in page
 - **When** she enters an existing ATproto handle in **ATProto handle**, with or without a leading `@`, selects **Sign in with ATProto**, and authenticates with the provider
 - **Then** the app signs her in to that existing [Account](../domain/account.md) using only the `atproto` scope. Any valid ATproto handle is accepted regardless of provider. It creates no ATproto account and writes no records to an ATproto repository.
 
 ## Sign in with a predefined demo account
 
-- **Given** Charlie is viewing the combined sign-in page without provider connectivity
+- **Given** Charlie is viewing the local demo sign-in page without provider connectivity
 - **When** he selects **Alice** or **Bob** under **Demo accounts**
 - **Then** he signs in to that predefined account offline and sees the same local forums and proposals as a person using ATproto sign-in. The demo account choices cannot be created or changed in the app.
 
@@ -48,12 +54,12 @@ A visitor wants to sign in to create a forum or publish a proposal. The local ap
 
 - **Given** Alice started ATproto sign-in from a public page or author form and the provider is open
 - **When** she cancels authentication
-- **Then** no session starts. She returns to the combined sign-in page with the original destination preserved so she can retry or leave sign-in.
+- **Then** no session starts. She returns to the sign-in page with the original destination preserved so she can retry or leave sign-in.
 
 ## Retry after an ATproto sign-in error
 
 - **Given** Alice started ATproto sign-in from a public page or author form and the provider reports an error
-- **When** she returns to the combined sign-in page
+- **When** she returns to the sign-in page
 - **Then** she sees an error and can retry with the original destination preserved. No session starts until authentication succeeds.
 
 ## Switch accounts

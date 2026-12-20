@@ -22,14 +22,13 @@ The sign-in page offers ATproto authentication for an existing account and offli
 
 The demo starts with two public forums. **Mapping the Ocean Floor** has three example talks. **Urban Bird Ecology** starts empty so you can try publishing its first talk. Forums, proposals, subscriptions, and captured email messages reset when the server restarts.
 
-To run the built app, build first and then start the preview server at [http://127.0.0.1:4173/](http://127.0.0.1:4173/).
+To preview the local demo, run the command below and open [http://127.0.0.1:4173/](http://127.0.0.1:4173/).
 
 ```sh
-pnpm build
 pnpm preview
 ```
 
-The preview uses its own in-memory server and shows the same sign-in choices.
+The command builds the demo into `dist-demo/`, then starts a preview with in-memory data and the same sign-in choices. Run `pnpm build:demo` to build that output by itself.
 
 ### Run the demo with a local PDS
 
@@ -58,6 +57,10 @@ The demo asks you to use an example address and does not send real email.
 
 The inbox endpoint is for local tooling and walkthroughs. Its simulated messages are scoped to the browser profile that started the subscription.
 
+## Build the hosted pilot
+
+Run `pnpm build` to type-check and build the hosted browser client into `dist/`. After configuring the hosted server, run `pnpm start` to serve it. The hosted pilot uses ATproto sign-in and persistent public records. See the [deployment guide](deploy/README.md) for configuration and release checks.
+
 ## Make a change
 
 Start with the [product vision](docs/vision.md) and [roadmap](docs/roadmap.md), then read the relevant journey, use case, and domain rules before changing behavior. Record agreed behavior in the smallest applicable specifications. Follow red, green, refactor with the journey test and link each journey step to its use case and domain rules.
@@ -76,7 +79,8 @@ Choose the commands that cover the change. `pnpm build` includes the TypeScript 
 | Documented journey paths | `pnpm test:journeys` |
 | All fast tests | `pnpm test` |
 | Fast tests with source coverage | `pnpm test:coverage` |
-| Build and TypeScript check | `pnpm build` |
+| Build the hosted client and check TypeScript | `pnpm build` |
+| Build the local demo client | `pnpm build:demo` |
 | HTTP API with in-memory persistence | `pnpm test:integration:http` |
 | Browser behavior with in-memory persistence | `pnpm test:ui` |
 | Browser coverage report | `pnpm test:ui:coverage` |
@@ -85,7 +89,7 @@ Choose the commands that cover the change. `pnpm build` includes the TypeScript 
 
 `pnpm test:coverage` checks 100% line, branch, and function coverage for every `.ts` file under `src/`, including unimported files. Install Playwright Chromium once before browser checks with `pnpm exec playwright install chromium`. Browser coverage is informational and writes an HTML report to `coverage/ui/index.html`. CI uploads it as the `ui-coverage` artifact.
 
-The HTTP integration suite uses Playwright requests with in-memory persistence. The persistence integration suite talks directly to the local PDS. The end-to-end suite runs both browser walkthroughs against the app with local PDS persistence and simulated email. The PDS suites start their own disposable fixture.
+The HTTP integration suite uses Playwright requests with in-memory persistence. The UI suite also builds and exercises the hosted client with in-memory persistence. The persistence integration suite talks directly to the local PDS. The end-to-end suite runs both browser walkthroughs against the app with local PDS persistence and simulated email. The PDS suites start their own disposable fixture.
 
 ## Update walkthrough screenshots
 
@@ -101,4 +105,4 @@ git config --local core.hooksPath .githooks
 
 The pre-commit hook runs `pnpm test:coverage` against staged files and blocks a commit if it fails. The pre-push hook validates the frozen lockfile offline, then runs `pnpm build`, `pnpm test:coverage`, `pnpm test:integration:http`, and `pnpm test:ui:coverage` against each pushed commit tip. It blocks a push if a check fails. Both hooks need installed application dependencies and can enter the Nix dev shell when Node.js or pnpm is unavailable. The pre-push hook also needs Playwright Chromium.
 
-GitHub Actions runs three independent checks on pull requests and pushes to `main`. The Application check builds and runs the fast tests with coverage. HTTP and UI runs the HTTP integration and UI coverage suites. ATproto runs the persistence integration and browser end-to-end suites against the local PDS.
+GitHub Actions runs three independent checks on pull requests and pushes to `main`. The Application check builds the hosted client, the demo client, and the Docker image, and runs the fast tests with coverage. HTTP and UI runs the HTTP integration and UI coverage suites. ATproto runs the persistence integration and browser end-to-end suites against the local PDS.

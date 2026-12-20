@@ -11,5 +11,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src", "demo", "tests", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", "client", "server", "production", "demo", "tests", "vite.config.ts", "playwright.config.ts"]
 }

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import { AtprotoHandleResolverNode, NodeOAuthClient } from '@atproto/oauth-client-node'
-import { createAtprotoAuthentication } from '../../../../src/adapters/authentication/atproto/index.ts'
+import {
+  atprotoClientMetadataPath,
+  createAtprotoAuthentication,
+  hostedAtprotoClientMetadata,
+} from '../../../../src/adapters/authentication/atproto/index.ts'
 
 const redirectUri = 'http://127.0.0.1:5173/api/auth/callback'
 const issuer = 'https://login.atproto.test'
@@ -15,6 +19,7 @@ function givenAtprotoProvider(context: TestContext, options: {
   authorizedDid?: string
   authorizationEndpoint?: string
   parEndpoint?: string
+  redirectUri?: string
 } = {}) {
   const handles = new Map([[aliceHandle, aliceDid], [bobHandle, bobDid]])
   const aliases = new Map([[aliceDid, aliceHandle], [bobDid, bobHandle]])
@@ -25,7 +30,7 @@ function givenAtprotoProvider(context: TestContext, options: {
     handles.get(handle) ?? null,
   )
 
-  const authentication = createAtprotoAuthentication(redirectUri, async (input, init) => {
+  const authentication = createAtprotoAuthentication(options.redirectUri ?? redirectUri, async (input, init) => {
     const request = new Request(input, init)
     const url = new URL(request.url)
 
@@ -186,4 +191,32 @@ test('sign-in requires a state recorded by the OAuth library', async context => 
   context.mock.method(NodeOAuthClient.prototype, 'authorize', async () => new URL(`${issuer}/authorize`))
 
   await assert.rejects(provider.authentication.begin(aliceHandle), /Could not start ATproto authentication/)
+})
+
+test('hosted OAuth announces the public metadata URL and requests only the identity scope', async context => {
+  const origin = 'https://forums.example.org'
+  const callback = `${origin}/api/auth/callback`
+  const metadata = hostedAtprotoClientMetadata(origin)
+  assert.equal(metadata.client_id, `${origin}${atprotoClientMetadataPath}`)
+  assert.deepEqual(metadata.redirect_uris, [callback])
+  assert.deepEqual(metadata.grant_types, ['authorization_code'])
+  assert.equal(metadata.token_endpoint_auth_method, 'none')
+  assert.equal(metadata.dpop_bound_access_tokens, true)
+  assert.equal(metadata.scope, 'atproto')
+
+  const provider = givenAtprotoProvider(context, { redirectUri: callback })
+  const attempt = await provider.authentication.begin(aliceHandle)
+  const request = provider.authorizationRequests[0]
+  assert.equal(request.get('client_id'), metadata.client_id)
+  assert.equal(request.get('redirect_uri'), callback)
+  assert.equal(request.get('scope'), 'atproto')
+  assert.deepEqual(await attempt.complete(provider.callback(attempt.callbackState)), { did: aliceDid, handle: aliceHandle })
+  assert.equal(provider.tokenRequests[0].get('redirect_uri'), callback)
+})
+
+test('hosted OAuth requires a canonical HTTPS origin and the exact callback path', () => {
+  assert.throws(() => hostedAtprotoClientMetadata('http://forums.example.org'), /HTTPS/)
+  assert.throws(() => hostedAtprotoClientMetadata('https://forums.example.org:8443'), /HTTPS/)
+  assert.throws(() => hostedAtprotoClientMetadata('https://forums.example.org/some-page'), /HTTPS/)
+  assert.throws(() => createAtprotoAuthentication('https://forums.example.org/other-callback'), /callback/)
 })

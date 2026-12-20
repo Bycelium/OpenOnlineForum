@@ -5,6 +5,7 @@ import {
   NodeOAuthClient,
   requestLocalLock,
   type Fetch,
+  type OAuthClientMetadataInput,
   type NodeSavedState,
 } from '@atproto/oauth-client-node'
 import type { Account } from '../../../domain/account.ts'
@@ -23,12 +24,40 @@ async function discardProviderSession(): Promise<undefined> {
   return undefined
 }
 
+export const atprotoClientMetadataPath = '/oauth-client-metadata.json'
+export const atprotoCallbackPath = '/api/auth/callback'
+
+export function hostedAtprotoClientMetadata(origin: string) {
+  const site = new URL(origin)
+  if (site.protocol !== 'https:' || site.port || origin !== site.origin) {
+    throw new Error('The hosted ATproto client requires a canonical HTTPS origin without a port.')
+  }
+  return {
+    client_id: `${origin}${atprotoClientMetadataPath}`,
+    client_name: 'Open Online Forums',
+    client_uri: origin,
+    application_type: 'web',
+    grant_types: ['authorization_code'],
+    response_types: ['code'],
+    redirect_uris: [`https://${site.host}${atprotoCallbackPath}` as const],
+    token_endpoint_auth_method: 'none',
+    dpop_bound_access_tokens: true,
+    scope: 'atproto',
+  } satisfies OAuthClientMetadataInput
+}
+
 export function createAtprotoAuthentication(
-  redirectUri: `http://127.0.0.1:${string}`,
+  redirectUri: string,
   fetch?: Fetch,
 ): AtprotoAuthentication {
-  const clientMetadata = buildAtprotoLoopbackClientMetadata({ scope: 'atproto', redirect_uris: [redirectUri] })
-  const providerFetch = createSafeFetch({ fetch, allowCustomPort: true })
+  const callback = new URL(redirectUri)
+  if (redirectUri !== `${callback.origin}${atprotoCallbackPath}`) {
+    throw new Error('Use the exact ATproto authentication callback URL.')
+  }
+  const clientMetadata = redirectUri.startsWith('http://127.0.0.1:')
+    ? buildAtprotoLoopbackClientMetadata({ scope: 'atproto', redirect_uris: [redirectUri as `http://127.0.0.1:${string}`] })
+    : hostedAtprotoClientMetadata(callback.origin)
+  const providerFetch = createSafeFetch({ fetch, allowCustomPort: true, timeout: 15_000 })
   const handleResolver = new AtprotoHandleResolverNode({ fetch })
 
   return {
@@ -72,7 +101,7 @@ export function createAtprotoAuthentication(
         authorizationUrl,
         callbackState,
         async complete(params) {
-          const { session } = await client.callback(params)
+          const { session } = await client.callback(params, { redirect_uri: clientMetadata.redirect_uris[0] })
           if (session.did !== requested.did) throw new Error('The provider returned a different ATproto account.')
 
           const account = await client.identityResolver.resolve(session.did, {

@@ -1,9 +1,19 @@
-import { defineConfig, type CommonServerOptions, type Connect, type HttpServer, type UserConfig } from 'vite'
+import { defineConfig, type CommonServerOptions, type Connect, type HttpServer, type Plugin, type UserConfig } from 'vite'
 import { createForumApi } from './demo/forum_api.ts'
 import { createAtprotoAuthentication } from './src/adapters/authentication/atproto/index.ts'
 
 const localServer = { host: '127.0.0.1', strictPort: true, cors: false } as const
 type ForumStorage = Pick<Parameters<typeof createForumApi>[0], 'persistence' | 'accounts' | 'seed'>
+
+export function demoClientEntry(): Plugin {
+  return {
+    name: 'forum-demo-client',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: html => html.replace('/production/client.tsx', '/demo/main.tsx'),
+    },
+  }
+}
 
 export function demoViteConfig(mode: string, storage: ForumStorage = {}): UserConfig {
   const now = mode === 'walkthrough' ? () => new Date('2026-12-19T09:00:00Z') : undefined
@@ -31,14 +41,16 @@ export function demoViteConfig(mode: string, storage: ForumStorage = {}): UserCo
   }
 
   return {
-    plugins: [{
+    plugins: [demoClientEntry(), {
       name: 'forum-demo',
       configureServer: server => registerForumApi(server, server.config.server),
       configurePreviewServer: server => registerForumApi(server, server.config.preview),
     }],
+    build: { outDir: 'dist-demo' },
     server: { ...localServer, port: 5173 },
     preview: { ...localServer, port: 4173 },
   }
 }
 
-export default defineConfig(({ mode }) => demoViteConfig(mode))
+export default defineConfig(({ command, mode }) =>
+  command === 'build' && mode !== 'demo' ? {} : demoViteConfig(mode))

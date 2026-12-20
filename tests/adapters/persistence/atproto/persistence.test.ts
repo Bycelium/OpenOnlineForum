@@ -40,6 +40,25 @@ async function givenPersistence() {
   return { pds, repository }
 }
 
+test('each adapter uses its own collection names and validates custom Lexicon records', async () => {
+  const { pds, repository } = await givenPersistence()
+  const lexiconNamespace = 'org.openonlineforums'
+  const hosted = await createAtprotoPersistence({ service, repoDid, password, fetch: pds.fetch, lexiconNamespace })
+  assert.deepEqual(await hosted.forums.addForum(mainForum), { ok: true, value: savedForum })
+  await hosted.proposals.addProposal(mainTalk)
+  assert.deepEqual(pds.writes.map(({ collection, record }) => [collection, record.$type]), [
+    [`${lexiconNamespace}.forum`, `${lexiconNamespace}.forum`],
+    [`${lexiconNamespace}.talk`, `${lexiconNamespace}.talk`],
+  ])
+  assert.equal(pds.writes[1].record.forum, recordUri(`${lexiconNamespace}.forum`, mainId))
+  assert.equal(await repository.forums.loadForum(mainId), null)
+  assert.deepEqual(await hosted.proposalQueries.readProposal(mainId, mainId),
+    { forum: savedForum, proposal: { ...mainTalk, slug: 'propose-2' } })
+
+  pds.store(`${lexiconNamespace}.talk`, mainId, { ...pds.writes[1].record, author: { ...bob, did: 'invalid' } })
+  await assert.rejects(hosted.proposalQueries.readProposal(mainId, mainId), /Invalid record/)
+})
+
 function deferredSignal() {
   let resolve!: () => void
   const promise = new Promise<void>(done => { resolve = done })

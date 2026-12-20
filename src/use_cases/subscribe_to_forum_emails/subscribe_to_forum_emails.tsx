@@ -1,5 +1,4 @@
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ToggleEvent } from 'react'
-import type { ParticipantApi } from '../../app/participant_app.tsx'
 import { emailPrivacyPath } from '../../app/paths.ts'
 import { ForumBanner } from '../../components/forum_banner.tsx'
 import type { ForumView } from '../../ports/queries/forum_queries.ts'
@@ -32,7 +31,7 @@ function positionPopover(panel: HTMLDivElement, trigger: HTMLButtonElement) {
 
 export function SubscribeToForumEmails({ forum, subscribe, signupNotice }: {
   forum: ForumView
-  subscribe: ParticipantApi['subscribeToForum']
+  subscribe: (forumId: string, email: string) => Promise<void>
   signupNotice?: string
 }) {
   const panelId = useId()

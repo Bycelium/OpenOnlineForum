@@ -1,0 +1,39 @@
+services:
+  app:
+    image: ${APP_IMAGE:?Set APP_IMAGE to a loaded release tag}
+    environment:
+      ORIGIN: https://${SITE_HOST:?Set SITE_HOST to the public DNS name}
+      HOST: 0.0.0.0
+      PDS_URL: ${PDS_URL:?Set PDS_URL to the HTTPS PDS origin}
+      PDS_DID: ${PDS_DID:?Set PDS_DID to the application account DID}
+      PDS_APP_PASSWORD_FILE: /run/secrets/pds_app_password
+      LEXICON_NAMESPACE: ${LEXICON_NAMESPACE:?Set LEXICON_NAMESPACE to the permanent collection prefix}
+    secrets:
+      - pds_app_password
+    init: true
+    read_only: true
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      SITE_HOST: ${SITE_HOST:?Set SITE_HOST to the public DNS name}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_config:/config
+      - caddy_data:/data
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+secrets:
+  pds_app_password:
+    file: ${PDS_APP_PASSWORD_SOURCE:?Set PDS_APP_PASSWORD_SOURCE to the application password file on the host}
+
+volumes:
+  caddy_config:
+  caddy_data:

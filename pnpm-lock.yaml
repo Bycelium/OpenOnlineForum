@@ -17,6 +17,9 @@ importers:
       '@atproto/oauth-client-node':
         specifier: 0.6.1
         version: 0.6.1
+      '@atproto/syntax':
+        specifier: 0.8.0
+        version: 0.8.0
       react:
         specifier: 19.2.7
         version: 19.2.7

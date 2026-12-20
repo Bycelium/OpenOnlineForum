@@ -1,0 +1,20 @@
+.sign-in-panel {
+  width: min(100%, 27rem);
+  margin-inline: auto;
+  padding: clamp(1.25rem, 5vw, 2rem);
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: #fff;
+  box-shadow: 0 .5rem 1.75rem rgb(24 55 85 / .08);
+}
+
+.sign-in-panel-title {
+  margin: 0 0 1.5rem;
+  color: var(--oxford-dark);
+  font-size: 1.5rem;
+  text-align: center;
+}
+
+.sign-in-panel .forum-form { gap: .75rem; }
+.sign-in-panel .form-actions { align-items: stretch; margin-top: .25rem; }
+.sign-in-panel .form-actions .button { width: 100%; }

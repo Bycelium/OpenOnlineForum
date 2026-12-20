@@ -34,12 +34,17 @@ jobs:
           cache: true
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Build and type-check
+      - name: Type-check and build the hosted and demo clients
         if: matrix.suite == 'Application'
-        run: pnpm build
+        run: |
+          pnpm build
+          pnpm build:demo
       - name: Run fast tests with coverage thresholds
         if: matrix.suite == 'Application'
         run: pnpm test:coverage
+      - name: Build the hosted server image
+        if: matrix.suite == 'Application'
+        run: docker build .
       - name: Check the HTTP API
         if: matrix.suite == 'HTTP and UI'
         run: pnpm test:integration:http

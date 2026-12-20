@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { readHostedConfig } from '../../../../production/config.ts'
 import { createAtprotoPersistence } from '../../../../src/adapters/persistence/atproto/index.ts'
 import { startTestPds, type TestPds } from './fixtures/index.ts'
 
@@ -15,11 +16,21 @@ async function readRecord(pds: TestPds, collection: string, rkey: string) {
   return await response.json()
 }
 
-test('a fresh adapter reads public forum and talk records from the application repository', { timeout: 60_000 }, async context => {
+test('hosted configuration writes and reopens public records in its own Lexicon namespace', { timeout: 60_000 }, async context => {
   const pds = await startTestPds()
   context.after(pds.close)
   const { alice, bob } = pds.accounts
-  const { forums, proposals } = await createAtprotoPersistence(pds)
+  const config = await readHostedConfig({
+    ORIGIN: 'https://forums.example.org',
+    PDS_URL: 'https://pds.example.org',
+    PDS_DID: pds.repoDid,
+    PDS_APP_PASSWORD: pds.password,
+    LEXICON_NAMESPACE: 'org.openonlineforums',
+  })
+  const options = { ...config.pds, service: pds.service }
+  const forumCollection = 'org.openonlineforums.forum'
+  const talkCollection = 'org.openonlineforums.talk'
+  const { forums, proposals } = await createAtprotoPersistence(options)
 
   const created = await forums.addForum({
     id: crypto.randomUUID(),
@@ -61,10 +72,12 @@ test('a fresh adapter reads public forum and talk records from the application r
     publicationOrder: 1,
   })
 
-  const fresh = await createAtprotoPersistence(pds)
+  const fresh = await createAtprotoPersistence(options)
   assert.deepEqual(await fresh.forums.loadForum(forum.id), forum)
   assert.deepEqual(await fresh.forumQueries.findForumBySlug(forum.slug), forum)
   assert.deepEqual(await fresh.proposalQueries.readProposal(forum.id, proposal.id), { forum, proposal })
+  const defaultNamespace = await createAtprotoPersistence(pds)
+  assert.deepEqual(await defaultNamespace.forumQueries.listForums(), [])
 })
 
 test('concurrent writers keep unique names and slugs and paged reads retain publication order', { timeout: 60_000 }, async context => {

@@ -1,24 +1,3 @@
-.demo-sign-in {
-  width: min(100%, 27rem);
-  margin-inline: auto;
-  padding: clamp(1.25rem, 5vw, 2rem);
-  border: 1px solid var(--border);
-  border-radius: .75rem;
-  background: #fff;
-  box-shadow: 0 .5rem 1.75rem rgb(24 55 85 / .08);
-}
-
-.demo-sign-in-title {
-  margin: 0 0 1.5rem;
-  color: var(--oxford-dark);
-  font-size: 1.5rem;
-  text-align: center;
-}
-
-.demo-sign-in .forum-form { gap: .75rem; }
-.demo-sign-in .form-actions { align-items: stretch; margin-top: .25rem; }
-.demo-sign-in .form-actions .button { width: 100%; }
-
 .demo-accounts { margin-top: 1.75rem; }
 
 .demo-accounts-title {

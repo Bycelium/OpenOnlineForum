@@ -1,11 +1,15 @@
 {
   "name": "open-online-forum",
   "private": true,
+  "author": "Mathis Federico <mathis.federico@bycelium.com>",
   "version": "0.1.0",
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "vite",
+    "start": "node production/main.ts",
     "dev:pds": "pnpm setup:pds && node demo/pds.ts",
     "setup:pds": "pnpm --dir tests/adapters/persistence/atproto/fixtures install --frozen-lockfile",
     "check": "tsc --noEmit",
@@ -19,12 +23,14 @@
     "test:e2e": "pnpm setup:pds && playwright test --config tests/playwright.e2e.config.ts",
     "docs:screenshots": "playwright test --config tests/playwright.docs.config.ts",
     "build": "pnpm check && vite build",
-    "preview": "vite preview"
+    "build:demo": "vite build --mode demo",
+    "preview": "pnpm build:demo && vite preview --mode demo"
   },
   "dependencies": {
     "@atproto-labs/fetch-node": "0.6.1",
     "@atproto/lexicon": "0.7.25",
     "@atproto/oauth-client-node": "0.6.1",
+    "@atproto/syntax": "0.8.0",
     "react": "19.2.7",
     "react-dom": "19.2.7"
   },

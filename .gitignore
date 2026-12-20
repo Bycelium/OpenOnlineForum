@@ -1,5 +1,11 @@
 node_modules/
 dist/
+/dist-demo/
+.env
+.env.*
+pilot.env
+pds-app-password
+/open-online-forums.tar
 .direnv/
 /result
 /playwright-report/

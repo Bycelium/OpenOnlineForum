@@ -5,11 +5,12 @@ import type { Account } from '../../../domain/account.ts'
 import type { Forum } from '../../../domain/forum.ts'
 import type { Talk } from '../../../domain/talk.ts'
 
-export const forumCollection = 'org.example.openonlineforums.forum'
-export const talkCollection = 'org.example.openonlineforums.talk'
+type ForumCollection = `${string}.forum`
+type TalkCollection = `${string}.talk`
+export type Collection = ForumCollection | TalkCollection
 
 export interface ForumRecord {
-  $type: typeof forumCollection
+  $type: ForumCollection
   slug: string
   name: string
   description?: string
@@ -17,7 +18,7 @@ export interface ForumRecord {
 }
 
 export interface TalkRecord {
-  $type: typeof talkCollection
+  $type: TalkCollection
   slug: string
   forum: string
   title: string
@@ -27,22 +28,7 @@ export interface TalkRecord {
   publicationOrder: number
 }
 
-interface Records {
-  [forumCollection]: ForumRecord
-  [talkCollection]: TalkRecord
-}
-
-export type Collection = keyof Records
-const lexicons = new Lexicons([parseLexiconDoc(forumLexicon), parseLexiconDoc(talkLexicon)])
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/
-
-export function validateRecord<C extends Collection>(collection: C, value: unknown): Records[C] {
-  try {
-    return lexicons.assertValidRecord(collection, value) as Records[C]
-  } catch {
-    throw new Error(`Invalid record for ${collection}.`)
-  }
-}
 
 export function recordUri(repoDid: string, collection: Collection, id: string): string {
   return `at://${repoDid}/${collection}/${id}`
@@ -66,18 +52,40 @@ export function accountCredit({ did, handle }: Account): Account {
   return { did, handle }
 }
 
-export function decodeForum(id: string, value: unknown): Forum {
-  const { slug, name, description, createdBy } = validateRecord(forumCollection, value)
-  return { id, slug, name, ...(description === undefined ? {} : { description }), createdBy: accountCredit(createdBy) }
-}
+export function createRecordCodecs(namespace = 'org.example.openonlineforums') {
+  const forumCollection: ForumCollection = `${namespace}.forum`
+  const talkCollection: TalkCollection = `${namespace}.talk`
+  const forum = structuredClone(forumLexicon)
+  forum.id = forumCollection
+  const talk = structuredClone(talkLexicon)
+  talk.id = talkCollection
+  talk.defs.main.record.properties.author.ref = `${forumCollection}#accountCredit`
+  const lexicons = new Lexicons([parseLexiconDoc(forum), parseLexiconDoc(talk)])
 
-export function decodeTalk(repoDid: string, id: string, value: unknown): { proposal: Talk; publicationOrder: number } {
-  const { forum, slug, title, abstract, author, publishedAt, publicationOrder } = validateRecord(talkCollection, value)
-  return {
-    proposal: {
-      id, slug, forumId: recordId(repoDid, forumCollection, forum), title, abstract,
-      format: 'talk', author: accountCredit(author), publishedAt,
-    },
-    publicationOrder,
+  function validateRecord(collection: Collection, value: unknown) {
+    try {
+      return lexicons.assertValidRecord(collection, value)
+    } catch {
+      throw new Error(`Invalid record for ${collection}.`)
+    }
   }
+
+  function decodeForum(id: string, value: unknown): Forum {
+    const { slug, name, description, createdBy } = validateRecord(forumCollection, value) as ForumRecord
+    return { id, slug, name, ...(description === undefined ? {} : { description }), createdBy: accountCredit(createdBy) }
+  }
+
+  function decodeTalk(repoDid: string, id: string, value: unknown): { proposal: Talk; publicationOrder: number } {
+    const { forum, slug, title, abstract, author, publishedAt, publicationOrder } =
+      validateRecord(talkCollection, value) as TalkRecord
+    return {
+      proposal: {
+        id, slug, forumId: recordId(repoDid, forumCollection, forum), title, abstract,
+        format: 'talk', author: accountCredit(author), publishedAt,
+      },
+      publicationOrder,
+    }
+  }
+
+  return { forumCollection, talkCollection, validateRecord, decodeForum, decodeTalk }
 }

@@ -9,9 +9,8 @@ import { CreateForumForm } from '../use_cases/create_forum/create_forum_form.tsx
 import type { ProposeTalkInput } from '../use_cases/propose_talk/propose_talk.ts'
 import { ProposeTalkForm } from '../use_cases/propose_talk/propose_talk_form.tsx'
 import { ReadProposalPage } from '../use_cases/read_proposal/read_proposal_page.tsx'
-import { SubscribeToForumEmails } from '../use_cases/subscribe_to_forum_emails/subscribe_to_forum_emails.tsx'
-import { AccountMenu, type AccountMenuProps } from './account_menu.tsx'
-import { createForumPath, emailPrivacyPath, forumPath, parseForumPath, parseProposalPath, parseProposeSessionPath, proposalPath, proposeSessionPath, safeSignInReturnPath, signInPath, signInReturnPath } from './paths.ts'
+import { createForumPath, forumPath, parseForumPath, parseProposalPath, parseProposeSessionPath, proposalPath, proposeSessionPath, safeSignInReturnPath, signInPath, signInReturnPath } from './paths.ts'
+import { SiteHeader } from './site_header.tsx'
 import './participant_app.css'
 
 export interface ParticipantApi {
@@ -24,13 +23,12 @@ export interface ParticipantApi {
   publishProposal: (forumId: string, input: ProposeTalkInput, expectedDid: string) => Promise<ProposalDetails>
   proposals: (forumId: string) => Promise<readonly ProposalSummary[]>
   proposal: (forumId: string, proposalId: string) => Promise<ProposalPage>
-  subscribeToForum: (forumId: string, email: string) => Promise<void>
 }
 
 interface ParticipantAppProps {
   api: ParticipantApi
   renderSignIn: (onSignIn: (account: Account) => void, returnTo: string, standalone: boolean) => ReactNode
-  emailSignupNotice?: string
+  renderForumHeader?: (forum: ForumView) => ReactNode
 }
 
 type LoadState<T> = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; value: T }
@@ -66,23 +64,6 @@ function useAccount(api: ParticipantApi, initialAccount: Account | null) {
   } : undefined
 
   return { account, menu, signIn: setChangedAccount }
-}
-
-function SiteHeader({ account, signInHref }: { account?: AccountMenuProps; signInHref?: string }) {
-  const homeLink = useRef<HTMLAnchorElement>(null)
-
-  return (
-    <header className="site-header">
-      <div className="shell site-header-inner">
-        <a className="brand" href="/" ref={homeLink}>
-          <span className="brand-icon" aria-hidden="true"><span /></span>
-          Open Online Forums
-        </a>
-        {account && <AccountMenu {...account} afterSignOut={() => homeLink.current?.focus({ preventScroll: true })} />}
-        {signInHref && <a className="button button-primary site-header-sign-in" href={signInHref}>Sign in</a>}
-      </div>
-    </header>
-  )
 }
 
 function LoadingPage({ message }: { message: string }) {
@@ -227,7 +208,7 @@ function AuthorRoute({ api, renderSignIn, forumSlug }: ParticipantAppProps & { f
 
 const proposalUnavailableMessage = 'This proposal could not be opened. If you received this link, ask the sender to share it again.'
 
-function PublicForumRoute({ api, forumSlug, proposalSlug, emailSignupNotice }: Pick<ParticipantAppProps, 'api' | 'emailSignupNotice'> & {
+function PublicForumRoute({ api, forumSlug, proposalSlug, renderForumHeader }: Pick<ParticipantAppProps, 'api' | 'renderForumHeader'> & {
   forumSlug: string
   proposalSlug?: string
 }) {
@@ -267,29 +248,12 @@ function PublicForumRoute({ api, forumSlug, proposalSlug, emailSignupNotice }: P
           {...result.value}
           initialProposalSlug={proposalSlug}
           loadProposal={loadProposal}
-          forumHeader={<SubscribeToForumEmails forum={result.value.forum} subscribe={api.subscribeToForum} signupNotice={emailSignupNotice} />}
+          forumHeader={renderForumHeader?.(result.value.forum) ?? (
+            <ForumBanner title={result.value.forum.name} description={result.value.forum.description} />
+          )}
           onProposalPathChange={setPagePath}
         />
       )}
-    </>
-  )
-}
-
-function EmailPrivacyRoute({ emailSignupNotice }: Pick<ParticipantAppProps, 'emailSignupNotice'>) {
-  return (
-    <>
-      <SiteHeader />
-      <main id="main-content">
-        <ForumBanner title="Privacy information" heading />
-        <div className="shell">
-          <section className="editor-form" aria-labelledby="email-privacy-title">
-            <h2 id="email-privacy-title">Proposal emails</h2>
-            {emailSignupNotice && <p>{emailSignupNotice}</p>}
-            <p>Open Online Forums uses your address to send you each new proposal from the forum you subscribe to. Your email address stays private from other readers, forum creators, and proposal authors.</p>
-            <p>Each email includes an Unsubscribe link that stops proposal emails to that address for that forum.</p>
-          </section>
-        </div>
-      </main>
     </>
   )
 }
@@ -299,16 +263,15 @@ export function ParticipantApp(props: ParticipantAppProps) {
   if (pathname === '/') return <HomeRoute api={props.api} />
   if (pathname === signInPath) return <SignInRoute {...props} />
   if (pathname === createForumPath) return <AuthorRoute {...props} forumSlug={null} />
-  if (pathname === emailPrivacyPath) return <EmailPrivacyRoute emailSignupNotice={props.emailSignupNotice} />
 
   const editorForumSlug = parseProposeSessionPath(pathname)
   if (editorForumSlug) return <AuthorRoute {...props} forumSlug={editorForumSlug} />
 
   const proposal = parseProposalPath(pathname)
-  if (proposal) return <PublicForumRoute api={props.api} emailSignupNotice={props.emailSignupNotice} {...proposal} />
+  if (proposal) return <PublicForumRoute api={props.api} renderForumHeader={props.renderForumHeader} {...proposal} />
 
   const forumSlug = parseForumPath(pathname)
-  if (forumSlug) return <PublicForumRoute api={props.api} emailSignupNotice={props.emailSignupNotice} forumSlug={forumSlug} />
+  if (forumSlug) return <PublicForumRoute api={props.api} renderForumHeader={props.renderForumHeader} forumSlug={forumSlug} />
 
   return (
     <>
