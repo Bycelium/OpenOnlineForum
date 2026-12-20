@@ -31,7 +31,7 @@
     "@atproto/lexicon": "0.7.25",
     "@atproto/oauth-client-node": "0.6.1",
     "@atproto/syntax": "0.8.0",
-    "react": "19.2.7",
+    "react": "19.3.1",
     "react-dom": "19.2.7"
   },
   "devDependencies": {
@@ -41,7 +41,7 @@
     "@types/istanbul-lib-report": "3.0.3",
     "@types/istanbul-reports": "3.0.4",
     "@types/node": "24.19.2",
-    "@types/react": "19.2.17",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.2.3",
     "istanbul-lib-coverage": "3.2.2",
     "istanbul-lib-instrument": "6.0.3",
