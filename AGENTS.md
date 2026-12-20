@@ -1,6 +1,6 @@
 # Agent instructions
 
-When starting a journey, read the [vision](docs/vision.md) and [roadmap](docs/roadmap.md) for product direction. Use the current journeys, use cases, and domain rules for shipped behavior. Update the roadmap as decisions change and journeys ship. Record agreed answers in place of resolved questions, link shipped journeys, and keep future ideas separate.
+When starting a journey, read the [vision](docs/vision.md) and [roadmap](docs/roadmap.md) for product direction. Keep the roadmap focused on upcoming work and open questions. Record agreed decisions in the relevant specifications, remove completed work from the roadmap, and link shipped journeys in the [journey index](docs/journeys/README.md). Use the current journeys, use cases, and domain rules to understand shipped behavior and verify it against the code and tests.
 
 1. Before changing behavior, read the relevant [journeys](docs/journeys/README.md), [use cases](docs/use_cases/README.md), and [domain rules](docs/domain/README.md). Find every journey affected by the change and reuse existing use cases that describe the same action.
 2. Clarify consequential product decisions one at a time. Work through the relevant invariants and aggregate boundaries one context at a time. Update the specifications with the agreed behavior before implementing it. Write use cases as Given / When / Then scenarios, including the complete action and its observable outcomes. Start each new product document from its corresponding template and update the relevant index and cross-links.
@@ -20,3 +20,12 @@ Use `gh stack` for pull requests. Prefer one independently reviewable PR. Split 
 1. Start from an up-to-date `main` and run `gh stack init --base main <branch>` to create and check out the first branch. Commit each layer before running `gh stack add <branch>` for the next dependent layer.
 2. Review the branch order and bases with `gh stack view`. When authorized to publish, run `gh stack submit` to push the branches and create or update the PRs. Use `--auto` for noninteractive draft creation and `--auto --open` for noninteractive submission of PRs ready for review.
 3. Verify that `Application`, `HTTP and UI`, `ATproto`, and `Infrastructure` pass before merging. Merge through GitHub when authorized and keep direct pushes off `main`. CI skips `Publish hosted image` on PRs. The job runs on protected `main` in the public repository after the CI checks pass.
+
+## Task cleanup
+
+Make cleanup part of every task and repeat it when a pending merge completes.
+
+1. At the start, note the original checkout, existing changes, branches, and worktrees. Track resources you create as you go.
+2. Before handing back, stop task-owned temporary processes and containers, remove task-owned temporary files, and remove task-owned temporary worktrees after verifying they are clean. When safe, return to the original checkout or to an up-to-date `main` if the original branch is being retired.
+3. Clean up task-owned merged local and remote branches, stale remote-tracking refs, and stale `gh stack` entries with any required authorization. Verify that the merged result includes the changes at each branch’s latest tip, including after a squash merge. Check for open PRs, active stacks, and other dependencies before cleanup. Use a lease matching the verified commit when deleting a remote branch so a later push is preserved.
+4. Preserve unmerged work, open PRs, active stacks, and resources that belong to the user, other agents, or shared workflows. Leave resources in place when ownership or changes are uncertain. Verify the final checkout, status, and remaining task resources, and explain anything left in place.
