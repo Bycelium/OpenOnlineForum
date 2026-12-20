@@ -41,7 +41,7 @@ install_host() (
   umask 077
   scratch=$(mktemp -d)
   # The EXIT trap calls this function when the host installer subshell ends.
-  # shellcheck disable=SC2329
+  # shellcheck disable=SC2317,SC2329
   cleanup() {
     local status=$?
     if [[ $timer_paused == true ]]; then
