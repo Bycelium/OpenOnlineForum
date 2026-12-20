@@ -17,6 +17,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@atproto-labs/fetch-node": "0.6.1",
+    "@atproto/oauth-client-node": "0.6.1",
     "react": "19.2.7",
     "react-dom": "19.2.7"
   },

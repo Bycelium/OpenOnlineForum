@@ -1,14 +1,15 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { demoApiRequest, test } from './api_fixtures.ts'
 
-test('the server requires authentication and assigns the identity and timestamp for published talks', async ({ request, playwright, baseURL }) => {
-  const claimedIdentity = { did: 'did:plc:bob', handle: 'bob.example.org' }
+test('the server requires authentication and assigns the account and timestamp for published talks', async ({ request, playwright, baseURL }) => {
+  const claimedAccount = { did: 'did:plc:bob', handle: 'bob.example.org' }
   const claimedPublicationTime = '2099-01-01T00:00:00.000Z'
-  const forumInput = { name: 'Demo forum', createdBy: claimedIdentity }
+  const forumInput = { name: 'Demo forum', createdBy: claimedAccount }
   const proposalInput = {
     title: 'Demo proposal',
     abstract: 'A short abstract.',
     format: 'talk',
-    author: claimedIdentity,
+    author: claimedAccount,
     publishedAt: claimedPublicationTime,
   }
   const signedOut = request
@@ -16,9 +17,9 @@ test('the server requires authentication and assigns the identity and timestamp 
   expect(await (await signedOut.get('/api/session')).json()).toBeNull()
   expect((await signedOut.post('/api/forums', { data: forumInput })).status()).toBe(401)
 
-  const signedIn = await playwright.request.newContext({ baseURL })
+  const signedIn = await demoApiRequest(playwright.request, baseURL)
   try {
-    const session = await signedIn.post('/api/sign-in', { data: { account: 'alice', ...claimedIdentity } })
+    const session = await signedIn.post('/api/sign-in', { data: { account: 'alice', ...claimedAccount } })
     expect(session.status()).toBe(200)
     const alice = { did: 'did:plc:alice', handle: 'alice.example.org' }
     expect(await session.json()).toEqual(alice)

@@ -1,11 +1,12 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, type APIRequestContext } from '@playwright/test'
+import { demoApiRequest, test } from './api_fixtures.ts'
 
 const inbox = '/api/demo/inbox'
 
 test('subscription mail stays with the browser that signed up even across account changes', async ({ request, playwright, baseURL }) => {
   const reader = request
-  const publisher = await playwright.request.newContext({ baseURL })
-  const anotherReader = await playwright.request.newContext({ baseURL })
+  const publisher = await demoApiRequest(playwright.request, baseURL)
+  const anotherReader = await demoApiRequest(playwright.request, baseURL)
   try {
     await signIn(publisher, 'bob')
     const forum = await createForum(publisher, 'Subscription ownership')
@@ -34,12 +35,13 @@ test('subscription mail stays with the browser that signed up even across accoun
     const { cookies } = await reader.storageState()
     expect(cookies).toContainEqual(expect.objectContaining({ name: 'open_online_forum_inbox', httpOnly: true, sameSite: 'Strict' }))
     const expectedMessages = [{
-      id: expect.any(String),
+      from: 'Open Online Forums',
       forumName: 'Subscription ownership',
       proposalTitle: 'After subscription',
       authorHandle: 'bob.example.org',
       proposalPath: '/subscription-ownership/after-subscription',
       unsubscribePath: expect.stringMatching(/^\/demo\/unsubscribe\?token=/),
+      footer: 'You received this email because this address is subscribed to Subscription ownership.\nupdates@example.org\nOpen Online Forums Demo, 100 Example Avenue, Example City, EX 00000',
     }]
     expect(await (await reader.get(inbox)).json()).toEqual(expectedMessages)
     expect(await (await anotherReader.get(inbox, { params: { email } })).json()).toEqual([])
@@ -56,7 +58,7 @@ test('subscription mail stays with the browser that signed up even across accoun
 
 test('newsletter previews leave delivery on and one-click links affect only their original subscription', async ({ request, playwright, baseURL }) => {
   const reader = request
-  const publisher = await playwright.request.newContext({ baseURL })
+  const publisher = await demoApiRequest(playwright.request, baseURL)
   try {
     await signIn(publisher, 'bob')
     const forum = await createForum(publisher, 'Newsletter preview')

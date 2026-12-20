@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parseProposeSessionPath, proposalPath, proposeSessionPath } from '../../src/app/paths.ts'
 import type { Forum } from '../../src/domain/forum.ts'
-import type { Identity } from '../../src/domain/identity.ts'
+import type { Account } from '../../src/domain/account.ts'
 import type { Talk } from '../../src/domain/talk.ts'
 import { proposeTalk, type ProposeTalkInput } from '../../src/use_cases/propose_talk/propose_talk.ts'
 import { readProposal } from '../../src/use_cases/read_proposal/read_proposal.ts'
@@ -15,7 +15,7 @@ function givenAnEmptySite() {
 
   return {
     givenForum,
-    whenPublishingTalk(author: Identity | null, forumId: string, input: ProposeTalkInput) {
+    whenPublishingTalk(author: Account | null, forumId: string, input: ProposeTalkInput) {
       return proposeTalk(repository, newsletter, author, forumId, input)
     },
     whenPublishingTalksConcurrently(forum: Forum, first: ProposeTalkInput, second: ProposeTalkInput) {

@@ -78,7 +78,7 @@ export function AccountMenu({ handle, signOut, afterSignOut }: AccountMenuProps 
         </svg>
       </button>
       <div className="account-menu-panel" id={panelId} hidden={!open}>
-        <p className="account-menu-identity">Signed in as <strong>{accountName}</strong></p>
+        <p className="account-menu-account">Signed in as <strong>{accountName}</strong></p>
         <button
           className="button account-menu-sign-out"
           type="button"

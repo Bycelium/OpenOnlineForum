@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 import { createServer } from 'vite'
 import type { Forum } from '../../src/domain/forum.ts'
+import { demoApiRequest } from './api_fixtures.ts'
 import { closePage, test as base } from './coverage/fixtures.ts'
 
 export const forumName = 'Rethink Scientific Incentives'
@@ -55,7 +56,7 @@ export const test = base.extend<{ emptyForumLink: string }>({
       await server.listen()
       const baseURL = server.resolvedUrls?.local[0]
       if (!baseURL) throw new Error('No address for the walkthrough demo server.')
-      const request = await playwright.request.newContext({ baseURL })
+      const request = await demoApiRequest(playwright.request, baseURL)
       const forum = await seedForum(request, forumName).finally(() => request.dispose())
       await use(new URL(`/${forum.slug}`, baseURL).href)
     } finally {

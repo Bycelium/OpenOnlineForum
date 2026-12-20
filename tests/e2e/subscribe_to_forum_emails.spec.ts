@@ -1,7 +1,14 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import type { DemoInboxMessage } from '../../demo/demo_newsletter_provider.ts'
 import { closePage } from './coverage/fixtures.ts'
 import { aliceTitle, bobAbstract, bobProposalPath, bobTitle, forumDescription, forumName, publish, publishFirstProposal, seedForum, signIn, test } from './forum_updates_fixtures.ts'
 import { captureWalkthrough } from './walkthrough/capture.ts'
+
+async function deliveredMessages(page: Page): Promise<DemoInboxMessage[]> {
+  const response = await page.context().request.get(new URL('/api/demo/inbox', page.url()).href)
+  expect(response.ok()).toBe(true)
+  return response.json()
+}
 
 async function openSubscription(page: Page) {
   await subscriptionTrigger(page).click()
@@ -26,6 +33,7 @@ test('Charlie subscribes to an empty forum, reads the first proposal from email,
   tag: '@walkthrough',
 }, async ({ browser, emptyForumLink, page: charlie }, testInfo) => {
   await charlie.goto(emptyForumLink)
+  await expect(charlie.getByRole('link', { name: 'Demo inbox' })).toHaveCount(0)
   const signInLink = charlie.getByRole('link', { name: 'Sign in', exact: true })
   await expect(signInLink).toBeVisible()
   await expect(charlie.getByText(forumName, { exact: true })).toBeVisible()
@@ -45,6 +53,7 @@ test('Charlie subscribes to an empty forum, reads the first proposal from email,
   expect(gap).toBeGreaterThanOrEqual(0)
   expect(gap).toBeLessThan(24)
   await expect(signup).toContainText(`Get one email for each new talk proposed in ${forumName}.`)
+  await expect(signup).toContainText('Use an example email address. This demo does not send email.')
   await expect(signup.getByText('Unsubscribe anytime.', { exact: true })).toBeVisible()
   await expect(signup.getByRole('link', { name: 'Privacy information' })).toBeVisible()
   const email = signup.getByRole('textbox', { name: 'Email address' })
@@ -56,26 +65,24 @@ test('Charlie subscribes to an empty forum, reads the first proposal from email,
   await expect(charlie).toHaveURL(emptyForumLink)
   await expect(sessions.getByRole('listitem')).toHaveCount(1)
   expect(await documentTop(sessions)).toBeCloseTo(sessionsTop, 0)
+  await expect(panel.getByRole('link', { name: 'Demo inbox' })).toHaveCount(0)
   await captureWalkthrough(charlie, 'subscription_saved', testInfo)
 
   await publishFirstProposal(browser, emptyForumLink)
 
-  await panel.getByRole('link', { name: 'Demo inbox', exact: true }).click()
-  await expect(charlie.getByRole('heading', { name: 'Demo inbox' })).toBeVisible()
-  const message = charlie.getByRole('article')
-  await expect(message).toHaveCount(1)
-  await expect(message).toContainText('@bob.example.org')
-  await expect(message).toContainText(`You received this email because this address is subscribed to ${forumName}.`)
-  await captureWalkthrough(charlie, 'proposal_email', testInfo)
+  const messages = await deliveredMessages(charlie)
+  expect(messages).toHaveLength(1)
+  const message = messages[0]
+  expect(message).toMatchObject({ forumName, proposalTitle: bobTitle, authorHandle: 'bob.example.org', proposalPath: bobProposalPath })
 
-  await message.getByRole('link', { name: bobTitle, exact: true }).click()
+  await charlie.goto(new URL(message.proposalPath, emptyForumLink).href)
   await expect(charlie).toHaveURL(new URL(bobProposalPath, emptyForumLink).href)
   await expect(charlie.getByRole('article', { name: bobTitle })).toContainText(bobAbstract)
   await expect(signInLink).toBeVisible()
   await captureWalkthrough(charlie, 'open_proposal_from_email', testInfo)
 
-  await charlie.goBack()
-  await message.getByRole('link', { name: 'Unsubscribe', exact: true }).click()
+  await charlie.goto(new URL(message.unsubscribePath, emptyForumLink).href)
+  await expect(charlie.getByRole('link', { name: 'Demo inbox' })).toHaveCount(0)
   await expect(charlie.getByRole('heading', { name: `Unsubscribe from ${forumName}` })).toBeVisible()
   await charlie.getByRole('button', { name: 'Unsubscribe', exact: true }).click()
   const status = charlie.getByRole('status')
@@ -173,7 +180,8 @@ test('a mobile reader can subscribe before the first proposal and retry with the
     form.getByRole('link', { name: 'Privacy information' }).click(),
   ])
   await expect(privacyPage.getByRole('heading', { name: 'Privacy information' })).toBeVisible()
-  await expect(privacyPage.getByText(/Use an example email address/i)).toBeVisible()
+  await expect(privacyPage.getByText('Use an example email address. This demo does not send email.')).toBeVisible()
+  await expect(privacyPage.getByRole('link', { name: 'Demo inbox' })).toHaveCount(0)
   await closePage(privacyPage)
   await email.fill('invalid-address')
   await email.press('Enter')
@@ -201,10 +209,9 @@ test('a mobile reader can subscribe before the first proposal and retry with the
   } finally {
     await closePage(bob)
   }
-  await page.getByRole('main').getByRole('link', { name: 'Demo inbox', exact: true }).click()
-  const message = page.getByRole('article')
-  await expect(message).toHaveCount(1)
-  await expect(message.getByRole('link', { name: 'Credit for open workflows', exact: true })).toBeVisible()
+  const messages = await deliveredMessages(page)
+  expect(messages).toHaveLength(1)
+  expect(messages[0].proposalTitle).toBe('Credit for open workflows')
 })
 
 test('simultaneous signups in two tabs keep both forums in the same demo inbox', async ({ context, page, request }) => {
@@ -257,7 +264,6 @@ test('simultaneous signups in two tabs keep both forums in the same demo inbox',
     })).resolves.toBeOK()
   }
 
-  await page.goto('/demo/inbox')
-  await expect(page.getByRole('article')).toHaveCount(2)
-  for (const { title } of talks) await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible()
+  const messages = await deliveredMessages(page)
+  expect(messages.map(message => message.proposalTitle).sort()).toEqual(talks.map(talk => talk.title).sort())
 })

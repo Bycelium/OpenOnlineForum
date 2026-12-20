@@ -1,5 +1,5 @@
 import { proposalPath } from '../../app/paths.ts'
-import type { Identity } from '../../domain/identity.ts'
+import type { Account } from '../../domain/account.ts'
 import type { Talk } from '../../domain/talk.ts'
 import type { ForumNewsletter } from '../../ports/forum_newsletter.ts'
 import type { ForumRepository } from '../../ports/forum_repository.ts'
@@ -20,12 +20,12 @@ type ProposeTalkResult =
 export async function proposeTalk(
   repository: ForumRepository,
   newsletter: Pick<ForumNewsletter, 'publishProposal'>,
-  identity: Identity | null,
+  account: Account | null,
   forumId: string,
   input: ProposeTalkInput,
   now: () => Date = () => new Date(),
 ): Promise<ProposeTalkResult> {
-  if (!identity) {
+  if (!account) {
     return { ok: false, error: 'sign_in_required', message: 'Sign in to publish a proposal.' }
   }
   const forum = await repository.findForum(forumId)
@@ -47,7 +47,7 @@ export async function proposeTalk(
     title,
     abstract,
     format: 'talk',
-    author: { did: identity.did, handle: identity.handle },
+    author: { did: account.did, handle: account.handle },
     publishedAt: now().toISOString(),
   })
   try {

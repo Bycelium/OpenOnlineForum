@@ -17,7 +17,7 @@ Each concrete session is an aggregate root that references a forum by ID. At pub
 ## Related actions and rules
 
 - [Forum](forum.md)
-- [Identity](identity.md)
+- [Account](account.md)
 - [Talk](talk.md)
 - [Propose a talk](../use_cases/propose_talk.md)
 - [Browse proposals](../use_cases/browse_proposals.md)

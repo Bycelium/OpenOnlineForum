@@ -50,7 +50,7 @@
   box-shadow: 0 .25rem .75rem rgb(24 55 85 / .12);
 }
 
-.account-menu-identity {
+.account-menu-account {
   margin: 0;
   padding: .375rem .625rem;
   color: var(--text-muted);

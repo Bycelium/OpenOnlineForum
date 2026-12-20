@@ -6,7 +6,7 @@ A signed-in person wants to start a forum for collecting proposals about a share
 
 - **Given** Alice is signed out and viewing the [forum directory](browse_forums.md)
 - **When** she selects **Create a forum** at the end of the directory
-- **Then** the [sign-in page](sign_in_with_atproto.md#sign-in-to-create-a-forum) opens directly. Signing in continues to the forum creation form.
+- **Then** the [combined sign-in page](sign_in_with_atproto.md#sign-in-after-choosing-a-protected-action) opens directly. Signing in continues to the forum creation form.
 
 ## Confirm and create a forum
 
@@ -67,5 +67,5 @@ A signed-in person wants to start a forum for collecting proposals about a share
 - [Forum](../domain/forum.md)
 - [Forum name](../domain/forum_name.md)
 - [Slug](../domain/slug.md)
-- [Identity](../domain/identity.md)
+- [Account](../domain/account.md)
 - [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)

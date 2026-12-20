@@ -55,7 +55,7 @@ A visitor wants to scan and read proposals in a forum.
 - [Forum](../domain/forum.md)
 - [Session](../domain/session.md)
 - [Talk](../domain/talk.md)
-- [Identity](../domain/identity.md)
+- [Account](../domain/account.md)
 - [Read a proposal](read_proposal.md)
 - [Subscribe to forum emails](subscribe_to_forum_emails.md)
 - [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)

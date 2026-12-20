@@ -1,6 +1,6 @@
 # Forum subscription
 
-A forum subscription lets an email address receive updates from one whole [forum](forum.md), independently of [ATproto identity](identity.md).
+A forum subscription lets an email address receive updates from one whole [forum](forum.md), independently of an [ATproto account](account.md).
 
 ## Lifecycle
 
@@ -16,7 +16,7 @@ A subscription is an entity identified by its internal subscription ID. It start
 
 ## Local demo
 
-The demo newsletter service stores subscriptions, inbox messages, and unsubscribe links in memory. The [signup wording](../use_cases/subscribe_to_forum_emails.md#review-email-details-before-subscribing) uses version `forum-proposals-v2`. The service delivers [one email per new proposal](../use_cases/notify_forum_subscribers.md). Its private **Demo inbox** is scoped to the browser profile that started the subscription. Restarting the demo clears the stored state. A POST to the demo newsletter endpoint simulates an email app’s one-click action for that subscription.
+The demo newsletter service stores subscriptions, simulated email records, and unsubscribe links in memory. The [signup wording](../use_cases/subscribe_to_forum_emails.md#review-email-details-before-subscribing) uses version `forum-proposals-v2` and notes that the demo does not send real email. Simulated messages are scoped to the subscribing browser profile. Restarting the demo clears the stored state. A POST to the demo newsletter endpoint simulates an email app’s one-click action for that subscription.
 
 ## Proposed forum digest
 

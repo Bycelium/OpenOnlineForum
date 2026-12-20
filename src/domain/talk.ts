@@ -1,4 +1,4 @@
-import type { Identity } from './identity.ts'
+import type { Account } from './account.ts'
 
 export interface Talk {
   readonly id: string
@@ -7,6 +7,6 @@ export interface Talk {
   readonly title: string
   readonly abstract: string
   readonly format: 'talk'
-  readonly author: Identity
+  readonly author: Account
   readonly publishedAt: string
 }

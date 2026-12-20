@@ -28,6 +28,7 @@ A signed-in person wants to end their session in the current browser.
 
 ## Related documents
 
-- [Identity](../domain/identity.md)
+- [Authentication](../domain/authentication.md)
+- [Account](../domain/account.md)
 - [Read a proposal](read_proposal.md)
 - [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)

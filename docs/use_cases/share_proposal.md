@@ -19,5 +19,5 @@ A reader wants to give someone the public link to a proposal.
 - [Session](../domain/session.md)
 - [Slug](../domain/slug.md)
 - [Forum](../domain/forum.md)
-- [Identity](../domain/identity.md)
+- [Account](../domain/account.md)
 - [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)

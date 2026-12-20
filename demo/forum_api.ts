@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Connect } from 'vite'
+import type { AtprotoAuthentication, AtprotoAuthenticationAttempt } from '../src/adapters/atproto_authentication.ts'
 import { createInMemoryForumRepository } from '../src/adapters/in_memory_forum_repository.ts'
-import type { Identity } from '../src/domain/identity.ts'
+import { createForumPath, parseProposeSessionPath, safeSignInReturnPath, signInReturnPath } from '../src/app/paths.ts'
+import type { Account } from '../src/domain/account.ts'
 import { browseForums } from '../src/use_cases/browse_forums/browse_forums.ts'
 import { browseProposals } from '../src/use_cases/browse_proposals/browse_proposals.ts'
 import { createForum, type CreateForumResult } from '../src/use_cases/create_forum/create_forum.ts'
@@ -13,39 +15,138 @@ import { subscribeToForumEmails } from '../src/use_cases/subscribe_to_forum_emai
 import { parseForumSubscriptionApiPath, parseProposalApiPath, parseProposalsApiPath } from './api_paths.ts'
 import { demoAccounts } from './demo_accounts.ts'
 import { createDemoNewsletterProvider } from './demo_newsletter_provider.ts'
-import { demoInboxPath, demoUnsubscribePath } from './newsletter_paths.ts'
+import { demoUnsubscribePath } from './newsletter_paths.ts'
 import { seedDemoForums } from './seed_forums.ts'
 
-const sessionCookie = 'open_online_forum_session'
 const inboxCookie = 'open_online_forum_inbox'
-const cookieAttributes = 'Path=/api; HttpOnly; SameSite=Strict'
+const demoInboxApiPath = '/demo/inbox'
+const inboxCookieAttributes = 'Path=/api; HttpOnly; SameSite=Strict'
+const sessionCookie = 'open_online_forum_session'
+const authenticationCookieAttributes = 'Path=/api; HttpOnly; SameSite=Lax'
+const atprotoBrowserCookie = 'open_online_forum_atproto_browser'
+const authenticationLifetime = 10 * 60_000
 const errorStatus = { sign_in_required: 401, not_found: 404, invalid_input: 400 }
 
-export function createForumApi({ now = () => new Date() }: { now?: () => Date } = {}): Connect.NextHandleFunction {
+interface ForumApiOptions {
+  now?: () => Date
+  origin: string
+  atproto: AtprotoAuthentication
+}
+
+interface PendingAuthentication {
+  readonly destination: string
+  readonly timer: NodeJS.Timeout
+  attempt?: AtprotoAuthenticationAttempt
+}
+
+export function createForumApi({ now = () => new Date(), origin, atproto }: ForumApiOptions): Connect.NextHandleFunction {
   const newsletter = createDemoNewsletterProvider()
   const repository = createInMemoryForumRepository()
   const setup = seedDemoForums(repository)
-  const sessions = new Map<string, Identity>()
+  const sessions = new Map<string, Account>()
+  const host = new URL(origin).host
+  const pendingAuthentication = new Map<string, PendingAuthentication>()
+
+  function createSession(response: ServerResponse, account: Account) {
+    const token = randomUUID()
+    sessions.set(token, account)
+    response.appendHeader('Set-Cookie', `${sessionCookie}=${token}; ${authenticationCookieAttributes}`)
+  }
+
+  function ensureAtprotoBrowser(request: IncomingMessage, response: ServerResponse): string {
+    const existing = readCookie(request, atprotoBrowserCookie)
+    if (existing) return existing
+    const browser = randomUUID()
+    response.appendHeader('Set-Cookie', `${atprotoBrowserCookie}=${browser}; ${authenticationCookieAttributes}`)
+    return browser
+  }
+
+  function clearPendingAuthentication(browser: string) {
+    clearTimeout(pendingAuthentication.get(browser)?.timer)
+    pendingAuthentication.delete(browser)
+  }
+
+  async function startAtproto(request: IncomingMessage, response: ServerResponse, activeAccount: () => Account | null) {
+    const input = await readJsonObject(request)
+    if (activeAccount()) throw new RequestError(409, 'Sign out before signing in with another account.')
+    const handle = readString(input, 'handle')
+    if (!handle.trim() || handle.length > 254) throw new RequestError(400, 'Enter your ATproto handle.')
+
+    const browser = ensureAtprotoBrowser(request, response)
+    const destination = safeSignInReturnPath(readOptionalString(input, 'returnTo') ?? null)
+    clearPendingAuthentication(browser)
+    const pending: PendingAuthentication = {
+      destination,
+      timer: setTimeout(() => pendingAuthentication.delete(browser), authenticationLifetime).unref(),
+    }
+    pendingAuthentication.set(browser, pending)
+
+    try {
+      pending.attempt = await atproto.begin(handle)
+    } catch {
+      if (pendingAuthentication.get(browser) === pending) clearPendingAuthentication(browser)
+      throw new RequestError(400, 'Sign-in could not start. Check your ATproto handle and try again.')
+    }
+    if (pendingAuthentication.get(browser) !== pending) {
+      throw new RequestError(409, 'This sign-in attempt ended. Try again.')
+    }
+    sendJson(response, 200, { authorizationUrl: pending.attempt.authorizationUrl.href })
+  }
+
+  async function finishAtproto(request: IncomingMessage, response: ServerResponse, params: URLSearchParams, activeAccount: () => Account | null) {
+    const browser = readCookie(request, atprotoBrowserCookie)
+    const pending = browser && pendingAuthentication.get(browser)
+    const [state, duplicateState] = params.getAll('state')
+    if (!browser || !pending || !pending.attempt || duplicateState !== undefined || state !== pending.attempt.callbackState) {
+      return redirectSignInFailure(response, '/')
+    }
+
+    const { attempt, destination } = pending
+    // Consume the callback before awaiting the provider. A new attempt or sign-out can still invalidate it.
+    pending.attempt = undefined
+    if (activeAccount()) {
+      clearPendingAuthentication(browser)
+      return redirectSignInFailure(response, destination)
+    }
+
+    let account: Account | null
+    try {
+      account = await attempt.complete(params)
+    } catch {
+      account = null
+    }
+
+    const isCurrent = pendingAuthentication.get(browser) === pending
+    if (isCurrent) clearPendingAuthentication(browser)
+    if (response.destroyed) return
+    if (!isCurrent || !account || activeAccount()) return redirectSignInFailure(response, destination)
+    createSession(response, account)
+    redirect(response, destination)
+  }
 
   function ensureInboxBrowser(request: IncomingMessage, response: ServerResponse): string {
     const existing = readCookie(request, inboxCookie)
     if (existing && newsletter.hasBrowser(existing)) return existing
     const browserId = newsletter.addBrowser()
-    response.setHeader('Set-Cookie', `${inboxCookie}=${browserId}; ${cookieAttributes}`)
+    response.setHeader('Set-Cookie', `${inboxCookie}=${browserId}; ${inboxCookieAttributes}`)
     return browserId
   }
 
   async function respond(request: IncomingMessage, response: ServerResponse, path: string, query: string) {
     await setup
     const token = readCookie(request, sessionCookie)
-    const activeIdentity = () => (token ? sessions.get(token) : undefined) ?? null
+    const activeAccount = () => (token ? sessions.get(token) : undefined) ?? null
     const proposalForumId = parseProposalsApiPath(path)
     const subscriptionForumId = parseForumSubscriptionApiPath(path)
     const params = new URLSearchParams(query)
 
     if (request.method === 'GET') {
       if (path === '/session') {
-        return sendJson(response, 200, activeIdentity())
+        ensureAtprotoBrowser(request, response)
+        return sendJson(response, 200, activeAccount())
+      }
+      if (path === '/auth/callback') {
+        return finishAtproto(request, response, params, activeAccount)
       }
       if (path === '/forums') {
         const name = params.get('name')
@@ -54,7 +155,7 @@ export function createForumApi({ now = () => new Date() }: { now?: () => Date } 
         if (slug !== null) return sendJson(response, 200, await repository.findForumBySlug(slug))
         return sendJson(response, 200, await browseForums(repository))
       }
-      if (path === demoInboxPath) {
+      if (path === demoInboxApiPath) {
         return sendJson(response, 200, newsletter.inbox(readCookie(request, inboxCookie)))
       }
       if (path === demoUnsubscribePath) {
@@ -79,39 +180,43 @@ export function createForumApi({ now = () => new Date() }: { now?: () => Date } 
     }
 
     if (request.method === 'POST') {
+      if (path === '/auth/start') {
+        return startAtproto(request, response, activeAccount)
+      }
+
       if (path === '/sign-in') {
         const input = await readJsonObject(request)
-        const identity = activeIdentity()
-        const account = demoAccounts.find(choice => choice.id === input.account)
+        const currentAccount = activeAccount()
+        const account = demoAccounts.find(choice => choice.id === input.account)?.account
         if (!account) throw new RequestError(400, 'Choose a demo account.')
-        if (identity && identity.did !== account.identity.did) {
-          throw new RequestError(409, 'Sign out before choosing a different demo account.')
+        if (currentAccount && currentAccount.did !== account.did) {
+          throw new RequestError(409, 'Sign out before signing in with another account.')
         }
-        if (!identity) {
-          const session = randomUUID()
-          sessions.set(session, account.identity)
-          response.setHeader('Set-Cookie', `${sessionCookie}=${session}; ${cookieAttributes}`)
-        }
-        return sendJson(response, 200, account.identity)
+        const browser = readCookie(request, atprotoBrowserCookie)
+        if (browser) clearPendingAuthentication(browser)
+        if (!currentAccount) createSession(response, account)
+        return sendJson(response, 200, account)
       }
 
       if (path === '/sign-out') {
         if (request.headers['content-type']) {
           const input = await readJsonObject(request)
-          assertExpectedAccount(activeIdentity(), input)
+          assertExpectedAccount(activeAccount(), input)
         } else {
           request.resume()
         }
         if (token) sessions.delete(token)
-        response.setHeader('Set-Cookie', `${sessionCookie}=; ${cookieAttributes}; Max-Age=0`)
+        const browser = readCookie(request, atprotoBrowserCookie)
+        if (browser) clearPendingAuthentication(browser)
+        response.setHeader('Set-Cookie', `${sessionCookie}=; ${authenticationCookieAttributes}; Max-Age=0`)
         return sendJson(response, 200, null)
       }
 
       if (path === '/forums') {
         const input = await readJsonObject(request)
-        const identity = activeIdentity()
-        assertExpectedAccount(identity, input)
-        return sendCreation(response, await createForum(repository, identity, {
+        const account = activeAccount()
+        assertExpectedAccount(account, input)
+        return sendCreation(response, await createForum(repository, account, {
           name: readString(input, 'name'),
           description: readOptionalString(input, 'description'),
         }))
@@ -132,15 +237,15 @@ export function createForumApi({ now = () => new Date() }: { now?: () => Date } 
 
       if (proposalForumId) {
         const input = await readJsonObject(request)
-        const identity = activeIdentity()
-        assertExpectedAccount(identity, input)
+        const account = activeAccount()
+        assertExpectedAccount(account, input)
         const fields = {
           title: readString(input, 'title'),
           abstract: readString(input, 'abstract'),
         }
         const format = readString(input, 'format')
-        if (identity && format !== 'talk') throw new RequestError(400, 'The session format must be talk.')
-        const result = await proposeTalk(repository, newsletter, identity, proposalForumId, fields, now)
+        if (account && format !== 'talk') throw new RequestError(400, 'The session format must be talk.')
+        const result = await proposeTalk(repository, newsletter, account, proposalForumId, fields, now)
         if (result.ok && result.newsletter === 'failed') {
           console.error('The newsletter service could not accept proposal %s.', result.value.id)
         }
@@ -155,6 +260,11 @@ export function createForumApi({ now = () => new Date() }: { now?: () => Date } 
     const target = request.url ?? ''
     const pathname = target.split('?')[0]
     if (pathname !== '/api' && !pathname.startsWith('/api/')) return next()
+
+    if (request.headers.host !== host || (request.method === 'POST' && request.headers.origin !== origin)) {
+      request.resume()
+      return sendJson(response, 403, { message: 'Use the local address shown by the development server and try again.' })
+    }
 
     void respond(request, response, pathname.slice('/api'.length), target.slice(pathname.length)).catch(error => {
       if (response.destroyed) return
@@ -225,12 +335,22 @@ function readOptionalString(input: Record<string, unknown>, key: string): string
   return input[key] === undefined ? undefined : readString(input, key)
 }
 
-function assertExpectedAccount(identity: Identity | null, input: Record<string, unknown>) {
-  if (!identity) return
+function assertExpectedAccount(account: Account | null, input: Record<string, unknown>) {
+  if (!account) return
   const expectedDid = readOptionalString(input, 'expectedDid')
-  if (expectedDid !== undefined && identity.did !== expectedDid) {
+  if (expectedDid !== undefined && account.did !== expectedDid) {
     throw new RequestError(409, 'The signed-in account changed. Switch back to your original account in another tab, then try again.')
   }
+}
+
+function redirectSignInFailure(response: ServerResponse, destination: string) {
+  const authorForm = destination === createForumPath || parseProposeSessionPath(destination)
+  redirect(response, authorForm ? `${destination}?signInError=1` : `${signInReturnPath(destination)}&signInError=1`)
+}
+
+function redirect(response: ServerResponse, location: string) {
+  response.writeHead(303, { Location: location, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' })
+  response.end()
 }
 
 function sendCreation(response: ServerResponse, result: Result<unknown> | CreateForumResult) {

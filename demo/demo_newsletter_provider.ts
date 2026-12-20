@@ -3,12 +3,13 @@ import type { ForumNewsletter, ForumNewsletterSignup, ForumProposalAnnouncement 
 import { unsubscribePath } from './newsletter_paths.ts'
 
 export interface DemoInboxMessage {
-  id: string
+  from: string
   forumName: string
   proposalTitle: string
   authorHandle: string
   proposalPath: string
   unsubscribePath: string
+  footer: string
 }
 
 interface DemoSubscription {
@@ -55,12 +56,17 @@ export function createDemoNewsletterProvider() {
       const messages = inboxes.get(browserId)
       if (!messages) continue
       messages.unshift({
-        id: randomUUID(),
+        from: 'Open Online Forums',
         forumName: announcement.forumName,
         proposalTitle: announcement.proposalTitle,
         authorHandle: announcement.authorHandle,
         proposalPath: announcement.proposalPath,
         unsubscribePath: unsubscribePath(token),
+        footer: [
+          `You received this email because this address is subscribed to ${announcement.forumName}.`,
+          'updates@example.org',
+          'Open Online Forums Demo, 100 Example Avenue, Example City, EX 00000',
+        ].join('\n'),
       })
     }
   }

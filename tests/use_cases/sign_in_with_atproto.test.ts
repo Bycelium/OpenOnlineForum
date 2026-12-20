@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseForumPath, proposalPath, signInReturnPath } from '../../src/app/paths.ts'
+import { parseForumPath, proposalPath, safeSignInReturnPath, signInReturnPath } from '../../src/app/paths.ts'
 import type { Forum } from '../../src/domain/forum.ts'
 import type { Talk } from '../../src/domain/talk.ts'
 import { forumPublicationFixture } from '../support/forum_publication.ts'
@@ -17,7 +17,7 @@ function givenAnEmptySite() {
     },
     async thenSignInKeepsThePublicProposalAddress(signIn: URL, forum: Forum, proposal: Talk) {
       assert.equal(signIn.pathname, '/sign-in')
-      const returnTo = signIn.searchParams.get('returnTo')
+      const returnTo = safeSignInReturnPath(signIn.searchParams.get('returnTo'))
       assert.equal(returnTo, '/caf%C3%A9/%E7%A0%94%E7%A9%B6')
       assert.equal(parseForumPath(returnTo), null)
       assert.deepEqual(await openProposalLink(repository, returnTo), { forum, proposal })
@@ -33,4 +33,29 @@ test('sign-in from a public proposal preserves the exact Unicode return address'
   const signIn = fixture.whenOpeningSignInFromProposal(forum, proposal)
 
   await fixture.thenSignInKeepsThePublicProposalAddress(signIn, forum, proposal)
+})
+
+test('sign-in keeps participant destinations and falls back to the directory for other URLs', () => {
+  for (const path of ['/', '/create-forum', '/garden-birds', '/garden-birds/propose', '/garden-birds/migration']) {
+    assert.equal(safeSignInReturnPath(path), path)
+  }
+  assert.equal(safeSignInReturnPath('/東京/鳥'), '/%E6%9D%B1%E4%BA%AC/%E9%B3%A5')
+
+  for (const path of [
+    null,
+    'https://elsewhere.example.org/a-forum',
+    '//elsewhere.example.org/a-forum',
+    '/\\elsewhere.example.org',
+    '/%2Felsewhere',
+    '/garden-birds/%2e%2e',
+    '/garden-birds/propose?returnTo=/elsewhere',
+    '/garden-birds#talk',
+    '/garden-birds/propose\n',
+    '/garden-birds%0A',
+    '/sign-in',
+    '/api/propose',
+    '/demo/unsubscribe',
+  ]) {
+    assert.equal(safeSignInReturnPath(path), '/', String(path))
+  }
 })

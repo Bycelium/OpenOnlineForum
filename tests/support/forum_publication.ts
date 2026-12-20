@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createInMemoryForumRepository } from '../../src/adapters/in_memory_forum_repository.ts'
 import type { Forum } from '../../src/domain/forum.ts'
-import type { Identity } from '../../src/domain/identity.ts'
+import type { Account } from '../../src/domain/account.ts'
 import { createForum, type CreateForumInput } from '../../src/use_cases/create_forum/create_forum.ts'
 import { proposeTalk, type ProposeTalkInput } from '../../src/use_cases/propose_talk/propose_talk.ts'
 import { recordingForumNewsletter } from './forum_newsletter.ts'
@@ -14,7 +14,7 @@ export const methodsTalk = { title: 'Research methods', abstract: 'Compare metho
 export function forumPublicationFixture() {
   const repository = createInMemoryForumRepository()
   const { newsletter, announcements, signups } = recordingForumNewsletter()
-  async function givenForum(input: CreateForumInput = { name: 'Research Forum' }, creator: Identity = founder) {
+  async function givenForum(input: CreateForumInput = { name: 'Research Forum' }, creator: Account = founder) {
     const creation = await createForum(repository, creator, input)
     assert.ok(creation.ok)
     return creation.value

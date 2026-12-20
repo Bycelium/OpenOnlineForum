@@ -1,39 +1,78 @@
 # Sign in with ATproto
 
-A visitor wants to take an action that requires an ATproto account. In the local demo, the sign-in page lists **Alice** (`@alice.example.org`) and **Bob** (`@bob.example.org`) under **Demo accounts**.
+A visitor wants to sign in to create a forum or publish a proposal. The local app offers ATproto sign-in and two predefined demo accounts on one sign-in page. Both `pnpm dev` and the local `pnpm preview` show the same choices. Each browser profile has one active account at a time. All accounts use the same in-memory forums and proposals.
 
-## Sign in from the forum directory
+## Use the combined sign-in page
 
-- **Given** Alice is signed out and viewing the public [forum directory](browse_forums.md)
-- **When** she selects **Sign in** in the site header and chooses **Alice** (`@alice.example.org`) under **Demo accounts** on the sign-in page
-- **Then** she returns to the directory and sees her handle.
+- **Given** Alice is signed out and starts the app with `pnpm dev` at `http://127.0.0.1:5173/` or opens the local `pnpm preview`
+- **When** she opens **Sign in** from the header or selects an action that requires an account
+- **Then** the sign-in page shows the **ATProto handle** field and a full-width **Sign in with ATProto** button first, followed by the predefined **Alice** and **Bob** demo account choices.
 
-## Sign in to create a forum
+## Rotate example handles in the empty field
 
-- **Given** Alice is signed out and has selected **Create a forum** in the directory
-- **When** she chooses **Alice** (`@alice.example.org`) under **Demo accounts** on the sign-in page
-- **Then** the [forum creation form](create_forum.md) opens with **Forum name** and **Founding description (optional)**.
+- **Given** the **ATProto handle** field is empty and unfocused
+- **When** its example placeholder is shown
+- **Then** it starts with `yourname.aster.id` and cycles vertically upward every two seconds through `yourname.bsky.social` and `yourname.eurosky.social`, then returns to `yourname.aster.id`. The examples suggest handles and do not limit which ATproto providers people can use.
 
-## Sign in to propose a session
+## Respect focus and reduced motion
 
-- **Given** Alice is signed out and has selected **Propose a session** in **Rethink Scientific Incentives**
-- **When** she chooses **Alice** (`@alice.example.org`) under **Demo accounts** on the sign-in page
-- **Then** she can enter a title and an abstract in that forum’s proposal form.
+- **Given** the example placeholder is visible
+- **When** the field receives focus or `prefers-reduced-motion` is active
+- **Then** the rotation stops. It runs only while the field is empty and unfocused and reduced motion is not preferred. The example never becomes the field value. If Alice submits the field empty, the existing required-field validation remains and no provider sign-in starts.
 
-## Switch demo accounts
+## Sign in after choosing a protected action
 
-- **Given** Alice is signed in on a shared browser and Bob wants to use his account
-- **When** Alice [signs out](sign_out.md), then Bob opens **Sign in** from the forum directory and chooses **Bob** under **Demo accounts**
-- **Then** Bob returns to the directory with `@bob.example.org` as the active account.
+- **Given** Alice is signed out and selects **Create a forum** in the directory or **Propose a session** in a forum
+- **When** she signs in with ATproto or chooses **Alice** or **Bob** under **Demo accounts**
+- **Then** she continues to the selected forum creation form or that forum’s proposal form.
 
-## Cancel or retry sign-in
+## Sign in with an existing ATproto account
 
-- **Given** Alice is on the sign-in page after selecting **Sign in** from the forum directory
-- **When** she leaves the page or the account service fails to sign her in
-- **Then** she remains signed out and can try again. She can still explore public forums and [open public proposals](read_proposal.md).
+- **Given** Alice is viewing the combined sign-in page
+- **When** she enters an existing ATproto handle in **ATProto handle**, with or without a leading `@`, selects **Sign in with ATProto**, and authenticates with the provider
+- **Then** the app signs her in to that existing [Account](../domain/account.md) using only the `atproto` scope. Any valid ATproto handle is accepted regardless of provider. It creates no ATproto account and writes no records to an ATproto repository.
+
+## Sign in with a predefined demo account
+
+- **Given** Charlie is viewing the combined sign-in page without provider connectivity
+- **When** he selects **Alice** or **Bob** under **Demo accounts**
+- **Then** he signs in to that predefined account offline and sees the same local forums and proposals as a person using ATproto sign-in. The demo account choices cannot be created or changed in the app.
+
+## Return to the requested page after sign-in
+
+- **Given** Alice started sign-in from the directory, a forum, a specific talk, the forum creation form, or a forum’s proposal form
+- **When** she signs in with ATproto or a demo account
+- **Then** the app returns her to that same directory, forum, exact talk, or form. If the requested URL doesn’t match a supported local route, she returns to the public directory.
+
+## Cancel ATproto sign-in
+
+- **Given** Alice started ATproto sign-in from a public page or author form and the provider is open
+- **When** she cancels authentication
+- **Then** no session starts. She returns to the combined sign-in page with the original destination preserved so she can retry or leave sign-in.
+
+## Retry after an ATproto sign-in error
+
+- **Given** Alice started ATproto sign-in from a public page or author form and the provider reports an error
+- **When** she returns to the combined sign-in page
+- **Then** she sees an error and can retry with the original destination preserved. No session starts until authentication succeeds.
+
+## Switch accounts
+
+- **Given** Alice is signed in and Bob wants to use the same browser
+- **When** Alice [signs out](sign_out.md) and Bob signs in with ATproto or selects **Bob** under **Demo accounts**
+- **Then** Bob becomes the account for the single active browser session and returns to the requested page.
+
+## Keep actions tied to the active account
+
+- **Given** a page still shows Alice after the browser session has changed to Bob in another tab
+- **When** Alice tries a protected action from the stale page
+- **Then** the app explains that the signed-in account changed, rejects the request entirely, and keeps Bob’s session active. The existing [sign-out](sign_out.md), [forum creation](create_forum.md), and [proposal publication](propose_talk.md) rules apply.
 
 ## Related documents
 
-- [Identity](../domain/identity.md)
-- [Forum](../domain/forum.md)
+- [Account](../domain/account.md)
+- [Authentication](../domain/authentication.md)
+- [Sign out](sign_out.md)
+- [Create a forum](create_forum.md)
+- [Propose a talk](propose_talk.md)
 - [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)

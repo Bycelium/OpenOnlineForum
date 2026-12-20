@@ -16,7 +16,7 @@ When adding a product document, start from the template linked in its index. Add
 
 ## Implement and verify
 
-Write one fast test per documented journey in `tests/journeys/<journey>.test.ts` using the journey folder name. Call use cases directly, supply identity as needed, and use a fresh in-memory repository.
+Write one fast test per documented journey in `tests/journeys/<journey>.test.ts` using the journey folder name. Call use cases directly, supply an account as needed, and use a fresh in-memory repository.
 
 Cover the ordinary successful path in its journey test. Put focused tests for additional rules, edge cases, and failures in `tests/use_cases/`. Reuse shared setup in small typed fixtures. Use descriptive `given…()`, `when…()`, and `then…()` calls to set up the initial conditions, perform the action, and assert the observable outcomes of the documented use case. A `given…()` fixture factory can supply the default starting conditions.
 
@@ -41,6 +41,8 @@ pnpm build
 ```
 
 Install Chromium once with `pnpm exec playwright install chromium`, then run `pnpm test:e2e` for the end-to-end (E2E) tests. Playwright starts the demo on port 5174 with isolated in-memory state and checks signing in, signing out, and copying a public link through API requests and the UI.
+
+Enable the versioned hooks once per clone with `git config --local core.hooksPath .githooks`. The pre-commit hook runs `pnpm test:coverage` against staged files and blocks the commit on failure. The pre-push hook validates the frozen lockfile offline, then runs `pnpm build` (including type-checking), `pnpm test:coverage`, and `pnpm test:e2e:coverage` against pushed commit tips. It blocks the push if a check fails. Both hooks can enter the Nix dev shell when tools are missing. Pre-commit requires Node 24 and installed dependencies. Pre-push also requires Playwright Chromium.
 
 GitHub Actions runs the build, fast tests with coverage, and E2E tests on pull requests and pushes to `main`. Run `pnpm test:coverage` to check 100% line, branch, and function coverage for every `.ts` file under `src/`, including unimported files. Journey and use-case tests exercise in-memory adapters through product behavior. CI also runs `pnpm test:e2e:coverage` and uploads its informational `.tsx` coverage report from `coverage/e2e/` as the `e2e-coverage` artifact.
 

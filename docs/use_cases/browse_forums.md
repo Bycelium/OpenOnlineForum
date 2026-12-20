@@ -30,7 +30,7 @@ A visitor wants to find a forum about a topic they care about.
 
 - [Forum](../domain/forum.md)
 - [Forum name](../domain/forum_name.md)
-- [Identity](../domain/identity.md)
+- [Account](../domain/account.md)
 - [Create a forum](create_forum.md)
 - [Browse proposals](browse_proposals.md)
 - [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)

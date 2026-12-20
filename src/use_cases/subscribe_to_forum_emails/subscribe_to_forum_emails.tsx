@@ -30,15 +30,15 @@ function positionPopover(panel: HTMLDivElement, trigger: HTMLButtonElement) {
   panel.style.top = `${Math.max(minTop, Math.min(anchor.bottom + gap, maxTop))}px`
 }
 
-export function SubscribeToForumEmails({ forum, subscribe, demoInboxHref }: {
+export function SubscribeToForumEmails({ forum, subscribe, signupNotice }: {
   forum: Forum
   subscribe: ParticipantApi['subscribeToForum']
-  demoInboxHref?: string
+  signupNotice?: string
 }) {
   const panelId = useId()
   const titleId = useId()
   const detailsId = useId()
-  const demoHintId = useId()
+  const noticeId = useId()
   const errorId = useId()
   const action = useRef<HTMLButtonElement>(null)
   const popover = useRef<HTMLDivElement>(null)
@@ -127,7 +127,7 @@ export function SubscribeToForumEmails({ forum, subscribe, demoInboxHref }: {
     }
   }
 
-  const fieldDescription = [detailsId, demoInboxHref && demoHintId, problem && errorId].filter(Boolean).join(' ')
+  const fieldDescription = [detailsId, signupNotice && noticeId, problem && errorId].filter(Boolean).join(' ')
 
   return (
     <ForumBanner
@@ -186,9 +186,7 @@ export function SubscribeToForumEmails({ forum, subscribe, demoInboxHref }: {
                 </>
               )}
             </p>
-            {open && (subscribed ? (
-              demoInboxHref && <p className="forum-subscription-footer">Read proposal emails in the <a href={demoInboxHref}>Demo inbox</a>.</p>
-            ) : (
+            {open && !subscribed && (
               <form className="forum-subscription-form" aria-label="Subscribe by email" onSubmit={submit} noValidate>
                 <p id={detailsId}>Get one email for each new talk proposed in <strong>{forum.name}</strong>.</p>
                 <label className="form-field">
@@ -198,7 +196,7 @@ export function SubscribeToForumEmails({ forum, subscribe, demoInboxHref }: {
                     name="email"
                     type="email"
                     autoComplete="email"
-                    placeholder={demoInboxHref ? 'charlie@example.org' : undefined}
+                    placeholder="charlie@example.org"
                     aria-describedby={fieldDescription}
                     aria-invalid={invalid || undefined}
                     maxLength={254}
@@ -208,7 +206,7 @@ export function SubscribeToForumEmails({ forum, subscribe, demoInboxHref }: {
                     onChange={event => setEmail(event.target.value)}
                   />
                 </label>
-                {demoInboxHref && <p className="form-hint" id={demoHintId}>Demo only. Use an example address.</p>}
+                {signupNotice && <p className="form-hint" id={noticeId}>{signupNotice}</p>}
                 {problem && <p className="form-problem" id={errorId} role="alert">{problem}</p>}
                 <button className="button button-primary" type="submit" aria-disabled={pending}>
                   {pending ? 'Subscribing…' : 'Subscribe'}
@@ -218,7 +216,7 @@ export function SubscribeToForumEmails({ forum, subscribe, demoInboxHref }: {
                   <a href={emailPrivacyPath} target="_blank" rel="noopener" aria-description="Opens in a new tab">Privacy information</a>
                 </div>
               </form>
-            ))}
+            )}
           </div>
         </>
       }

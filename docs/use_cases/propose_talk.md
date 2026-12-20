@@ -12,7 +12,7 @@ A researcher wants to publish a talk proposal in an existing forum.
 
 - **Given** Charlie is signed out and is viewing **Rethink Scientific Incentives**
 - **When** he selects **Propose a session**
-- **Then** the [sign-in page](sign_in_with_atproto.md#sign-in-to-propose-a-session) opens directly. Signing in continues to that forum’s proposal form.
+- **Then** the [combined sign-in page](sign_in_with_atproto.md#sign-in-after-choosing-a-protected-action) opens directly. Signing in continues to that forum’s proposal form.
 
 ## Correct missing proposal details
 
@@ -44,6 +44,6 @@ A researcher wants to publish a talk proposal in an existing forum.
 - [Session](../domain/session.md)
 - [Talk](../domain/talk.md)
 - [Slug](../domain/slug.md)
-- [Identity](../domain/identity.md)
+- [Account](../domain/account.md)
 - [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)
 - [Subscribe to forum emails journey](../journeys/subscribe_to_forum_emails/README.md)

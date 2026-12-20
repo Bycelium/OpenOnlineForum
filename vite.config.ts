@@ -1,20 +1,38 @@
-import { defineConfig, type Connect } from 'vite'
+import { defineConfig, type CommonServerOptions, type Connect, type HttpServer } from 'vite'
 import { createForumApi } from './demo/forum_api.ts'
+import { createAtprotoAuthentication } from './src/adapters/atproto_authentication.ts'
 
-const localServer = { host: '127.0.0.1', strictPort: true, cors: false }
-
+const localServer = { host: '127.0.0.1', strictPort: true, cors: false } as const
 export default defineConfig(({ mode }) => {
   const now = mode === 'walkthrough' ? () => new Date('2026-12-19T09:00:00Z') : undefined
 
-  function registerForumApi(server: { middlewares: Connect.Server }) {
-    server.middlewares.use(createForumApi({ now }))
+  function registerForumApi(server: { middlewares: Connect.Server; httpServer: HttpServer | null }, options: CommonServerOptions) {
+    const { httpServer, middlewares } = server
+    const { host, https, strictPort, cors } = options
+    if (!httpServer || host !== localServer.host || https || !strictPort || cors !== false) {
+      throw new Error(`The forum demo requires a local HTTP server at ${localServer.host} with a strict port and CORS disabled.`)
+    }
+
+    let api: Connect.NextHandleFunction | undefined
+    middlewares.use((request, response, next) => {
+      if (!api) {
+        const address = httpServer.address()
+        if (!address || typeof address === 'string' || address.address !== host) {
+          throw new Error('The forum demo could not determine its local address.')
+        }
+        const origin = `http://${host}:${address.port}` as const
+        const atproto = createAtprotoAuthentication(`${origin}/api/auth/callback`)
+        api = createForumApi({ now, origin, atproto })
+      }
+      api(request, response, next)
+    })
   }
 
   return {
     plugins: [{
       name: 'forum-demo',
-      configureServer: registerForumApi,
-      configurePreviewServer: registerForumApi,
+      configureServer: server => registerForumApi(server, server.config.server),
+      configurePreviewServer: server => registerForumApi(server, server.config.preview),
     }],
     server: { ...localServer, port: 5173 },
     preview: { ...localServer, port: 4173 },

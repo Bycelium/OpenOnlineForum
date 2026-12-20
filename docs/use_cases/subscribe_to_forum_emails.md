@@ -1,6 +1,6 @@
 # Subscribe to forum emails
 
-A reader wants updates from a forum. In the local demo, **Subscribe by email** is available to anyone and starts one email per new proposal at the address entered.
+A reader wants updates from a forum. **Subscribe by email** is available to anyone. The local demo records simulated emails for tooling and does not send real email.
 
 ## Review email details before subscribing
 
@@ -10,7 +10,7 @@ A reader wants updates from a forum. In the local demo, **Subscribe by email** i
 
   > Get one email for each new talk proposed in Rethink Scientific Incentives.
 
-  The footer explains that he can unsubscribe anytime and links to **Privacy information**. The local demo also shows **Demo only. Use an example address.**
+  The footer explains that he can unsubscribe anytime and links to **Privacy information**. The local demo also shows **Use an example email address. This demo does not send email.**
 
 ## Dismiss the forum updates popover
 
@@ -22,13 +22,13 @@ A reader wants updates from a forum. In the local demo, **Subscribe by email** i
 
 - **Given** Charlie is signed out and opens the public forum link to **Rethink Scientific Incentives**, which [has no published proposals yet](browse_proposals.md#find-no-proposals-in-a-forum)
 - **When** he selects **Subscribe by email**, enters his email address, and selects **Subscribe**
-- **Then** the popover says his address is subscribed to **Rethink Scientific Incentives**. The signup starts immediately without mailbox verification. Charlie can leave the page and [receive an email when the first proposal is published](notify_forum_subscribers.md). In the local demo, the success message includes a link to **Demo inbox**.
+- **Then** the popover says his address is subscribed to **Rethink Scientific Incentives**. The signup starts immediately without mailbox verification. Charlie can leave the page and [receive an email when the first proposal is published](notify_forum_subscribers.md). In the local demo, the simulated notification is captured for tooling.
 
 ## Subscribe while signed in
 
 - **Given** Alice is signed in and has opened **Rethink Scientific Incentives**
 - **When** she selects **Subscribe by email**, enters `reader@example.org` in **Email address**, and selects **Subscribe**
-- **Then** the newsletter service activates the subscription for the submitted address independently of Alice’s account. In the local demo, her browser profile can open **Demo inbox** from the success message.
+- **Then** the newsletter service activates the subscription for the submitted address independently of Alice’s account. The success message confirms the forum signup without exposing any other subscription or message data.
 
 ## Subscribe while reading a talk proposal
 
@@ -46,7 +46,7 @@ A reader wants updates from a forum. In the local demo, **Subscribe by email** i
 
 - **Given** an address already has an active subscription to **Rethink Scientific Incentives**
 - **When** a reader selects **Subscribe by email**, enters that address, and selects **Subscribe**
-- **Then** the popover gives the same success message as a first subscription and the address still gets only one email per new proposal. The repeated signup grants no access to the existing subscription’s inbox messages.
+- **Then** the popover gives the same success message as a first subscription and the address still gets only one email per new proposal. The repeated signup grants no access to other subscriptions or previously prepared messages.
 
 ## Retry a failed subscription
 

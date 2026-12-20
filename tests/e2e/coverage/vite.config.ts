@@ -3,8 +3,8 @@ import { defineConfig, mergeConfig, type Plugin } from 'vite'
 import demo from '../../../vite.config.ts'
 import { instrumenter, sources } from './instrument.ts'
 
-export default defineConfig(env => mergeConfig(demo(env), {
-  plugins: [{
+export function instrumentUi(): Plugin {
+  return {
     name: 'instrument-ui',
     enforce: 'pre',
     transform(code, id) {
@@ -23,5 +23,9 @@ export default defineConfig(env => mergeConfig(demo(env), {
         `,
       }]
     },
-  } satisfies Plugin],
+  }
+}
+
+export default defineConfig(env => mergeConfig(demo(env), {
+  plugins: [instrumentUi()],
 }))

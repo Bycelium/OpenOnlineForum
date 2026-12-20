@@ -1,0 +1,31 @@
+.handle-input { position: relative; display: block; }
+.handle-example { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .handle-input input:placeholder-shown:not(:focus)::placeholder { color: transparent; }
+
+  .handle-input input:placeholder-shown:not(:focus) + .handle-example {
+    position: absolute;
+    top: 50%;
+    left: .8rem;
+    right: .8rem;
+    display: block;
+    height: 1.5em;
+    overflow: hidden;
+    transform: translateY(-50%);
+    color: #757575;
+    font-weight: 400;
+    line-height: 1.5;
+    pointer-events: none;
+  }
+
+  .handle-example-track { display: block; animation: handle-examples 6s infinite; }
+  .handle-example-track > span { display: block; white-space: nowrap; }
+
+  @keyframes handle-examples {
+    0%, 28.333% { transform: translateY(0); }
+    33.333%, 61.667% { transform: translateY(-25%); }
+    66.667%, 95% { transform: translateY(-50%); }
+    100% { transform: translateY(-75%); }
+  }
+}

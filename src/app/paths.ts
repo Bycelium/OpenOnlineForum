@@ -1,3 +1,5 @@
+import { reservedForumSlugs } from '../domain/slug.ts'
+
 export const createForumPath = '/create-forum'
 export const signInPath = '/sign-in'
 export const emailPrivacyPath = '/privacy/email/notifications'
@@ -18,10 +20,27 @@ export function proposalPath(forumSlug: string, proposalSlug: string): string {
   return `${forumPath(forumSlug)}/${encodeURIComponent(proposalSlug)}`
 }
 
+export function safeSignInReturnPath(path: string | null): string {
+  if (!path || path.trim() !== path) return '/'
+  if (path === createForumPath) return createForumPath
+
+  const editorForum = parseProposeSessionPath(path)
+  if (editorForum && !reservedForumSlugs.has(editorForum)) return proposeSessionPath(editorForum)
+
+  const proposal = parseProposalPath(path)
+  if (proposal && !reservedForumSlugs.has(proposal.forumSlug)) {
+    return proposalPath(proposal.forumSlug, proposal.proposalSlug)
+  }
+
+  const forum = parseForumPath(path)
+  return forum && !reservedForumSlugs.has(forum) ? forumPath(forum) : '/'
+}
+
 function decodeSlug(segment: string): string | null {
   try {
     const slug = decodeURIComponent(segment)
-    return /^[\p{L}\p{M}\p{N}]+(?:-[\p{L}\p{M}\p{N}]+)*$/u.test(slug) ? slug : null
+    const match = /^[\p{L}\p{M}\p{N}]+(?:-[\p{L}\p{M}\p{N}]+)*/u.exec(slug)
+    return match?.[0] === slug ? slug : null
   } catch {
     return null
   }

@@ -6,15 +6,15 @@ Alice wants feedback on a talk about how researchers get credit for replication 
 
 | Step | Actor | Action | Use case | Domain |
 | --- | --- | --- | --- | --- |
-| [1](#alice-looks-for-a-forum) | Alice | Looks for a relevant forum in the public directory. | [Browse forums](../../use_cases/browse_forums.md) | [Forum](../../domain/forum.md), [Forum name](../../domain/forum_name.md), [Identity](../../domain/identity.md) |
-| [2](#alice-looks-for-a-forum) | Alice | Opens **Mapping the Ocean Floor** and scans its talks while signed out. | [Browse proposals](../../use_cases/browse_proposals.md) | [Talk](../../domain/talk.md), [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Identity](../../domain/identity.md) |
-| [3](#alice-starts-a-forum) | Alice | Selects **Create a forum**, then signs in to open the form. | [Sign in with ATproto](../../use_cases/sign_in_with_atproto.md) | [Identity](../../domain/identity.md), [Forum](../../domain/forum.md) |
-| [4](#alice-starts-a-forum) | Alice | Fills in and confirms the permanent details for **Rethink Scientific Incentives** and opens the new forum. | [Create a forum](../../use_cases/create_forum.md) | [Forum](../../domain/forum.md), [Forum name](../../domain/forum_name.md), [Identity](../../domain/identity.md), [Slug](../../domain/slug.md) |
-| [5](#alice-shares-her-talk-idea) | Alice | Enters the title and abstract for **Who gets credit for replication?** and publishes it. | [Propose a talk](../../use_cases/propose_talk.md) | [Talk](../../domain/talk.md), [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Identity](../../domain/identity.md), [Slug](../../domain/slug.md) |
-| [6](#alice-shares-her-talk-idea) | Alice | Copies the public link and sends it to Charlie. | [Share a proposal](../../use_cases/share_proposal.md) | [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Identity](../../domain/identity.md), [Slug](../../domain/slug.md) |
-| [7](#alice-signs-out) | Alice | Signs out so Charlie can use the same browser. | [Sign out](../../use_cases/sign_out.md) | [Identity](../../domain/identity.md) |
-| [8](#charlie-opens-the-talk) | Charlie | Opens the link and reads Alice’s talk proposal while signed out. | [Read a proposal](../../use_cases/read_proposal.md) | [Talk](../../domain/talk.md), [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Identity](../../domain/identity.md), [Slug](../../domain/slug.md) |
-| [9](#charlie-opens-the-talk) | Charlie | Copies the same public link while signed out. | [Share a proposal](../../use_cases/share_proposal.md) | [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Identity](../../domain/identity.md), [Slug](../../domain/slug.md) |
+| [1](#alice-looks-for-a-forum) | Alice | Looks for a relevant forum in the public directory. | [Browse forums](../../use_cases/browse_forums.md) | [Forum](../../domain/forum.md), [Forum name](../../domain/forum_name.md), [Account](../../domain/account.md) |
+| [2](#alice-looks-for-a-forum) | Alice | Opens **Mapping the Ocean Floor** and scans its talks while signed out. | [Browse proposals](../../use_cases/browse_proposals.md) | [Talk](../../domain/talk.md), [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Account](../../domain/account.md) |
+| [3](#alice-starts-a-forum) | Alice | Selects **Create a forum**, then signs in to open the form. | [Sign in with ATproto](../../use_cases/sign_in_with_atproto.md) | [Authentication](../../domain/authentication.md), [Account](../../domain/account.md), [Forum](../../domain/forum.md) |
+| [4](#alice-starts-a-forum) | Alice | Fills in and confirms the permanent details for **Rethink Scientific Incentives** and opens the new forum. | [Create a forum](../../use_cases/create_forum.md) | [Forum](../../domain/forum.md), [Forum name](../../domain/forum_name.md), [Account](../../domain/account.md), [Slug](../../domain/slug.md) |
+| [5](#alice-shares-her-talk-idea) | Alice | Enters the title and abstract for **Who gets credit for replication?** and publishes it. | [Propose a talk](../../use_cases/propose_talk.md) | [Talk](../../domain/talk.md), [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Account](../../domain/account.md), [Slug](../../domain/slug.md) |
+| [6](#alice-shares-her-talk-idea) | Alice | Copies the public link and sends it to Charlie. | [Share a proposal](../../use_cases/share_proposal.md) | [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Account](../../domain/account.md), [Slug](../../domain/slug.md) |
+| [7](#alice-signs-out) | Alice | Signs out so Charlie can use the same browser. | [Sign out](../../use_cases/sign_out.md) | [Authentication](../../domain/authentication.md), [Account](../../domain/account.md) |
+| [8](#charlie-opens-the-talk) | Charlie | Opens the link and reads Alice’s talk proposal while signed out. | [Read a proposal](../../use_cases/read_proposal.md) | [Talk](../../domain/talk.md), [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Account](../../domain/account.md), [Slug](../../domain/slug.md) |
+| [9](#charlie-opens-the-talk) | Charlie | Copies the same public link while signed out. | [Share a proposal](../../use_cases/share_proposal.md) | [Session](../../domain/session.md), [Forum](../../domain/forum.md), [Account](../../domain/account.md), [Slug](../../domain/slug.md) |
 
 ## Walkthrough
 
@@ -34,9 +34,9 @@ She selects **Open Online Forums** to return to the directory and decides to sta
 
 ### Alice starts a forum
 
-Alice selects **Create a forum** below the list. On the sign-in page, she chooses **Alice** (`@alice.example.org`) under **Demo accounts**. The forum creation form opens.
+Alice selects **Create a forum** below the list. The combined page puts ATproto sign-in before the predefined offline demo accounts. Its handle field starts with the example `yourname.aster.id`. Alice leaves it empty, chooses demo **Alice** (`@alice.example.org`), and opens the forum creation form. Both choices use the same local forums and proposals.
 
-![The sign-in page lists Alice and Bob under Demo accounts before opening the forum creation form.](images/sign_in.png)
+![The sign-in page shows an ATProto handle field and a full-width Sign in with ATProto button above Alice and Bob under Demo accounts.](images/sign_in.png)
 
 In **Forum name**, Alice enters **Rethink Scientific Incentives**. In **Founding description (optional)**, she writes, “A place to discuss how incentives shape scientific research.” Then she selects **Create forum**.
 

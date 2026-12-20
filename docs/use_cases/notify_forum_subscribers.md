@@ -1,20 +1,20 @@
 # Notify forum subscribers
 
-In the local demo, a reader gets one email for each new talk proposal in a forum they subscribe to. The demo newsletter service adds messages to the private, browser-profile inbox and does not retry delivery. Proposed retry behavior for forum digests is described in [Retry a temporary rejection](send_forum_digest.md#retry-a-temporary-rejection).
+In the local demo, the newsletter service records one simulated email for each new talk proposal in a forum a reader subscribes to. It sends no real email and does not retry delivery. Proposed retry behavior for forum digests is described in [Retry a temporary rejection](send_forum_digest.md#retry-a-temporary-rejection).
 
-After a proposal is saved, the application sends one publication to its newsletter service port with the forum and proposal IDs, forum name, proposal title, author handle, publication time, and public proposal link. The demo newsletter service selects eligible subscriptions, creates unsubscribe links, and adds messages to each eligible reader’s private inbox.
+After a proposal is saved, the application sends one publication to its newsletter service port with the forum and proposal IDs, forum name, proposal title, author handle, publication time, and public proposal link. The demo newsletter service selects eligible subscriptions and records a simulated email with links to the talk and unsubscribe confirmation.
 
 ## Email a subscriber about a new talk
 
 - **Given** Charlie subscribed to **Rethink Scientific Incentives** before anyone published a talk there
 - **When** Bob publishes the forum’s first talk, **Rewarding shared research data**
-- **Then** Charlie receives one email from **Open Online Forums** naming the forum, Bob’s handle `@bob.example.org`, and the proposal. The message explains why he received it and includes a reply contact, postal address, and [Unsubscribe link](unsubscribe_from_proposal_emails.md). The public link opens the exact talk while signed out.
+- **Then** the local newsletter service stores one simulated email record for Charlie. The message is from **Open Online Forums**, names the forum, Bob’s handle `@bob.example.org`, and the proposal, and explains why Charlie received it. It includes a reply contact, postal address, an [Unsubscribe link](unsubscribe_from_proposal_emails.md), and a public link that opens the exact talk while signed out.
 
-## Read the first proposal email in the local demo
+## Read a simulated proposal email in tooling
 
-- **Given** Charlie subscribed with `charlie@example.org` and Bob has published the forum’s first talk
-- **When** Charlie opens **Demo inbox** from the success message in the browser profile he used to subscribe or selects **Refresh inbox** if it is open
-- **Then** he sees one message about Bob’s proposal. Each browser profile has its own inbox.
+- **Given** Charlie subscribed from his browser profile and Bob has published the forum’s first talk
+- **When** the walkthrough or tooling requests `GET /api/demo/inbox` from Charlie’s browser profile
+- **Then** it receives the simulated email records scoped to that profile. Each record includes `proposalPath` and `unsubscribePath`, which the walkthrough can open directly to read the talk or confirm an unsubscribe. Other browser profiles cannot read Charlie’s simulated messages.
 
 ## Deliver only new proposals from the subscribed forum
 

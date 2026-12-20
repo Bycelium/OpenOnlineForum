@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Forum } from '../../src/domain/forum.ts'
-import type { Identity } from '../../src/domain/identity.ts'
+import type { Account } from '../../src/domain/account.ts'
 import { browseForums } from '../../src/use_cases/browse_forums/browse_forums.ts'
 import { createForum, type CreateForumInput, type CreateForumResult } from '../../src/use_cases/create_forum/create_forum.ts'
 import { alice, founder, forumPublicationFixture } from '../support/forum_publication.ts'
@@ -11,7 +11,7 @@ function givenAnEmptyDirectory() {
 
   return {
     givenForum,
-    whenCreatingForum(creator: Identity | null, input: CreateForumInput) {
+    whenCreatingForum(creator: Account | null, input: CreateForumInput) {
       return createForum(repository, creator, input)
     },
     whenCreatingForumsConcurrently(firstInput: CreateForumInput, secondInput: CreateForumInput) {

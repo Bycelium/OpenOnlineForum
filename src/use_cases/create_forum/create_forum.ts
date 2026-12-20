@@ -1,5 +1,5 @@
 import type { Forum } from '../../domain/forum.ts'
-import type { Identity } from '../../domain/identity.ts'
+import type { Account } from '../../domain/account.ts'
 import type { ForumRepository } from '../../ports/forum_repository.ts'
 import type { Result } from '../result.ts'
 
@@ -15,10 +15,10 @@ export type CreateForumResult = Result<Forum> | { ok: false; error: 'name_taken'
 
 export async function createForum(
   repository: ForumRepository,
-  identity: Identity | null,
+  account: Account | null,
   input: CreateForumInput,
 ): Promise<CreateForumResult> {
-  if (!identity) {
+  if (!account) {
     return { ok: false, error: 'sign_in_required', message: 'Sign in to create a forum.' }
   }
 
@@ -35,7 +35,7 @@ export async function createForum(
     id: crypto.randomUUID(),
     name,
     ...(description ? { description } : {}),
-    createdBy: { did: identity.did, handle: identity.handle },
+    createdBy: { did: account.did, handle: account.handle },
   })
   return result.ok
     ? result

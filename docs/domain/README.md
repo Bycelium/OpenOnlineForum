@@ -6,7 +6,8 @@ Use the [domain template](../templates/domain.md) to add a glossary entry.
 
 | Term | Meaning |
 | --- | --- |
-| [Identity](identity.md) | The stable ATproto account that identifies a person when they sign in and act. |
+| [Account](account.md) | The ATproto account identified by its DID, with a public handle that can change. |
+| [Authentication](authentication.md) | Verifying control of an account and starting a signed-in browser session. |
 | [Forum](forum.md) | A permanent place where people publish proposals about a shared topic. |
 | [Forum name](forum_name.md) | The permanent, unique public title of a forum. |
 | [Session](session.md) | The type that groups the supported kinds of proposals. |

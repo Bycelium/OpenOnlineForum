@@ -6,6 +6,16 @@ Open Online Forums is an experiment in building scientific conferences around pe
 
 In **Rethink Scientific Incentives**, a researcher proposes [Who gets credit for replication?](journeys/share_a_talk_idea_with_other_researchers/README.md). Others can read the proposal, share it with colleagues, and propose related talks in the same forum. When they meet, the group could draft a standard way to credit replication teams in journal articles.
 
-In a future edition, participants could indicate which talks they want to attend and when they are available. Authors could use that information to choose a time for their own talks from the published slots. As new proposals arrive and interests change, the same forum could provide a starting point for the next edition.
+## Sharing proposals across applications
 
-The local demo covers forum creation, public talk proposals, and sharing. Any reader can [subscribe to forum emails](journeys/subscribe_to_forum_emails/README.md) with an email address. Proposal emails link to the exact talk. See the [roadmap](roadmap.md) for the next steps toward online editions.
+Our direction is to use ATproto for as much of the public record as possible. Authors’ proposals could live in their own repositories. A university could build a searchable directory from these public records and link to the same proposal with author credit, without asking the author to submit it twice. A stable account identifier keeps authorship connected to the same account if the author’s handle or hosting service changes.
+
+Open Online Forums will store public forum records in its own ATproto repository and credit each creator. It will enforce unique forum names and permanent public URLs. If a creator leaves, the forum’s name, founding description, and URL remain intact, and creating a forum grants no organizer privileges.
+
+## Planning future editions
+
+For a future edition, participants could mark which talks they want to attend and when they are available. Each person keeps one private availability calendar across forums, possibly in a personal ATproto Space. For people interested in at least one session, organizers see how many are available in each slot and what percentage of respondents that represents. They can use these aggregate counts to choose which time slots to publish, then authors choose a time for their own talks from those slots. Each interested person counts once, and individual availability stays private. As proposals and interests change, each edition can build on the last.
+
+## Demo and next steps
+
+The local demo covers forum creation, public talk proposals, and sharing. One sign-in page offers ATproto authentication for existing accounts and the offline Alice and Bob demo accounts. Both use the same local forums and proposals. Any reader can [subscribe to forum emails](journeys/subscribe_to_forum_emails/README.md) with an email address. Email subscriptions stay private and work independently of an ATproto account. Proposal emails link to the exact talk. See the [roadmap](roadmap.md) for next steps toward online editions.

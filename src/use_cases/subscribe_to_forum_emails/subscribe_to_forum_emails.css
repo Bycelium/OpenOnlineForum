@@ -64,7 +64,6 @@
   line-height: 1.5;
 }
 
-p.forum-subscription-footer { display: block; margin-block-start: .75rem; }
 .forum-subscription-footer a { text-underline-offset: .16em; }
 
 .forum-subscription-success:not(:empty) {

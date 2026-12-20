@@ -1,10 +1,9 @@
 import type { ParticipantApi } from '../src/app/participant_app.tsx'
 import type { Forum } from '../src/domain/forum.ts'
-import type { Identity } from '../src/domain/identity.ts'
+import type { Account } from '../src/domain/account.ts'
 import { proposalApiPath, proposalsApiPath, subscribeApiPath } from './api_paths.ts'
 import type { DemoAccountId } from './demo_accounts.ts'
-import type { DemoInboxMessage } from './demo_newsletter_provider.ts'
-import { demoInboxPath, unsubscribePath } from './newsletter_paths.ts'
+import { unsubscribePath } from './newsletter_paths.ts'
 
 async function sendRequest(path: string, operation: string, body?: object | URLSearchParams): Promise<Response> {
   try {
@@ -35,9 +34,10 @@ async function request<T>(path: string, operation = 'GET', body?: object): Promi
   return readResponse(await sendRequest(path, operation, body))
 }
 
-export const forumClient: ParticipantApi & { signIn: (account: DemoAccountId) => Promise<Identity> } = {
+export const forumClient: ParticipantApi & { signIn: (account: DemoAccountId) => Promise<Account>; startAtprotoSignIn: (handle: string, returnTo: string) => Promise<{ authorizationUrl: string }> } = {
   session: () => request('/session'),
   signIn: account => request('/sign-in', 'POST', { account }),
+  startAtprotoSignIn: (handle, returnTo) => request('/auth/start', 'POST', { handle, returnTo }),
   async signOut(expectedDid) {
     await request('/sign-out', 'POST', { expectedDid })
   },
@@ -69,10 +69,6 @@ export const forumClient: ParticipantApi & { signIn: (account: DemoAccountId) =>
 interface UnsubscribeInfo {
   forumName: string
   unsubscribed: boolean
-}
-
-export function loadDemoInbox(): Promise<DemoInboxMessage[]> {
-  return request(demoInboxPath)
 }
 
 export function loadDemoUnsubscribe(token: string): Promise<UnsubscribeInfo> {
