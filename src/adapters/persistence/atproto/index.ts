@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from 'node:util'
 import { forumNamesMatch } from '../../../domain/forum_name.ts'
-import { allocateForumSlug, allocateProposalSlug } from '../../../domain/slug.ts'
+import { allocateForumSlug, allocateSessionSlug } from '../../../domain/slug.ts'
 import type { Persistence } from '../../../ports/persistence.ts'
-import { forumView, proposalDetails, proposalSummaries } from '../public_views.ts'
+import { forumView, sessionDetails, sessionSummaries } from '../public_views.ts'
 import { createPdsClient, isPdsError, PdsError, type PdsOptions } from './pds_client.ts'
 import {
   accountCredit, createRecordCodecs, recordId, recordUri, requireRecordId,
@@ -61,7 +61,14 @@ export async function createAtprotoPersistence(options: PdsOptions & { lexiconNa
   async function talksInForum(forumId: string) {
     return (await listRecords(talkCollection))
       .map(({ id, value }) => decodeTalk(repoDid, id, value))
-      .filter(({ proposal }) => proposal.forumId === forumId)
+      .filter(({ session }) => session.forumId === forumId)
+  }
+
+  async function loadTalk(forumId: string, id: string) {
+    const record = await getRecord(talkCollection, id)
+    if (!record) return null
+    const talk = decodeTalk(repoDid, id, record.value)
+    return talk.session.forumId === forumId ? talk : null
   }
 
   async function writeAtLatestCommit<T>(write: (commitCid: string) => Promise<T>): Promise<T> {
@@ -78,15 +85,22 @@ export async function createAtprotoPersistence(options: PdsOptions & { lexiconNa
     throw new Error('The PDS repository kept changing during the write.')
   }
 
-  async function createRecord(id: string, record: ForumRecord | TalkRecord, swapCommit: string) {
+  async function writeRecord(action: 'create' | 'update', id: string, record: ForumRecord | TalkRecord, swapCommit: string) {
     requireRecordId(id)
     const collection = record.$type
     validateRecord(collection, record)
+    const options = { repo: repoDid, validate: false, swapCommit }
     try {
-      const created = await pds.create({
-        repo: repoDid, collection, rkey: id, validate: false, record, swapCommit,
-      })
-      if (created.uri !== recordUri(repoDid, collection, id)) throw new Error('Unexpected PDS record URI.')
+      if (action === 'create') {
+        const created = await pds.write('com.atproto.repo.createRecord', { ...options, collection, rkey: id, record })
+        if (created.uri !== recordUri(repoDid, collection, id)) throw new Error('Unexpected PDS record URI.')
+      } else {
+        // The strict update checks the commit even when the current content matches the requested edit.
+        await pds.write('com.atproto.repo.applyWrites', {
+          ...options,
+          writes: [{ $type: 'com.atproto.repo.applyWrites#update', collection, rkey: id, value: record }],
+        })
+      }
     } catch (error) {
       if (error instanceof PdsError && error.status < 500) throw error
       // The write may have succeeded even if its response was lost.
@@ -110,26 +124,45 @@ export async function createAtprotoPersistence(options: PdsOptions & { lexiconNa
             ...(draft.description === undefined ? {} : { description: draft.description }),
             createdBy: accountCredit(draft.createdBy),
           }
-          await createRecord(draft.id, record, swapCommit)
+          await writeRecord('create', draft.id, record, swapCommit)
           return { ok: true, value: decodeForum(draft.id, record) }
         })
       },
     },
-    proposals: {
-      addProposal(draft) {
+    sessions: {
+      addSession(draft) {
         return writeAtLatestCommit(async swapCommit => {
           if (!await loadForum(draft.forumId)) throw new Error('The requested forum could not be opened.')
           const talks = await talksInForum(draft.forumId)
-          const usedSlugs = new Set(talks.map(({ proposal }) => proposal.slug))
-          const slug = allocateProposalSlug(draft.title, usedSlugs)
+          const usedSlugs = new Set(talks.map(({ session }) => session.slug))
+          const slug = allocateSessionSlug(draft.title, usedSlugs)
           const publicationOrder = 1 + talks.reduce((latest, talk) => Math.max(latest, talk.publicationOrder), 0)
           const record: TalkRecord = {
             $type: talkCollection, slug, forum: recordUri(repoDid, forumCollection, draft.forumId),
-            title: draft.title, abstract: draft.abstract, author: accountCredit(draft.author),
+            title: draft.title, abstract: draft.abstract, estimatedDurationMinutes: draft.estimatedDurationMinutes,
+            presentationLanguage: draft.presentationLanguage, author: accountCredit(draft.author),
             publishedAt: draft.publishedAt, publicationOrder,
           }
-          await createRecord(draft.id, record, swapCommit)
-          return decodeTalk(repoDid, draft.id, record).proposal
+          await writeRecord('create', draft.id, record, swapCommit)
+          return decodeTalk(repoDid, draft.id, record).session
+        })
+      },
+      async loadSession(forumId, id) {
+        return (await loadTalk(forumId, id))?.session ?? null
+      },
+      updateSession(expected, { title, abstract, estimatedDurationMinutes, presentationLanguage, editedAt }) {
+        return writeAtLatestCommit(async swapCommit => {
+          const { id, forumId } = expected
+          const talk = await loadTalk(forumId, id)
+          if (!talk || !isDeepStrictEqual(talk.session, expected)) return null
+          const { slug, author, publishedAt } = talk.session
+          const record: TalkRecord = {
+            $type: talkCollection, slug, forum: recordUri(repoDid, forumCollection, forumId),
+            title, abstract, estimatedDurationMinutes, presentationLanguage, author: accountCredit(author), publishedAt, editedAt,
+            publicationOrder: talk.publicationOrder,
+          }
+          await writeRecord('update', id, record, swapCommit)
+          return decodeTalk(repoDid, id, record).session
         })
       },
     },
@@ -146,20 +179,18 @@ export async function createAtprotoPersistence(options: PdsOptions & { lexiconNa
         return forum ? forumView(forum) : null
       },
     },
-    proposalQueries: {
-      async listProposals(forumId) {
+    sessionQueries: {
+      async listSessions(forumId) {
         if (!await loadForum(forumId)) return null
         const talks = await talksInForum(forumId)
         talks.sort((left, right) => left.publicationOrder - right.publicationOrder)
-        return proposalSummaries(talks.map(({ proposal }) => proposal))
+        return sessionSummaries(talks.map(({ session }) => session))
       },
-      async readProposal(forumId, proposalId) {
-        const record = await getRecord(talkCollection, proposalId)
-        if (!record) return null
-        const { proposal } = decodeTalk(repoDid, proposalId, record.value)
-        if (proposal.forumId !== forumId) return null
+      async readSession(forumId, sessionId) {
+        const talk = await loadTalk(forumId, sessionId)
+        if (!talk) return null
         const forum = await loadForum(forumId)
-        return forum && { forum: forumView(forum), proposal: proposalDetails(proposal) }
+        return forum && { forum: forumView(forum), session: sessionDetails(talk.session) }
       },
     },
   }

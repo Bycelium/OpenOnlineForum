@@ -2,17 +2,17 @@
 
 A signed-in person wants to end their session in the current browser.
 
-## Sign out from a public proposal
+## Sign out from a public session
 
 - **Given** Alice is signed in and viewing **Who gets credit for replication?** in **Rethink Scientific Incentives**
 - **When** she opens the profile menu in the site header, sees **Signed in as @alice.example.org**, and selects **Sign out**
-- **Then** her local session ends and the same proposal stays open at its public address. She can still read the proposal and copy its link while signed out.
+- **Then** her browser session ends and the public session stays open at its address. She can still read the session and copy its link while signed out. **Edit session** is hidden, and any open edit form closes.
 
 ## Sign out from an author form
 
-- **Given** Alice is signed in and viewing the proposal form for **Rethink Scientific Incentives**
+- **Given** Alice is signed in and viewing the session form for **Rethink Scientific Incentives**
 - **When** she opens the profile menu and selects **Sign out**
-- **Then** her local session ends and the page asks her to [sign in](sign_in_with_atproto.md) before she can use the form.
+- **Then** her browser session ends and the page asks her to [sign in](sign_in_with_atproto.md) before she can use the form.
 
 ## Retry a failed sign-out
 
@@ -30,5 +30,6 @@ A signed-in person wants to end their session in the current browser.
 
 - [Authentication](../domain/authentication.md)
 - [Account](../domain/account.md)
-- [Read a proposal](read_proposal.md)
+- [Read a session](read_session.md)
 - [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)
+- [Clarify what a shared session will cover](../journeys/clarify_what_a_shared_session_will_cover/README.md)

@@ -22,7 +22,7 @@ export async function subscribeToForumEmails(
     forumName: forum.name,
     email: address,
     submittedAt: now().toISOString(),
-    wordingVersion: 'forum-proposals-v2',
+    wordingVersion: 'forum-sessions-v3',
   })
   return { ok: true, value: null }
 }

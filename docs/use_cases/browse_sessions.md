@@ -1,0 +1,75 @@
+# Browse sessions
+
+A visitor wants to scan and read sessions in a forum.
+
+## Browse by publication date
+
+- **Given** **Rethink Scientific Incentives** has **Who gets credit for replication?** and a more recently published talk titled **Rewarding shared research data**
+- **When** Charlie opens the forum’s public address while signed out
+- **Then** the **Sessions** region lists both sessions collapsed, newest first. Each summary shows its title, **Talk** label, author’s handle, and publication date, such as **19 Dec 2026** for a session published on that UTC day. **Add a session** appears as the final full-width row with a leading plus icon.
+
+## Reverse the session order
+
+- **Given** Charlie is viewing the forum’s session list
+- **When** he selects **Date** twice, checking the order after each selection
+- **Then** the first selection switches the list to oldest first, and the second restores newest first.
+
+## Open an inline session
+
+- **Given** Charlie is on the forum page with both sessions collapsed
+- **When** he selects anywhere in the **Who gets credit for replication?** row
+- **Then** it opens in place and scrolls into view as needed. The forum and other summary stay on screen throughout. The address bar shows the opened session’s public link.
+
+## Switch the open session
+
+- **Given** **Who gets credit for replication?** is open and **Rewarding shared research data** is collapsed
+- **When** Charlie selects anywhere in the **Rewarding shared research data** row
+- **Then** it opens in place, the first session collapses, and the address shows the newly opened session’s public link.
+
+## Collapse the open session
+
+- **Given** **Rewarding shared research data** is open
+- **When** Charlie selects **Collapse session**
+- **Then** both sessions are collapsed, the list keeps his place, and the address shows the forum’s public link.
+
+## Revisit sessions with browser history
+
+- **Given** Charlie opened **Who gets credit for replication?** from the forum list and then switched to **Rewarding shared research data**
+- **When** he goes back and then forward in his browser
+- **Then** going back reopens **Who gets credit for replication?** and going forward reopens **Rewarding shared research data**, each at its public address.
+
+## Find no sessions in a forum
+
+- **Given** Alice has created **Rethink Scientific Incentives** and shared its public link before anyone published a session
+- **When** Charlie opens that link while signed out
+- **Then** the forum banner shows **Rethink Scientific Incentives**, and **Sessions** shows a single **Add a session** row. Charlie can select the row to [add a talk](publish_talk.md) or use the banner to [subscribe to forum emails](subscribe_to_forum_emails.md).
+
+## Open an unavailable forum
+
+- **Given** Charlie has the address of a forum that is unavailable
+- **When** he opens that address
+- **Then** the page explains that the forum could not be opened.
+
+## Browse after a session edit
+
+- **Given** an author has [edited](edit_talk.md) the title of a published talk
+- **When** Charlie opens the forum’s public link
+- **Then** the edited session appears with its revised title and original publication date. The list still sorts by publication date.
+
+## Open an edited session from an already open list
+
+- **Given** Charlie has the forum list open and Alice [edits](edit_talk.md) her talk’s title in another browser
+- **When** Charlie opens the talk from its row and then collapses it again
+- **Then** the expanded session and browser tab show the revised title. After collapsing it, the row shows the revised title and still links to the same address.
+
+## Related documents
+
+- [Forum](../domain/forum.md)
+- [Session](../domain/session.md)
+- [Talk](../domain/talk.md)
+- [Account](../domain/account.md)
+- [Read a session](read_session.md)
+- [Subscribe to forum emails](subscribe_to_forum_emails.md)
+- [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)
+- [Subscribe to forum emails journey](../journeys/subscribe_to_forum_emails/README.md)
+- [Clarify what a shared session will cover](../journeys/clarify_what_a_shared_session_will_cover/README.md)

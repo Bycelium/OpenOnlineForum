@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseForumPath, proposalPath, safeSignInReturnPath, signInReturnPath } from '../../src/app/paths.ts'
+import { parseForumPath, sessionPath, safeSignInReturnPath, signInReturnPath } from '../../src/app/paths.ts'
 import type { Forum } from '../../src/domain/forum.ts'
 import type { Talk } from '../../src/domain/talk.ts'
 import { forumPublicationFixture } from '../support/forum_publication.ts'
-import { openProposalLink } from '../support/public_links.ts'
+import { openSessionLink } from '../support/public_links.ts'
 
 function givenAnEmptySite() {
   const { persistence, givenForum, givenTalk } = forumPublicationFixture()
@@ -12,27 +12,29 @@ function givenAnEmptySite() {
   return {
     givenForum,
     givenTalk,
-    whenOpeningSignInFromProposal(forum: Forum, proposal: Talk) {
-      return new URL(signInReturnPath(proposalPath(forum.slug, proposal.slug)), 'https://forum.example.org')
+    whenOpeningSignInFromSession(forum: Forum, session: Talk) {
+      return new URL(signInReturnPath(sessionPath(forum.slug, session.slug)), 'https://forum.example.org')
     },
-    async thenSignInKeepsThePublicProposalAddress(signIn: URL, forum: Forum, proposal: Talk) {
+    async thenSignInKeepsThePublicSessionAddress(signIn: URL, forum: Forum, session: Talk) {
       assert.equal(signIn.pathname, '/sign-in')
       const returnTo = safeSignInReturnPath(signIn.searchParams.get('returnTo'))
       assert.equal(returnTo, '/caf%C3%A9/%E7%A0%94%E7%A9%B6')
       assert.equal(parseForumPath(returnTo), null)
-      assert.deepEqual(await openProposalLink(persistence, returnTo), { forum, proposal })
+      assert.deepEqual(await openSessionLink(persistence, returnTo), { forum, session })
     },
   }
 }
 
-test('sign-in from a public proposal preserves the exact Unicode return address', async () => {
+test('sign-in from a public session preserves the exact Unicode return address', async () => {
   const fixture = givenAnEmptySite()
   const forum = await fixture.givenForum({ name: 'Café' })
-  const proposal = await fixture.givenTalk(forum, { title: '研究', abstract: 'Compare research methods.' })
+  const session = await fixture.givenTalk(forum, {
+    title: '研究', abstract: 'Compare research methods.', estimatedDurationMinutes: 15, presentationLanguage: '日本語',
+  })
 
-  const signIn = fixture.whenOpeningSignInFromProposal(forum, proposal)
+  const signIn = fixture.whenOpeningSignInFromSession(forum, session)
 
-  await fixture.thenSignInKeepsThePublicProposalAddress(signIn, forum, proposal)
+  await fixture.thenSignInKeepsThePublicSessionAddress(signIn, forum, session)
 })
 
 test('sign-in keeps participant destinations and falls back to the directory for other URLs', () => {

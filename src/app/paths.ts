@@ -12,24 +12,24 @@ export function forumPath(forumSlug: string): string {
   return `/${encodeURIComponent(forumSlug)}`
 }
 
-export function proposeSessionPath(forumSlug: string): string {
+export function addSessionPath(forumSlug: string): string {
   return `${forumPath(forumSlug)}/propose`
 }
 
-export function proposalPath(forumSlug: string, proposalSlug: string): string {
-  return `${forumPath(forumSlug)}/${encodeURIComponent(proposalSlug)}`
+export function sessionPath(forumSlug: string, sessionSlug: string): string {
+  return `${forumPath(forumSlug)}/${encodeURIComponent(sessionSlug)}`
 }
 
 export function safeSignInReturnPath(path: string | null): string {
   if (!path || path.trim() !== path) return '/'
   if (path === createForumPath) return createForumPath
 
-  const editorForum = parseProposeSessionPath(path)
-  if (editorForum && !reservedForumSlugs.has(editorForum)) return proposeSessionPath(editorForum)
+  const editorForum = parseAddSessionPath(path)
+  if (editorForum && !reservedForumSlugs.has(editorForum)) return addSessionPath(editorForum)
 
-  const proposal = parseProposalPath(path)
-  if (proposal && !reservedForumSlugs.has(proposal.forumSlug)) {
-    return proposalPath(proposal.forumSlug, proposal.proposalSlug)
+  const session = parseSessionPath(path)
+  if (session && !reservedForumSlugs.has(session.forumSlug)) {
+    return sessionPath(session.forumSlug, session.sessionSlug)
   }
 
   const forum = parseForumPath(path)
@@ -51,16 +51,16 @@ export function parseForumPath(pathname: string): string | null {
   return match ? decodeSlug(match[1]) : null
 }
 
-export function parseProposeSessionPath(pathname: string): string | null {
+export function parseAddSessionPath(pathname: string): string | null {
   const match = /^\/([^/]+)\/propose$/.exec(pathname)
   return match ? decodeSlug(match[1]) : null
 }
 
-export function parseProposalPath(pathname: string): { forumSlug: string; proposalSlug: string } | null {
+export function parseSessionPath(pathname: string): { forumSlug: string; sessionSlug: string } | null {
   const match = /^\/([^/]+)\/([^/]+)$/.exec(pathname)
   if (!match) return null
 
   const forumSlug = decodeSlug(match[1])
-  const proposalSlug = decodeSlug(match[2])
-  return forumSlug && proposalSlug && proposalSlug !== 'propose' ? { forumSlug, proposalSlug } : null
+  const sessionSlug = decodeSlug(match[2])
+  return forumSlug && sessionSlug && sessionSlug !== 'propose' ? { forumSlug, sessionSlug } : null
 }

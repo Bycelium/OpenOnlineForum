@@ -15,7 +15,7 @@ export function allocateForumSlug(name: string, usedSlugs: UsedSlugs): string {
   return allocateSlug(name, 'forum', slug => reservedForumSlugs.has(slug) || usedSlugs.has(slug))
 }
 
-export function allocateProposalSlug(title: string, usedSlugs: UsedSlugs): string {
+export function allocateSessionSlug(title: string, usedSlugs: UsedSlugs): string {
   return allocateSlug(title, 'session', slug => slug === 'propose' || usedSlugs.has(slug))
 }
 

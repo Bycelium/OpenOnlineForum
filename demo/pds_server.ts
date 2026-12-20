@@ -16,7 +16,7 @@ export async function startPdsServer(
   { port, seed, cacheDir, onClose }: PdsServerOptions,
 ): Promise<ViteDevServer> {
   const persistence = await createAtprotoPersistence({ service, repoDid, password })
-  if (seed) await seedDemoForums(persistence.forums, persistence.proposals, accounts)
+  if (seed) await seedDemoForums(persistence.forums, persistence.sessions, accounts)
 
   const config = demoViteConfig('development', { persistence, accounts, seed: false })
   const server = await createServer({

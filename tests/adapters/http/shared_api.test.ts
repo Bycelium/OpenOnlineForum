@@ -92,7 +92,13 @@ test('hosted routes allow public reads and signed-in writes and disable demo end
   const visitor = browser(api)
   const alice = browser(api)
   const create = { method: 'POST', body: { name: 'Methods Exchange' } }
-  const publish = { method: 'POST', body: { title: 'Study methods', abstract: 'Method details.', format: 'talk' } }
+  const publish = {
+    method: 'POST',
+    body: {
+      title: 'Study methods', abstract: 'Method details.', estimatedDurationMinutes: 15,
+      presentationLanguage: '  English and français  ', format: 'talk',
+    },
+  }
 
   assert.deepEqual((await visitor.request('/api/forums')).body, [])
   assert.equal((await visitor.request('/api/forums', create)).status, 401)
@@ -112,14 +118,37 @@ test('hosted routes allow public reads and signed-in writes and disable demo end
   assert.equal(created.status, 201)
   const forum = created.body as { id: string; createdBy: unknown }
   assert.deepEqual(forum.createdBy, aliceAccount)
-  const proposalsPath = `/api/forums/${forum.id}/proposals`
+  const sessionsPath = `/api/forums/${forum.id}/sessions`
   const subscriptionPath = `/api/forums/${forum.id}/subscribe`
   assert.equal((await visitor.request(subscriptionPath, { method: 'POST', body: { email: 'test@example.org' } })).status, 404)
 
-  assert.equal((await visitor.request(proposalsPath, publish)).status, 401)
+  assert.equal((await visitor.request(sessionsPath, publish)).status, 401)
   assert.deepEqual((await visitor.request('/api/forums')).body, [forum])
-  assert.equal((await alice.request(proposalsPath, publish)).status, 201)
-  assert.equal(((await visitor.request(proposalsPath)).body as unknown[]).length, 1)
+  for (const estimatedDurationMinutes of [undefined, null, '15', 0, 5.5, 91]) {
+    const invalid = await alice.request(sessionsPath, {
+      ...publish, body: { ...publish.body, estimatedDurationMinutes },
+    })
+    assert.equal(invalid.status, 400)
+  }
+  for (const presentationLanguage of [undefined, null, 5, '  ', 'English\nFrench', 'A'.repeat(61)]) {
+    const invalid = await alice.request(sessionsPath, {
+      ...publish, body: { ...publish.body, presentationLanguage },
+    })
+    assert.equal(invalid.status, 400)
+  }
+  assert.deepEqual((await visitor.request(sessionsPath)).body, [])
+  const publication = await alice.request(sessionsPath, publish)
+  assert.equal(publication.status, 201)
+  const session = publication.body as { id: string; estimatedDurationMinutes: number; presentationLanguage: string }
+  assert.equal(session.estimatedDurationMinutes, 15)
+  assert.equal(session.presentationLanguage, 'English and français')
+  const summaries = (await visitor.request(sessionsPath)).body as Record<string, unknown>[]
+  assert.equal(summaries.length, 1)
+  assert.ok(!Object.hasOwn(summaries[0], 'estimatedDurationMinutes'))
+  assert.ok(!Object.hasOwn(summaries[0], 'presentationLanguage'))
+  const detail = await visitor.request(`${sessionsPath}/${session.id}`)
+  assert.equal(detail.status, 200)
+  assert.deepEqual(detail.body, { forum, session })
 })
 
 test('hosted OAuth callbacks expire and bind to their initiating browser', async () => {

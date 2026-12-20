@@ -3,7 +3,7 @@ import { closePage } from './coverage/fixtures.ts'
 import { aliceTitle, bobAbstract, bobTitle, forumDescription, publish, seedForum, signIn, test } from './forum_updates_fixtures.ts'
 import { deliveredMessages, documentTop, openSubscription, subscribeToForumEmails, subscriptionPanel, subscriptionTrigger } from './walkthrough/subscribe_to_forum_emails.ts'
 
-test('Charlie subscribes to an empty forum, reads the first proposal from email, and unsubscribes', {
+test('Charlie subscribes to an empty forum, reads the first session from email, and unsubscribes', {
   tag: '@walkthrough',
 }, ({ browser, emptyForumLink, page }, testInfo) => subscribeToForumEmails(browser, page, emptyForumLink, testInfo))
 
@@ -12,23 +12,23 @@ test('a signed-in reader can open, dismiss and submit forum signup while keeping
   const path = `/${forum.slug}/who-gets-credit-for-replication`
   await page.goto(path)
   await signIn(page, 'alice')
-  const proposal = page.getByRole('article', { name: aliceTitle })
-  await expect(proposal).toContainText('Replication work can take months.')
+  const session = page.getByRole('article', { name: aliceTitle })
+  await expect(session).toContainText('Replication work can take months.')
   const sessions = page.getByRole('region', { name: 'Sessions' })
   const sessionsTop = await documentTop(sessions)
-  const proposalTop = await documentTop(proposal)
+  const sessionTop = await documentTop(session)
 
   async function expectTalkAndSessionsInPlace() {
     await expect(page).toHaveURL(path)
     await expect(sessions).toBeVisible()
-    await expect(proposal).toContainText('Replication work can take months.')
+    await expect(session).toContainText('Replication work can take months.')
     expect(await documentTop(sessions)).toBeCloseTo(sessionsTop, 0)
-    expect(await documentTop(proposal)).toBeCloseTo(proposalTop, 0)
+    expect(await documentTop(session)).toBeCloseTo(sessionTop, 0)
   }
 
   const signup = await openSubscription(page)
   await expectTalkAndSessionsInPlace()
-  await expect(signup).toContainText(`Get one email for each new talk proposed in ${forum.name}.`)
+  await expect(signup).toContainText(`Get one email for each new session published in ${forum.name}.`)
   const email = signup.getByRole('textbox', { name: 'Email address' })
   await expect(email).toBeFocused()
   await expect(email).toHaveValue('')
@@ -51,7 +51,7 @@ test('a signed-in reader can open, dismiss and submit forum signup while keeping
   await expectTalkAndSessionsInPlace()
 })
 
-test('a mobile reader can subscribe before the first proposal and retry with the same address', async ({ page, request, browser, baseURL }) => {
+test('a mobile reader can subscribe before the first session and retry with the same address', async ({ page, request, browser, baseURL }) => {
   const forum = await seedForum(request, 'Open Research Workflows')
   const otherForum = await seedForum(request, 'Shared Research Materials')
   const path = `/${forum.slug}`
@@ -118,15 +118,21 @@ test('a mobile reader can subscribe before the first proposal and retry with the
   try {
     await bob.goto(path)
     await signIn(bob, 'bob')
-    await publish(bob, 'Credit for open workflows', 'A case study on research workflows shared between labs.')
+    await publish(bob, {
+      title: 'Credit for open workflows', abstract: 'A case study on research workflows shared between labs.',
+      estimatedDurationMinutes: 15, presentationLanguage: 'English',
+    })
     await bob.goto(`/${otherForum.slug}`)
-    await publish(bob, 'Giving credit to sample libraries', 'How labs can cite shared samples in publications.')
+    await publish(bob, {
+      title: 'Giving credit to sample libraries', abstract: 'How labs can cite shared samples in publications.',
+      estimatedDurationMinutes: 15, presentationLanguage: 'English',
+    })
   } finally {
     await closePage(bob)
   }
   const messages = await deliveredMessages(page)
   expect(messages).toHaveLength(1)
-  expect(messages[0].proposalTitle).toBe('Credit for open workflows')
+  expect(messages[0].sessionTitle).toBe('Credit for open workflows')
 })
 
 test('simultaneous signups in two tabs keep both forums in the same demo inbox', async ({ context, page, request }) => {
@@ -174,11 +180,11 @@ test('simultaneous signups in two tabs keep both forums in the same demo inbox',
     { forum: second, title: 'Recording replication outcomes' },
   ]
   for (const { forum, title } of talks) {
-    await expect(request.post(`/api/forums/${forum.id}/proposals`, {
-      data: { format: 'talk', title, abstract: 'A short abstract.' },
+    await expect(request.post(`/api/forums/${forum.id}/sessions`, {
+      data: { format: 'talk', title, abstract: 'A short abstract.', estimatedDurationMinutes: 5, presentationLanguage: 'English' },
     })).resolves.toBeOK()
   }
 
   const messages = await deliveredMessages(page)
-  expect(messages.map(message => message.proposalTitle).sort()).toEqual(talks.map(talk => talk.title).sort())
+  expect(messages.map(message => message.sessionTitle).sort()).toEqual(talks.map(talk => talk.title).sort())
 })

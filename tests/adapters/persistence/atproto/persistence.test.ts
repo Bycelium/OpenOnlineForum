@@ -19,6 +19,8 @@ const mainTalk = {
   forumId: mainId,
   title: 'Propose',
   abstract: 'What we can share',
+  estimatedDurationMinutes: 15,
+  presentationLanguage: 'English',
   format: 'talk' as const,
   author: bob,
   publishedAt: '2026-12-20T00:00:00.000Z',
@@ -29,9 +31,18 @@ const mainTalkRecord = {
   forum: recordUri(forumCollection, mainId),
   title: mainTalk.title,
   abstract: mainTalk.abstract,
+  estimatedDurationMinutes: mainTalk.estimatedDurationMinutes,
+  presentationLanguage: mainTalk.presentationLanguage,
   author: mainTalk.author,
   publishedAt: mainTalk.publishedAt,
   publicationOrder: 1,
+}
+const correction = {
+  title: 'Comparing methods',
+  abstract: 'Compare published measurements.',
+  estimatedDurationMinutes: 18,
+  presentationLanguage: 'English and français',
+  editedAt: '2026-12-21T00:00:00.000Z',
 }
 
 async function givenPersistence() {
@@ -40,23 +51,30 @@ async function givenPersistence() {
   return { pds, repository }
 }
 
+async function givenPublishedTalk() {
+  const { pds, repository } = await givenPersistence()
+  pds.store(forumCollection, mainId, mainRecord)
+  pds.store(talkCollection, mainId, mainTalkRecord)
+  return { pds, repository, session: { ...mainTalk, slug: mainTalkRecord.slug } }
+}
+
 test('each adapter uses its own collection names and validates custom Lexicon records', async () => {
   const { pds, repository } = await givenPersistence()
   const lexiconNamespace = 'org.openonlineforums'
   const hosted = await createAtprotoPersistence({ service, repoDid, password, fetch: pds.fetch, lexiconNamespace })
   assert.deepEqual(await hosted.forums.addForum(mainForum), { ok: true, value: savedForum })
-  await hosted.proposals.addProposal(mainTalk)
+  await hosted.sessions.addSession(mainTalk)
   assert.deepEqual(pds.writes.map(({ collection, record }) => [collection, record.$type]), [
     [`${lexiconNamespace}.forum`, `${lexiconNamespace}.forum`],
     [`${lexiconNamespace}.talk`, `${lexiconNamespace}.talk`],
   ])
   assert.equal(pds.writes[1].record.forum, recordUri(`${lexiconNamespace}.forum`, mainId))
   assert.equal(await repository.forums.loadForum(mainId), null)
-  assert.deepEqual(await hosted.proposalQueries.readProposal(mainId, mainId),
-    { forum: savedForum, proposal: { ...mainTalk, slug: 'propose-2' } })
+  assert.deepEqual(await hosted.sessionQueries.readSession(mainId, mainId),
+    { forum: savedForum, session: { ...mainTalk, slug: 'propose-2' } })
 
   pds.store(`${lexiconNamespace}.talk`, mainId, { ...pds.writes[1].record, author: { ...bob, did: 'invalid' } })
-  await assert.rejects(hosted.proposalQueries.readProposal(mainId, mainId), /Invalid record/)
+  await assert.rejects(hosted.sessionQueries.readSession(mainId, mainId), /Invalid record/)
 })
 
 function deferredSignal() {
@@ -95,38 +113,99 @@ test('write permanent forums and open them from a fresh adapter over multiple pu
   assert.ok(pds.calls.some(call => call.url.searchParams.has('cursor')))
 })
 
-test('persist talk attribution, forum URI and tie order, and expose proposal details and summaries', async () => {
+test('persist talk attribution, forum URI and tie order, and expose session details and summaries', async () => {
   const { pds, repository } = await givenPersistence()
   pds.store(forumCollection, mainId, mainRecord)
   pds.store(forumCollection, secondId, { ...mainRecord, slug: 'second-forum', name: 'Second Forum' })
-  assert.deepEqual(await repository.proposals.addProposal({
-    ...mainTalk, author: { ...bob, email: 'private@example.org' }, audit: 'private audit',
+  assert.deepEqual(await repository.sessions.addSession({
+    ...mainTalk, author: { ...bob, email: 'private@example.org' }, audit: 'private audit', editedAt: correction.editedAt,
   } as typeof mainTalk), { ...mainTalk, slug: 'propose-2' })
   assert.deepEqual(pds.writes[0].record, mainTalkRecord)
-  assert.deepEqual(await repository.proposals.addProposal({ ...mainTalk, id: secondId }),
+  assert.deepEqual(await repository.sessions.addSession({ ...mainTalk, id: secondId }),
     { ...mainTalk, id: secondId, slug: 'propose-3' })
   assert.equal(pds.writes[1].record.publicationOrder, 2)
-  assert.deepEqual(await repository.proposals.addProposal({ ...mainTalk, id: thirdId, forumId: secondId }),
+  assert.deepEqual(await repository.sessions.addSession({ ...mainTalk, id: thirdId, forumId: secondId }),
     { ...mainTalk, id: thirdId, forumId: secondId, slug: 'propose-2' })
   assert.equal(pds.writes[2].record.publicationOrder, 1)
   const laterTalk = { ...mainTalk, id: missingId, title: 'Another topic', publishedAt: '2026-12-24T00:00:00.000Z' }
-  await repository.proposals.addProposal(laterTalk)
+  await repository.sessions.addSession(laterTalk)
 
   const fresh = await createAtprotoPersistence({ service, repoDid, password, fetch: pds.fetch })
-  const proposals = await fresh.proposalQueries.listProposals(mainId)
+  const sessions = await fresh.sessionQueries.listSessions(mainId)
   const { id, title, format, author, publishedAt } = mainTalk
-  assert.deepEqual(proposals, [
+  assert.deepEqual(sessions, [
     { id: missingId, slug: 'another-topic', title: 'Another topic', format, author, publishedAt: laterTalk.publishedAt },
     { id: secondId, slug: 'propose-3', title, format, author, publishedAt },
     { id, slug: 'propose-2', title, format, author, publishedAt },
   ])
-  assert.deepEqual(await fresh.proposalQueries.readProposal(mainId, mainId),
-    { forum: savedForum, proposal: { ...mainTalk, slug: 'propose-2' } })
-  assert.equal(await fresh.proposalQueries.readProposal(secondId, mainId), null)
-  assert.equal(await fresh.proposalQueries.readProposal(mainId, '10000000-0000-4000-8000-000000000003'), null)
-  assert.equal(await fresh.proposalQueries.readProposal(missingId, mainId), null)
-  assert.equal(await fresh.proposalQueries.listProposals(missingId), null)
-  await assert.rejects(repository.proposals.addProposal({ ...mainTalk, forumId: missingId }), /forum/i)
+  assert.deepEqual(await fresh.sessionQueries.readSession(mainId, mainId),
+    { forum: savedForum, session: { ...mainTalk, slug: 'propose-2' } })
+  assert.equal(await fresh.sessionQueries.readSession(secondId, mainId), null)
+  assert.equal(await fresh.sessionQueries.readSession(mainId, '10000000-0000-4000-8000-000000000003'), null)
+  assert.equal(await fresh.sessionQueries.readSession(missingId, mainId), null)
+  assert.equal(await fresh.sessionQueries.listSessions(missingId), null)
+  await assert.rejects(repository.sessions.addSession({ ...mainTalk, forumId: missingId }), /forum/i)
+})
+
+test('edit a talk at the same record key and keep its publication metadata', async () => {
+  const { pds, repository, session } = await givenPublishedTalk()
+  assert.deepEqual(await repository.sessions.loadSession(mainId, mainId), session)
+  assert.equal(await repository.sessions.loadSession(secondId, mainId), null)
+  assert.equal(await repository.sessions.loadSession(mainId, missingId), null)
+  await repository.sessions.addSession({ ...mainTalk, id: secondId })
+
+  assert.deepEqual(await repository.sessions.updateSession(session, correction), { ...session, ...correction })
+  const { collection, rkey, record } = pds.writes[1]
+  assert.deepEqual({ collection, rkey, record }, {
+    collection: talkCollection, rkey: mainId, record: { ...mainTalkRecord, ...correction },
+  })
+  const fresh = await createAtprotoPersistence({ service, repoDid, password, fetch: pds.fetch })
+  assert.deepEqual(await fresh.sessionQueries.readSession(mainId, mainId), {
+    forum: savedForum, session: { ...session, ...correction },
+  })
+  const summaries = await fresh.sessionQueries.listSessions(mainId)
+  assert.ok(summaries)
+  assert.deepEqual(summaries.map(item => item.id), [secondId, mainId])
+  assert.equal(summaries[1].title, correction.title)
+  assert.equal(Object.hasOwn(summaries[1], 'editedAt'), false)
+  assert.equal(Object.hasOwn(summaries[1], 'estimatedDurationMinutes'), false)
+  assert.equal(Object.hasOwn(summaries[1], 'presentationLanguage'), false)
+})
+
+test('retry unrelated commits and reject stale edits, including those that produce the same content', async () => {
+  const { pds, repository, session } = await givenPublishedTalk()
+  pds.beforeWrite = () => {
+    pds.beforeWrite = undefined
+    pds.store(forumCollection, secondId, { ...mainRecord, slug: 'other-forum' })
+  }
+  const edited = await repository.sessions.updateSession(session, correction)
+  assert.ok(edited)
+  assert.equal(pds.writes.length, 2)
+  assert.deepEqual(pds.writes[1].record, pds.writes[0].record)
+
+  const newer = { ...correction, abstract: 'Include the field notes.', editedAt: '2026-12-22T00:00:00.000Z' }
+  pds.beforeWrite = () => {
+    pds.beforeWrite = undefined
+    pds.store(talkCollection, mainId, { ...mainTalkRecord, ...newer })
+  }
+  assert.equal(await repository.sessions.updateSession(edited, newer), null)
+  assert.equal(await repository.sessions.updateSession(edited, correction), null)
+  assert.deepEqual(await repository.sessions.loadSession(mainId, mainId), { ...session, ...newer })
+  assert.equal(pds.writes.length, 3)
+  assert.equal(await repository.sessions.updateSession({ ...session, id: missingId }, correction), null)
+})
+
+test('reconcile an uncertain edit from the record in the PDS', async () => {
+  const { pds, repository, session } = await givenPublishedTalk()
+  pds.expireAccess = true
+  pds.intercept = url => url.pathname.endsWith('.applyWrites') ? xrpcError('Unavailable', 503) : undefined
+  await assert.rejects(repository.sessions.updateSession(session, correction), /applyWrites \(503\)/)
+  assert.deepEqual(await repository.sessions.loadSession(mainId, mainId), session)
+
+  pds.intercept = undefined
+  pds.afterWrite = () => xrpcError('Unavailable', 503)
+  assert.deepEqual(await repository.sessions.updateSession(session, correction), { ...session, ...correction })
+  assert.equal(pds.calls.filter(call => call.method.endsWith('.refreshSession')).length, 1)
 })
 
 test('recheck names and slugs after a concurrent commit and keep the same record key', async () => {
@@ -163,7 +242,7 @@ test('recover an uncertain create by looking up the attempted record by ID', asy
   pds.afterWrite = () => { throw new Error('Connection closed after storing the record') }
   assert.deepEqual(await repository.forums.addForum(mainForum), { ok: true, value: savedForum })
   pds.afterWrite = () => new Response(null, { status: 503 })
-  assert.deepEqual(await repository.proposals.addProposal(mainTalk), { ...mainTalk, slug: 'propose-2' })
+  assert.deepEqual(await repository.sessions.addSession(mainTalk), { ...mainTalk, slug: 'propose-2' })
   assert.equal(pds.writes.length, 2)
 })
 
@@ -202,7 +281,11 @@ test('report PDS errors other than RecordNotFound and reject malformed records',
   await assert.rejects(repository.forumQueries.listForums())
   pds.store(forumCollection, mainId, mainRecord)
   pds.store(talkCollection, mainId, { ...mainTalkRecord, publicationOrder: 0 })
-  await assert.rejects(repository.proposalQueries.listProposals(mainId))
+  await assert.rejects(repository.sessionQueries.listSessions(mainId))
+  for (const invalid of [{ estimatedDurationMinutes: undefined }, { estimatedDurationMinutes: 91 }, { presentationLanguage: undefined }]) {
+    pds.store(talkCollection, mainId, { ...mainTalkRecord, ...invalid })
+    await assert.rejects(repository.sessionQueries.readSession(mainId, mainId), /Invalid record/)
+  }
   await assert.rejects(repository.forums.addForum({ ...differentForum, createdBy: { ...bob, handle: 'bad handle' } }))
   assert.equal(pds.writes.length, 0)
 })
@@ -214,8 +297,8 @@ test('limit public results to the fields owned by the forum and talk Lexicons', 
   })
   pds.store(talkCollection, mainId, { ...mainTalkRecord, authorization: password, author: { ...bob, token: password } })
   assert.deepEqual(await repository.forumQueries.listForums(), [savedForum])
-  assert.deepEqual(await repository.proposalQueries.readProposal(mainId, mainId),
-    { forum: savedForum, proposal: { ...mainTalk, slug: 'propose-2' } })
+  assert.deepEqual(await repository.sessionQueries.readSession(mainId, mainId),
+    { forum: savedForum, session: { ...mainTalk, slug: 'propose-2' } })
 })
 
 test('reject malformed sessions and use the default transport when no fetch is injected', async t => {
@@ -295,9 +378,9 @@ test('validate the target of directly addressed records and forum references', a
   await assert.rejects(repository.forums.loadForum(mainId), /record URI/i)
   pds.intercept = undefined
   pds.store(talkCollection, mainId, mainTalkRecord)
-  assert.equal(await repository.proposalQueries.readProposal(mainId, mainId), null)
+  assert.equal(await repository.sessionQueries.readSession(mainId, mainId), null)
   pds.store(talkCollection, mainId, { ...mainTalkRecord, forum: recordUri(talkCollection, mainId) })
-  await assert.rejects(repository.proposalQueries.readProposal(mainId, mainId), /record URI/i)
+  await assert.rejects(repository.sessionQueries.readSession(mainId, mainId), /record URI/i)
 })
 
 test('require the latest commit and reconcile when the write receipt is invalid', async () => {

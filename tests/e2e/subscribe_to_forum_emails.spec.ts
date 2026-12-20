@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test'
 import { demoApiRequest } from '../support/demo_api_request.ts'
-import { bobAbstract, bobTitle, forumName, seedForum } from '../ui/forum_updates_fixtures.ts'
+import { bobAbstract, bobEstimatedDurationMinutes, bobPresentationLanguage, bobTitle, forumName, seedForum } from '../ui/forum_updates_fixtures.ts'
 import { subscribeToForumEmails } from '../ui/walkthrough/subscribe_to_forum_emails.ts'
 import { forumCollection, readFromPds, talkCollection, test } from './pds_fixtures.ts'
 
@@ -30,6 +30,8 @@ test('Charlie opens Bob’s PDS-backed talk from a simulated email and unsubscri
     slug: 'rewarding-shared-research-data',
     title: bobTitle,
     abstract: bobAbstract,
+    estimatedDurationMinutes: bobEstimatedDurationMinutes,
+    presentationLanguage: bobPresentationLanguage,
     author: pds.accounts.bob,
     publishedAt: expect.any(String),
     publicationOrder: 1,

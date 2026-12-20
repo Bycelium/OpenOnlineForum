@@ -1,6 +1,6 @@
 import { expect, type Page, type TestInfo } from '@playwright/test'
 import { closePage } from '../coverage/fixtures.ts'
-import { forumDescription, forumName } from '../forum_updates_fixtures.ts'
+import { aliceEstimatedDurationMinutes, alicePresentationLanguage, forumDescription, forumName } from '../forum_updates_fixtures.ts'
 import { captureWalkthrough } from './capture.ts'
 
 export const title = 'Who gets credit for replication?'
@@ -83,19 +83,22 @@ export async function shareATalkIdeaWithOtherResearchers(
   await expect(account).toBeVisible()
   await expect(alice.getByText(forumName, { exact: true })).toBeVisible()
   const sessions = alice.getByRole('region', { name: 'Sessions', exact: true })
-  const propose = sessions.getByRole('link', { name: 'Propose a session', exact: true })
+  const addSession = sessions.getByRole('link', { name: 'Add a session', exact: true })
   await expect(sessions.getByRole('listitem')).toHaveCount(1)
   await expect(sessions.getByText('No sessions yet.', { exact: true })).toHaveCount(0)
-  await expect(propose).toHaveAttribute('href', `${forumPath}/propose`)
+  await expect(addSession).toHaveAttribute('href', `${forumPath}/propose`)
   await captureWalkthrough(alice, 'empty_forum', testInfo)
 
-  await propose.click()
+  await addSession.click()
   await expect(alice).toHaveURL(`${forumPath}/propose`)
+  await expect(alice.getByRole('heading', { name: 'Add a session', exact: true })).toBeVisible()
   await alice.getByLabel('Session title').fill(title)
   await alice.getByRole('textbox', { name: 'Abstract' }).fill(abstract)
+  await alice.getByRole('spinbutton', { name: 'Estimated duration', exact: true }).fill(String(aliceEstimatedDurationMinutes))
+  await alice.getByRole('textbox', { name: 'Presentation language', exact: true }).fill(alicePresentationLanguage)
   await expect(alice.getByRole('radio')).toHaveCount(0)
-  await captureWalkthrough(alice, 'propose_talk', testInfo)
-  await alice.getByRole('button', { name: 'Publish proposal' }).click()
+  await captureWalkthrough(alice, 'publish_talk', testInfo)
+  await alice.getByRole('button', { name: 'Publish session', exact: true }).click()
 
   const alicePost = alice.getByRole('article', { name: title })
   await expect(alicePost.getByRole('heading', { name: title })).toBeVisible()
@@ -130,10 +133,15 @@ export async function shareATalkIdeaWithOtherResearchers(
     const post = pageContent.getByRole('article', { name: title })
     await expect(post.getByRole('heading', { name: title })).toBeVisible()
     await expect(post.getByText('Talk', { exact: true })).toBeVisible()
+    await expect(post.getByText(/^Published by /)).toBeVisible()
     await expect(post.getByText('@alice.example.org', { exact: true })).toBeVisible()
     await expect(post.locator('time')).toBeVisible()
     await expect(post.getByText(abstractOpening, { exact: false })).toBeVisible()
     await expect(post.getByText(abstractClosing, { exact: false })).toBeVisible()
+    await expect(post.getByText('Estimated duration', { exact: true })).toBeVisible()
+    await expect(post.getByText(`${aliceEstimatedDurationMinutes} minutes`, { exact: true })).toBeVisible()
+    await expect(post.getByText('Presentation language', { exact: true })).toBeVisible()
+    await expect(post.getByText(alicePresentationLanguage, { exact: true })).toBeVisible()
     const charlieHeader = charlie.getByRole('banner')
     await expect(charlieHeader.getByRole('button', { name: /@(alice|bob)\.example\.org/ })).toHaveCount(0)
     await expect(charlieHeader.getByText(/Alice|Bob|Demo accounts/)).toHaveCount(0)
@@ -141,7 +149,7 @@ export async function shareATalkIdeaWithOtherResearchers(
     await expect(copyLink).toBeHidden()
     await post.getByRole('button', { name: 'Share', exact: true }).click()
     await expect(copyLink).toBeVisible()
-    await captureWalkthrough(charlie, 'read_proposal', testInfo)
+    await captureWalkthrough(charlie, 'read_session', testInfo)
 
     await charlie.evaluate(() => navigator.clipboard.writeText(''))
     await copyLink.click()

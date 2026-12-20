@@ -2,11 +2,11 @@
 
 ## Trace the behavior
 
-Start from the [product documentation](../README.md). A journey describes a person’s goal and the actions that achieve it. A use case defines an action and its observable outcomes in Given / When / Then scenarios. Put the complete action under When, including any form entry and submission. Give failures and recovery paths their own scenarios. The domain glossary defines terms, business rules, and authority shared by those actions.
+Start from the [product documentation](../README.md). A journey describes why a person acts, what goal they want to reach, and what they can observe when they succeed. Name and tell the journey from that motivation and goal. “Edit a session” names an action, so it belongs as a use case and a journey step. A use case defines one action and its observable outcomes in Given / When / Then scenarios. Put the complete action under When, including any form entry and submission. Give failures and recovery paths their own scenarios. The domain glossary defines terms, business rules, and authority shared by those actions.
 
 Write the journey steps in order in a table with Step, Actor, Action, Use case, and Domain columns. Use one row per action and name who performs it. In each row, link to the canonical use case and each relevant domain document with relative Markdown links. When two actors take the same action or an actor repeats it, use the same links in both rows.
 
-Use `rg` to search for the use case filename, the names of the actions, and relevant domain terms. For example, `rg -l 'propose_talk\.md' docs/journeys` finds the journeys that link to the proposal creation use case. Use each journey folder name to find its corresponding test under `tests/journeys/`, then trace the behavior from its application entry point through the rules and service interfaces it uses. Search for interface names to find their implementations and test callers. Check the current tree for dependencies before saving an implementation change or removing code.
+Use `rg` to search for the use case filename, the names of the actions, and relevant domain terms. For example, `rg -l 'publish_talk\.md' docs/journeys` finds the journeys that link to the talk publication use case. Use each journey folder name to find its corresponding test under `tests/journeys/`, then trace the behavior from its application entry point through the rules and service interfaces it uses. Search for interface names to find their implementations and test callers. Check the current tree for dependencies before saving an implementation change or removing code.
 
 Record an agreed change in the smallest applicable specification. Update the domain when a shared rule or authority changes, the use case when an action or outcome changes, and the journey when a person's goal or sequence changes. Reuse the existing use case when another journey needs the same action. Link to the canonical rule when several documents need it.
 
@@ -34,7 +34,7 @@ Group actions in verb-object folders under `use_cases/` that mirror the document
 
 Use `app/` for page composition, navigation, and public URLs.
 
-Keep shared proposal rules and talk-specific rules with their domain concepts, independent of React. If another session format is agreed, give it its own journey test as its rules emerge. Reserve `components/` for reusable components with multiple callers. Avoid catch-all `shared/` and `ui/` folders.
+Keep shared session rules and talk-specific rules with their domain concepts, independent of React. If another session format is agreed, give it its own journey test as its rules emerge. Reserve `components/` for reusable components with multiple callers. Avoid catch-all `shared/` and `ui/` folders.
 
 Keep demo-only code, including simulated sign-in and demo server setup, outside the main application.
 
@@ -44,8 +44,8 @@ For interaction changes, follow the [design guide](design.md) and exercise the a
 
 Give each journey its own folder under `docs/journeys/`. Tell the story in its `README.md` and keep its screenshots in the adjacent `images/` folder. Use the application’s labels so a reader can follow along.
 
-Author each journey walkthrough once as a Playwright test tagged `@walkthrough` and use the journey folder name in `tests/ui/<journey>.spec.ts`. Reuse that walkthrough in the end-to-end suite under `tests/e2e/` with the local PDS fixture. The UI suite and screenshot capture use in-memory persistence. Once the page shows the state you want to illustrate, call `await captureWalkthrough(page, 'read_proposal', testInfo)`.
+Author each journey walkthrough once as a Playwright test tagged `@walkthrough` and use the journey folder name in `tests/ui/<journey>.spec.ts`. Reuse that walkthrough in the end-to-end suite under `tests/e2e/` with the local PDS fixture. The UI suite and screenshot capture use in-memory persistence. Capture before, action, or result states when they help readers understand where to find a control or how it is used. Once the page shows a useful state, call `await captureWalkthrough(page, 'read_session', testInfo)`.
 
-Use stable filenames and add a matching inline Markdown image for every capture, such as `![Charlie reads the public proposal](images/read_proposal.png)`. Use the screenshot and browser test scripts in the [human contribution guide](../../CONTRIBUTING.md#update-walkthrough-screenshots) to check that captures and image references match before writing PNGs. Remove unused screenshots the generator reports. Commit the generated images with the walkthrough.
+Use stable filenames and add a matching inline Markdown image for every capture. Give each image descriptive alt text and use a stable filename such as `read_session.png`. Add image references while writing the journey specification. After a new or changed browser walkthrough passes, use the screenshot command in the [human contribution guide](../../CONTRIBUTING.md#update-walkthrough-screenshots), `pnpm docs:screenshots`, to generate the PNGs beside the journey README before reporting the work complete. Inspect each generated image and verify that it matches its reference and depicts the intended state. Remove unused screenshots the generator reports. Commit the generated images with the walkthrough.
 
 In the root README, introduce selected actions with headings that link to their use cases. Follow each heading with a short description of what the reader can do and an inline screenshot reused from the journey. Describe the screen in the alt text. Link to the full walkthrough after the screenshots and keep named people in the walkthrough.

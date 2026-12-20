@@ -103,15 +103,15 @@ export function createPdsClient({ service, repoDid, password, fetch = globalThis
     get(method: string, query: Record<string, string>) {
       return request(method, { method: 'GET', query })
     },
-    async create(body: object) {
+    async write(method: 'com.atproto.repo.createRecord' | 'com.atproto.repo.applyWrites', body: object) {
       const used = await getSession()
       try {
-        return await request('com.atproto.repo.createRecord', { method: 'POST', body, token: used.accessJwt })
+        return await request(method, { method: 'POST', body, token: used.accessJwt })
       } catch (error) {
         if (!isPdsError(error, 'ExpiredToken')) throw error
       }
       const renewed = await getSession(used)
-      return request('com.atproto.repo.createRecord', { method: 'POST', body, token: renewed.accessJwt })
+      return request(method, { method: 'POST', body, token: renewed.accessJwt })
     },
   }
 }

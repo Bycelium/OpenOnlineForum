@@ -1,14 +1,15 @@
+import { isDeepStrictEqual } from 'node:util'
 import type { Forum } from '../../../domain/forum.ts'
 import { forumNamesMatch } from '../../../domain/forum_name.ts'
 import type { Session } from '../../../domain/session.ts'
-import { allocateForumSlug, allocateProposalSlug } from '../../../domain/slug.ts'
+import { allocateForumSlug, allocateSessionSlug } from '../../../domain/slug.ts'
 import type { Persistence } from '../../../ports/persistence.ts'
-import { forumView, proposalDetails, proposalSummaries } from '../public_views.ts'
+import { forumView, sessionDetails, sessionSummaries } from '../public_views.ts'
 
 export function createInMemoryPersistence(): Persistence {
   const forums = new Map<string, Forum>()
   const forumsBySlug = new Map<string, Forum>()
-  const proposals = new Map<string, Session>()
+  const sessions = new Map<string, Session>()
 
   function findByName(name: string): Forum | null {
     for (const forum of forums.values()) {
@@ -17,8 +18,13 @@ export function createInMemoryPersistence(): Persistence {
     return null
   }
 
-  function proposalsFor(forumId: string): Session[] {
-    return [...proposals.values()].filter(proposal => proposal.forumId === forumId)
+  function sessionsFor(forumId: string): Session[] {
+    return [...sessions.values()].filter(session => session.forumId === forumId)
+  }
+
+  function findSession(forumId: string, sessionId: string): Session | null {
+    const session = sessions.get(sessionId)
+    return session?.forumId === forumId ? session : null
   }
 
   return {
@@ -37,14 +43,29 @@ export function createInMemoryPersistence(): Persistence {
         return forums.get(forumId) ?? null
       },
     },
-    proposals: {
-      async addProposal(draft) {
-        if (!forums.has(draft.forumId)) throw new Error('The requested forum could not be opened.')
-        const usedSlugs = new Set(proposalsFor(draft.forumId).map(proposal => proposal.slug))
-        const slug = allocateProposalSlug(draft.title, usedSlugs)
-        const proposal = { ...draft, slug }
-        proposals.set(proposal.id, proposal)
-        return proposal
+    sessions: {
+      async addSession({
+        id, forumId, title, abstract, estimatedDurationMinutes, presentationLanguage, format, author, publishedAt,
+      }) {
+        if (!forums.has(forumId)) throw new Error('The requested forum could not be opened.')
+        if (sessions.has(id)) throw new Error('The record key already belongs to a session.')
+        const usedSlugs = new Set(sessionsFor(forumId).map(session => session.slug))
+        const slug = allocateSessionSlug(title, usedSlugs)
+        const session = {
+          id, slug, forumId, title, abstract, estimatedDurationMinutes, presentationLanguage, format, author, publishedAt,
+        }
+        sessions.set(id, session)
+        return session
+      },
+      async loadSession(forumId, sessionId) {
+        return findSession(forumId, sessionId)
+      },
+      async updateSession(expected, { title, abstract, estimatedDurationMinutes, presentationLanguage, editedAt }) {
+        const session = findSession(expected.forumId, expected.id)
+        if (!session || !isDeepStrictEqual(session, expected)) return null
+        const revised = { ...session, title, abstract, estimatedDurationMinutes, presentationLanguage, editedAt }
+        sessions.set(revised.id, revised)
+        return revised
       },
     },
     forumQueries: {
@@ -62,15 +83,15 @@ export function createInMemoryPersistence(): Persistence {
         return forum && forumView(forum)
       },
     },
-    proposalQueries: {
-      async listProposals(forumId) {
-        return forums.has(forumId) ? proposalSummaries(proposalsFor(forumId)) : null
+    sessionQueries: {
+      async listSessions(forumId) {
+        return forums.has(forumId) ? sessionSummaries(sessionsFor(forumId)) : null
       },
-      async readProposal(forumId, proposalId) {
+      async readSession(forumId, sessionId) {
         const forum = forums.get(forumId)
-        const proposal = proposals.get(proposalId)
-        if (!forum || proposal?.forumId !== forumId) return null
-        return { forum: forumView(forum), proposal: proposalDetails(proposal) }
+        const session = findSession(forumId, sessionId)
+        if (!forum || !session) return null
+        return { forum: forumView(forum), session: sessionDetails(session) }
       },
     },
   }

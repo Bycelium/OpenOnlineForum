@@ -1,7 +1,7 @@
 import { expect, type APIRequestContext, type Page, type Request } from '@playwright/test'
 import { closePage, test } from './coverage/fixtures.ts'
 import type { ForumView } from '../../src/ports/queries/forum_queries.ts'
-import type { ProposalDetails } from '../../src/ports/queries/proposal_queries.ts'
+import type { SessionDetails } from '../../src/ports/queries/session_queries.ts'
 
 import { forumDescription } from './forum_updates_fixtures.ts'
 import { abstract, abstractOpening, aliceAccountName, bobAccountName, demoAccounts, shareATalkIdeaWithOtherResearchers, title } from './walkthrough/share_a_talk_idea_with_other_researchers.ts'
@@ -15,19 +15,69 @@ async function signInFromDirectory(page: Page) {
   await expect(header.getByRole('button', { name: /@alice\.example\.org/ })).toBeVisible()
 }
 
-test('Alice sends a talk proposal link that Charlie can open and copy while signed out', {
+test('Alice sends a talk link that Charlie can open and copy while signed out', {
   tag: '@walkthrough',
 }, ({ page }, testInfo) => shareATalkIdeaWithOtherResearchers(page, testInfo))
 
-test('Alice can retry signing out from the proposal form and Bob can publish after signing in', async ({ page, request }) => {
+test('a session requires a whole-minute estimate and a presentation language', async ({ page, request }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  const { forumPath } = await seedForum(request, 'Lightning Talks in Field Research')
+  await page.goto('/')
+  await signInFromDirectory(page)
+  await page.goto(forumPath)
+  await page.getByRole('link', { name: 'Add a session', exact: true }).click()
+  const addSessionUrl = page.url()
+  const duration = page.getByRole('spinbutton', { name: 'Estimated duration', exact: true })
+  const language = page.getByRole('textbox', { name: 'Presentation language', exact: true })
+  const publish = page.getByRole('button', { name: 'Publish session', exact: true })
+  const sessionTitle = 'Checking a field calibration'
+  const sessionAbstract = 'A short demonstration of how to check sensor calibration in the field.'
+  await page.getByLabel('Session title').fill(sessionTitle)
+  await page.getByRole('textbox', { name: 'Abstract' }).fill(sessionAbstract)
+  await expect(language).toHaveValue('')
+  await expect(language).toHaveAttribute('maxlength', '60')
+  await expect(duration).toHaveValue('')
+  await expect(duration).toHaveAttribute('min', '1')
+  await expect(duration).toHaveAttribute('max', '90')
+  await expect(duration).toHaveAttribute('step', '1')
+  await expect(duration).toHaveAccessibleDescription(/1.*90/)
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+
+  await language.fill('English')
+  for (const invalidDuration of ['', '0', '91', '1.5']) {
+    await duration.fill(invalidDuration)
+    await publish.click()
+    await expect(duration).toBeFocused()
+    await expect(page).toHaveURL(addSessionUrl)
+    expect(await duration.evaluate(field => (field as HTMLInputElement).validity.valid)).toBe(false)
+    expect(await duration.evaluate(field => (field as HTMLInputElement).validationMessage)).toMatch(/1.*90.*whole minutes/)
+  }
+
+  await duration.fill('1')
+  await language.clear()
+  await publish.click()
+  await expect(language).toBeFocused()
+  await expect(page).toHaveURL(addSessionUrl)
+  await language.fill(' English ')
+  await publish.click()
+  const session = page.getByRole('article', { name: sessionTitle, exact: true })
+  await expect(session.getByText('1 minute', { exact: true })).toBeVisible()
+  await expect(session.getByText('English', { exact: true })).toBeVisible()
+  await session.getByRole('link', { name: 'Collapse session', exact: true }).click()
+  const summary = page.getByRole('link', { name: sessionTitle, exact: true })
+  await expect(summary).not.toContainText('1 minute')
+  await expect(summary).not.toContainText('English')
+})
+
+test('Alice can retry signing out from the session form and Bob can publish after signing in', async ({ page, request }) => {
   const { forumPath } = await seedForum(request, 'Research attribution')
   await page.goto('/')
   await signInFromDirectory(page)
   const account = page.getByRole('banner').getByRole('button', { name: /@alice\.example\.org/ })
   await page.goto(forumPath)
-  await page.getByRole('link', { name: 'Propose a session', exact: true }).click()
+  await page.getByRole('link', { name: 'Add a session', exact: true }).click()
   await expect(page.getByLabel('Session title')).toBeVisible()
-  const proposeUrl = page.url()
+  const addSessionUrl = page.url()
   const signOut = page.getByRole('button', { name: 'Sign out', exact: true })
   await account.press('Enter')
   await expect(signOut).toBeVisible()
@@ -47,15 +97,17 @@ test('Alice can retry signing out from the proposal form and Bob can publish aft
   await expect(account).toHaveCount(0)
   await expect(page.getByLabel('Session title')).toHaveCount(0)
   await expect(demoAccounts(page).getByRole('button', { name: aliceAccountName, exact: true })).toBeVisible()
-  await expect(page).toHaveURL(proposeUrl)
+  await expect(page).toHaveURL(addSessionUrl)
 
   await demoAccounts(page).getByRole('button', { name: bobAccountName, exact: true }).click()
   await expect(page.getByRole('banner').getByRole('button', { name: /@bob\.example\.org/ })).toBeVisible()
-  await expect(page).toHaveURL(proposeUrl)
+  await expect(page).toHaveURL(addSessionUrl)
   const bobTitle = 'Crediting shared research methods'
   await page.getByLabel('Session title').fill(bobTitle)
   await page.getByRole('textbox', { name: 'Abstract' }).fill('Compare how research teams recognize shared methods.')
-  await page.getByRole('button', { name: 'Publish proposal' }).click()
+  await page.getByRole('spinbutton', { name: 'Estimated duration', exact: true }).fill('15')
+  await page.getByRole('textbox', { name: 'Presentation language', exact: true }).fill('English')
+  await page.getByRole('button', { name: 'Publish session' }).click()
   await expect(page.getByRole('article', { name: bobTitle }).getByText('@bob.example.org', { exact: true })).toBeVisible()
 })
 
@@ -63,14 +115,18 @@ test('open author forms preserve Alice’s drafts when another tab switches to B
   const { forum, forumPath } = await seedForum(request, 'Session Account Changes')
   await page.goto('/')
   await signInFromDirectory(page)
-  const proposePath = `${forumPath}/propose`
+  const addSessionUrl = `${forumPath}/propose`
   const draftTitle = 'Credit for organizing research records'
   const draftAbstract = 'Compare recognition for researchers who maintain shared records.'
-  await page.goto(proposePath)
+  await page.goto(addSessionUrl)
   const talkTitle = page.getByLabel('Session title')
   const talkAbstract = page.getByRole('textbox', { name: 'Abstract' })
+  const talkDuration = page.getByRole('spinbutton', { name: 'Estimated duration', exact: true })
+  const talkLanguage = page.getByRole('textbox', { name: 'Presentation language', exact: true })
   await talkTitle.fill(draftTitle)
   await talkAbstract.fill(draftAbstract)
+  await talkDuration.fill('15')
+  await talkLanguage.fill('English')
 
   const creation = await page.context().newPage()
   await creation.goto('/create-forum')
@@ -90,17 +146,19 @@ test('open author forms preserve Alice’s drafts when another tab switches to B
   await demoAccounts(switcher).getByRole('button', { name: bobAccountName, exact: true }).click()
   await expect(header.getByRole('button', { name: /@bob\.example\.org/ })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Publish proposal', exact: true }).click()
+  await page.getByRole('button', { name: 'Publish session', exact: true }).click()
   await confirmation.getByRole('button', { name: 'Create forum', exact: true }).click()
   const accountChanged = /account.*chang|different account/i
   await expect(page.getByRole('alert')).toContainText(accountChanged)
   await expect(creation.getByRole('alert')).toContainText(accountChanged)
-  await expect(page).toHaveURL(proposePath)
+  await expect(page).toHaveURL(addSessionUrl)
   await expect(talkTitle).toHaveValue(draftTitle)
   await expect(talkAbstract).toHaveValue(draftAbstract)
+  await expect(talkDuration).toHaveValue('15')
+  await expect(talkLanguage).toHaveValue('English')
   await expect(name).toHaveValue(draftName)
 
-  const talks = await request.get(`/api/forums/${forum.id}/proposals`)
+  const talks = await request.get(`/api/forums/${forum.id}/sessions`)
   expect(await talks.json()).toEqual([])
   const savedForum = await request.get('/api/forums', { params: { name: draftName } })
   expect(await savedForum.json()).toBeNull()
@@ -129,7 +187,7 @@ test('a signed-out visitor can open a forum through its directory card', async (
   await expect(page.getByRole('heading', { name: 'Sessions', exact: true })).toBeVisible()
   const sessions = page.getByRole('region', { name: 'Sessions', exact: true })
   await expect(sessions.getByRole('listitem')).toHaveCount(1)
-  await expect(sessions.getByRole('link')).toHaveAccessibleName('Propose a session')
+  await expect(sessions.getByRole('link')).toHaveAccessibleName('Add a session')
   await expect(sessions.getByRole('button', { name: /Date/ })).toHaveCount(0)
   await expect(header.getByRole('button', { name: /@alice\.example\.org/ })).toHaveCount(0)
 
@@ -153,7 +211,7 @@ test('empty forum and session lists show only their creation row', async ({ page
   await page.goto(forumPath)
   const sessions = page.getByRole('region', { name: 'Sessions', exact: true })
   await expect(sessions.getByRole('listitem')).toHaveCount(1)
-  await expect(sessions.getByRole('link')).toHaveAccessibleName('Propose a session')
+  await expect(sessions.getByRole('link')).toHaveAccessibleName('Add a session')
   await expect(sessions.getByText('No sessions yet.', { exact: true })).toHaveCount(0)
 })
 
@@ -208,7 +266,7 @@ test('Alice can revise forum details before confirming a forum with no descripti
   const slug = 'research-methods-exchange'
   const forumPath = `/${slug}`
   await expect(page).toHaveURL(forumPath)
-  await expect(page.getByRole('region', { name: 'Sessions', exact: true }).getByRole('link')).toHaveAccessibleName('Propose a session')
+  await expect(page.getByRole('region', { name: 'Sessions', exact: true }).getByRole('link')).toHaveAccessibleName('Add a session')
   const stored = await page.request.get('/api/forums', { params: { slug } })
   expect(stored.status()).toBe(200)
   const forum = await stored.json()
@@ -266,7 +324,7 @@ test('Bob can choose another forum name after a name conflict', async ({ page, r
 async function seedForum(
   request: APIRequestContext,
   name: string,
-  talks: readonly Pick<ProposalDetails, 'title' | 'abstract'>[] = [],
+  talks: readonly Pick<SessionDetails, 'title' | 'abstract'>[] = [],
 ) {
   const signIn = await request.post('/api/sign-in', { data: { account: 'alice' } })
   expect(signIn.status()).toBe(200)
@@ -274,26 +332,28 @@ async function seedForum(
   expect(creation.status()).toBe(201)
   const forum: ForumView = await creation.json()
   const forumPath = `/${encodeURIComponent(forum.slug)}`
-  const proposals: ProposalDetails[] = []
+  const sessions: SessionDetails[] = []
   for (const talk of talks) {
-    const publication = await request.post(`/api/forums/${forum.id}/proposals`, { data: { ...talk, format: 'talk' } })
+    const publication = await request.post(`/api/forums/${forum.id}/sessions`, {
+      data: { ...talk, format: 'talk', estimatedDurationMinutes: 15, presentationLanguage: 'English' },
+    })
     expect(publication.status()).toBe(201)
-    proposals.push(await publication.json())
+    sessions.push(await publication.json())
   }
-  return { forum, forumPath, proposals }
+  return { forum, forumPath, sessions }
 }
 
 test('Charlie sorts public talks, reads them inline, and keeps his place when collapsing a linked talk', async ({ page, request }) => {
   const otherAbstract = 'Discuss how to recognize the people who curate and maintain shared datasets.'
-  const { forumPath, proposals } = await seedForum(request, 'Talks on Research Practice', [
+  const { forumPath, sessions: publishedSessions } = await seedForum(request, 'Talks on Research Practice', [
     { title, abstract },
     ...Array.from({ length: 18 }, (_, index) => ({
       title: `Rewarding the work behind shared datasets ${index + 1}`,
       abstract: otherAbstract,
     })),
   ])
-  const oldest = proposals[0]
-  const newest = proposals[proposals.length - 1]
+  const oldest = publishedSessions[0]
+  const newest = publishedSessions[publishedSessions.length - 1]
   const oldestPath = `${forumPath}/${oldest.slug}`
   const newestPath = `${forumPath}/${newest.slug}`
 
@@ -311,7 +371,7 @@ test('Charlie sorts public talks, reads them inline, and keeps his place when co
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
   await expect(rows.first()).toContainText(newest.title)
   await expect(rows.last()).toContainText(oldest.title)
-  await expect(lastSessionLink).toHaveAccessibleName('Propose a session')
+  await expect(lastSessionLink).toHaveAccessibleName('Add a session')
   await expect(rows.first().locator('time')).toBeVisible()
   await expect(rows.first().locator('time')).toHaveAttribute('datetime', newest.publishedAt)
   await expect(rows.last().locator('time')).toHaveAttribute('datetime', oldest.publishedAt)
@@ -320,9 +380,9 @@ test('Charlie sorts public talks, reads them inline, and keeps his place when co
   // Attributes set outside React survive updates to the same document and list nodes.
   const documentRoot = page.locator('html')
   await documentRoot.evaluate(node => node.setAttribute('data-browser-test', 'document'))
-  await list.evaluate(node => node.setAttribute('data-browser-test', 'proposals'))
+  await list.evaluate(node => node.setAttribute('data-browser-test', 'sessions'))
 
-  const collapse = oldestPost.getByRole('link', { name: 'Collapse proposal' })
+  const collapse = oldestPost.getByRole('link', { name: 'Collapse session' })
   await expect(collapse).toHaveAttribute('href', forumPath)
   await collapse.press('Enter')
   await expect(page).toHaveURL(forumPath)
@@ -335,11 +395,11 @@ test('Charlie sorts public talks, reads them inline, and keeps his place when co
   await dateSort.click()
   await expect(rows.first()).toContainText(oldest.title)
   await expect(rows.last()).toContainText(newest.title)
-  await expect(lastSessionLink).toHaveAccessibleName('Propose a session')
+  await expect(lastSessionLink).toHaveAccessibleName('Add a session')
   await dateSort.click()
   await expect(rows.first()).toContainText(newest.title)
   await expect(rows.last()).toContainText(oldest.title)
-  await expect(lastSessionLink).toHaveAccessibleName('Propose a session')
+  await expect(lastSessionLink).toHaveAccessibleName('Add a session')
 
   await expect(newestLink).toHaveAttribute('href', newestPath)
   await expect(newestLink).toHaveAccessibleDescription(/@alice\.example\.org/)
@@ -362,18 +422,18 @@ test('Charlie sorts public talks, reads them inline, and keeps his place when co
   await expect(oldestPost.getByRole('heading', { name: oldest.title })).toBeInViewport()
   await expect(oldestPost.getByText(abstractOpening, { exact: false })).toBeInViewport()
   await expect(documentRoot).toHaveAttribute('data-browser-test', 'document')
-  await expect(list).toHaveAttribute('data-browser-test', 'proposals')
+  await expect(list).toHaveAttribute('data-browser-test', 'sessions')
 })
 
 test('Charlie can switch away from a slow talk and retry an unavailable talk inline', async ({ page, request }) => {
-  const { forum, forumPath, proposals: [first, second] } = await seedForum(request, 'Reading Research Talks', [
+  const { forum, forumPath, sessions: [first, second] } = await seedForum(request, 'Reading Research Talks', [
     { title: 'Opening replication data', abstract: 'Repositories can publish data alongside the paper.' },
     { title: 'Writing useful replication reports', abstract: 'Editors can ask authors to document differences in methods.' },
   ])
   const firstPath = `${forumPath}/${first.slug}`
   const secondPath = `${forumPath}/${second.slug}`
-  const firstEndpoint = `/api/forums/${forum.id}/proposals/${first.id}`
-  const secondEndpoint = `/api/forums/${forum.id}/proposals/${second.id}`
+  const firstEndpoint = `/api/forums/${forum.id}/sessions/${first.id}`
+  const secondEndpoint = `/api/forums/${forum.id}/sessions/${second.id}`
   let releaseFirst!: () => void
   const firstHeld = new Promise<void>(resolve => { releaseFirst = resolve })
   let failSecond = true
@@ -385,7 +445,7 @@ test('Charlie can switch away from a slow talk and retry an unavailable talk inl
     }
     if (failSecond) {
       failSecond = false
-      return route.fulfill({ status: 503, json: { message: 'The proposal could not be loaded.' } })
+      return route.fulfill({ status: 503, json: { message: 'The session could not be loaded.' } })
     }
     return route.continue()
   })
@@ -420,7 +480,7 @@ test('Charlie can switch away from a slow talk and retry an unavailable talk inl
 
 test('Charlie opens both same-title talks and sees when an address is unavailable', async ({ page, request }) => {
   const title = 'Éthique des données'
-  const { forumPath, proposals: [first, second] } = await seedForum(request, 'Café Session Links', [
+  const { forumPath, sessions: [first, second] } = await seedForum(request, 'Café Session Links', [
     { title, abstract: 'Recording consent in shared research data.' },
     { title, abstract: 'Protecting participant privacy in published work.' },
   ])
@@ -434,8 +494,8 @@ test('Charlie opens both same-title talks and sees when an address is unavailabl
   await expect(openedTalk.getByText(first.abstract, { exact: true })).toBeHidden()
 
   await page.goto(`${forumPath}/missing-talk`)
-  await expect(page.getByRole('heading', { name: 'Proposal unavailable' })).toBeVisible()
-  await expect(page.getByText('This proposal could not be opened.', { exact: false })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Session unavailable' })).toBeVisible()
+  await expect(page.getByText('This session could not be opened.', { exact: false })).toBeVisible()
 
   await page.goto(`${forumPath}/missing-talk/extra`)
   await expect(page.getByRole('heading', { name: /unavailable/i })).toBeVisible()

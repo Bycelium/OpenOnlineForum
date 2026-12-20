@@ -8,14 +8,16 @@ Use the [domain template](../templates/domain.md) to add a glossary entry.
 | --- | --- |
 | [Account](account.md) | The ATproto account identified by its DID, with a public handle that can change. |
 | [Authentication](authentication.md) | Verifying control of an account and starting a signed-in browser session. |
-| [Forum](forum.md) | A permanent place where people publish proposals about a shared topic. |
+| [Forum](forum.md) | A permanent place where people publish sessions about a shared topic. |
 | [Forum name](forum_name.md) | The permanent, unique public title of a forum. |
-| [Session](session.md) | The type that groups the supported kinds of proposals. |
-| [Talk](talk.md) | A proposed presentation with an abstract describing what the speaker plans to cover. |
+| [Session](session.md) | A public item in a forum, with Talk as its supported kind. |
+| [Talk](talk.md) | A presentation with an abstract describing what the speaker plans to cover. |
+| [Estimated duration](estimated_duration.md) | An author's estimate of how many minutes their talk needs. |
+| [Presentation language](presentation_language.md) | An author's description of the language or languages used in a talk. |
 | [Slug](slug.md) | A permanent path segment in the public address of a forum or talk. |
 | [Forum subscription](forum_subscription.md) | An email address opts in to updates from one forum. |
 
-## Proposed terms
+## Planned terms
 
 | Term | Meaning |
 | --- | --- |

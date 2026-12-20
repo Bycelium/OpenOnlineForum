@@ -27,7 +27,7 @@ export function createForumApi({
   seed = true,
 }: DemoForumApiOptions) {
   const newsletter = createDemoNewsletterProvider()
-  const ready = seed ? seedDemoForums(persistence.forums, persistence.proposals, accounts) : undefined
+  const ready = seed ? seedDemoForums(persistence.forums, persistence.sessions, accounts) : undefined
 
   function sendUnsubscribeInfo(response: Parameters<typeof sendJson>[0], info: { forumName: string; unsubscribed: boolean } | null) {
     if (!info) return sendJson(response, 404, { message: 'This unsubscribe link could not be opened.' })
@@ -72,7 +72,7 @@ export function createForumApi({
         }
         if (path === demoUnsubscribePath) {
           const form = new URLSearchParams(await readFormBody(request, 'application/x-www-form-urlencoded', 'Send the unsubscribe action as a form.'))
-          if (form.get('List-Unsubscribe') !== 'One-Click') throw new RequestError(400, 'Choose Unsubscribe to stop proposal emails.')
+          if (form.get('List-Unsubscribe') !== 'One-Click') throw new RequestError(400, 'Choose Unsubscribe to stop session emails.')
           sendUnsubscribeInfo(response, newsletter.unsubscribe(params.get('token') ?? '', now().toISOString()))
           return true
         }

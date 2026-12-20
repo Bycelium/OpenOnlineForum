@@ -104,12 +104,14 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
     await page.getByLabel('Forum name').fill('Research Credit')
     await page.getByRole('button', { name: 'Create forum', exact: true }).click()
     await page.getByRole('dialog', { name: 'Create this forum?' }).getByRole('button', { name: 'Create forum' }).click()
-    await page.getByRole('link', { name: 'Propose a session' }).click()
+    await page.getByRole('link', { name: 'Add a session' }).click()
 
     const title = 'Credit for replication'
     await page.getByLabel('Session title').fill(title)
     await page.getByRole('textbox', { name: 'Abstract' }).fill('Give replication teams credit for their work.')
-    await page.getByRole('button', { name: 'Publish proposal' }).click()
+    await page.getByRole('spinbutton', { name: 'Estimated duration', exact: true }).fill('15')
+    await page.getByRole('textbox', { name: 'Presentation language', exact: true }).fill('English')
+    await page.getByRole('button', { name: 'Publish session' }).click()
     const publicLink = new URL('/research-credit/credit-for-replication', site).href
     await expect(page).toHaveURL(publicLink)
 
@@ -123,13 +125,15 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
       await expect(reader.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
       await expect(reader.getByRole('button', { name: 'Subscribe by email' })).toHaveCount(0)
 
-      await reader.getByRole('link', { name: 'Propose a session' }).click()
+      await reader.getByRole('link', { name: 'Add a session' }).click()
       await signIn(reader, bob.handle)
       await expect(reader.getByRole('button', { name: `Profile for @${bob.handle}` })).toBeVisible()
       const secondTitle = 'Another perspective on research credit'
       await reader.getByLabel('Session title').fill(secondTitle)
       await reader.getByRole('textbox', { name: 'Abstract' }).fill('Compare recognition across fields.')
-      await reader.getByRole('button', { name: 'Publish proposal' }).click()
+      await reader.getByRole('spinbutton', { name: 'Estimated duration', exact: true }).fill('15')
+      await reader.getByRole('textbox', { name: 'Presentation language', exact: true }).fill('English')
+      await reader.getByRole('button', { name: 'Publish session' }).click()
       await expect(reader).toHaveURL(new URL('/research-credit/another-perspective-on-research-credit', site).href)
       await expect(reader.getByRole('article', { name: secondTitle })).toContainText(`@${bob.handle}`)
 

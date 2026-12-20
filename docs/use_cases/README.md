@@ -6,14 +6,15 @@ Use cases describe actions and observable outcomes in Given / When / Then scenar
 - [Sign in with ATproto](sign_in_with_atproto.md)
 - [Sign out](sign_out.md)
 - [Create a forum](create_forum.md)
-- [Propose a talk](propose_talk.md)
-- [Browse proposals](browse_proposals.md)
-- [Share a proposal](share_proposal.md)
-- [Read a proposal](read_proposal.md)
+- [Publish a talk](publish_talk.md)
+- [Edit a talk](edit_talk.md)
+- [Browse sessions](browse_sessions.md)
+- [Share a session](share_session.md)
+- [Read a session](read_session.md)
 - [Subscribe to forum emails](subscribe_to_forum_emails.md)
 - [Notify forum subscribers](notify_forum_subscribers.md)
-- [Unsubscribe from proposal emails](unsubscribe_from_proposal_emails.md)
+- [Unsubscribe from session emails](unsubscribe_from_session_emails.md)
 
-## Proposed
+## Planned
 
 - [Send a forum digest](send_forum_digest.md)

@@ -63,9 +63,9 @@ export function readOptionalString(input: Record<string, unknown>, key: string):
   return input[key] === undefined ? undefined : readString(input, key)
 }
 
-export function assertExpectedAccount(account: Account | null, input: Record<string, unknown>) {
+export function assertExpectedAccount(account: Account | null, input: Record<string, unknown>, requirement: 'optional' | 'required' = 'optional') {
   if (!account) return
-  const expectedDid = readOptionalString(input, 'expectedDid')
+  const expectedDid = requirement === 'required' ? readString(input, 'expectedDid') : readOptionalString(input, 'expectedDid')
   if (expectedDid !== undefined && account.did !== expectedDid) {
     throw new RequestError(409, 'The signed-in account changed. Switch back to your original account in another tab, then try again.')
   }
@@ -81,7 +81,7 @@ export function sendCreation(response: ServerResponse, result: Result<unknown> |
   sendResult(response, result, 201)
 }
 
-const errorStatus = { sign_in_required: 401, not_found: 404, invalid_input: 400 }
+const errorStatus = { sign_in_required: 401, not_found: 404, invalid_input: 400, forbidden: 403, conflict: 409 }
 
 export function sendResult(response: ServerResponse, result: Result<unknown>, status = 200) {
   if (result.ok) return sendJson(response, status, result.value)

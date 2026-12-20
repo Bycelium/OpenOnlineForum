@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import type { ForumNewsletter, ForumNewsletterSignup, ForumProposalAnnouncement } from '../src/ports/forum_newsletter.ts'
+import type { ForumNewsletter, ForumNewsletterSignup, ForumSessionAnnouncement } from '../src/ports/forum_newsletter.ts'
 import { unsubscribePath } from './newsletter_paths.ts'
 
 export interface DemoInboxMessage {
   from: string
   forumName: string
-  proposalTitle: string
+  sessionTitle: string
   authorHandle: string
-  proposalPath: string
+  sessionPath: string
   unsubscribePath: string
   footer: string
 }
@@ -23,7 +23,7 @@ export function createDemoNewsletterProvider() {
   const subscriptionsByForum = new Map<string, Map<string, DemoSubscription>>()
   const subscriptionsByToken = new Map<string, DemoSubscription>()
   const inboxes = new Map<string, DemoInboxMessage[]>()
-  const publishedProposals = new Set<string>()
+  const publishedSessions = new Set<string>()
 
   function forBrowser(getBrowserId: () => string): Pick<ForumNewsletter, 'subscribe'> {
     return {
@@ -45,9 +45,9 @@ export function createDemoNewsletterProvider() {
     }
   }
 
-  async function publishProposal(announcement: ForumProposalAnnouncement): Promise<void> {
-    if (publishedProposals.has(announcement.proposalId)) return
-    publishedProposals.add(announcement.proposalId)
+  async function publishSession(announcement: ForumSessionAnnouncement): Promise<void> {
+    if (publishedSessions.has(announcement.sessionId)) return
+    publishedSessions.add(announcement.sessionId)
     const subscriptions = subscriptionsByForum.get(announcement.forumId)
     if (!subscriptions) return
 
@@ -58,9 +58,9 @@ export function createDemoNewsletterProvider() {
       messages.unshift({
         from: 'Open Online Forums',
         forumName: announcement.forumName,
-        proposalTitle: announcement.proposalTitle,
+        sessionTitle: announcement.sessionTitle,
         authorHandle: announcement.authorHandle,
-        proposalPath: announcement.proposalPath,
+        sessionPath: announcement.sessionPath,
         unsubscribePath: unsubscribePath(token),
         footer: [
           `You received this email because this address is subscribed to ${announcement.forumName}.`,
@@ -85,7 +85,7 @@ export function createDemoNewsletterProvider() {
 
   return {
     forBrowser,
-    publishProposal,
+    publishSession,
     readUnsubscribeInfo,
     unsubscribe,
     addBrowser() {

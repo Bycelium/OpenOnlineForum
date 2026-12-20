@@ -12,7 +12,7 @@ export function DemoUnsubscribe({ token }: { token: string }) {
     let active = true
     loadDemoUnsubscribe(token).then(
       value => { if (active) setInfo(value) },
-      () => { if (active) setError('This unsubscribe link could not be opened. Open a recent proposal email and try its link.') },
+      () => { if (active) setError('This unsubscribe link could not be opened. Open a recent forum email and try its link.') },
     )
     return () => { active = false }
   }, [token])
@@ -41,7 +41,7 @@ export function DemoUnsubscribe({ token }: { token: string }) {
         </div>
       </header>
       <main id="main-content">
-        <ForumBanner title={info ? `Unsubscribe from ${info.forumName}` : 'Unsubscribe from proposal emails'} heading />
+        <ForumBanner title={info ? `Unsubscribe from ${info.forumName}` : 'Unsubscribe from session emails'} heading />
         <div className="shell demo-newsletter">
           {!info && !error && <p role="status">Opening email preferences…</p>}
           {info?.unsubscribed && <p role="status">You are unsubscribed from {info.forumName}.</p>}
@@ -50,7 +50,7 @@ export function DemoUnsubscribe({ token }: { token: string }) {
               event.preventDefault()
               void unsubscribe()
             }}>
-              <p>Stop proposal emails from {info.forumName} to this address.</p>
+              <p>Stop session emails from {info.forumName} to this address.</p>
               <button className="button button-primary" type="submit" disabled={saving}>{saving ? 'Unsubscribing…' : 'Unsubscribe'}</button>
             </form>
           )}

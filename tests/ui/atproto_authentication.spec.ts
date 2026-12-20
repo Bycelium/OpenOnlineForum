@@ -55,21 +55,24 @@ test('only the requesting browser can complete ATproto sign-in and publish as th
   const alice = { did: 'did:plc:alice', handle: 'alice.example.org' }
   expect(await (await chooseDemoAccount()).json()).toEqual(alice)
   expect(await (await page.request.get(`${origin}/api/session`)).json()).toEqual(alice)
-  const proposals = `${origin}/api/forums/${forum.id}/proposals`
-  const talk = { title: 'A second author', abstract: 'The same forum has a second author.', format: 'talk' }
-  const stalePublication = await page.request.post(proposals, {
+  const sessions = `${origin}/api/forums/${forum.id}/sessions`
+  const talk = {
+    title: 'A second author', abstract: 'The same forum has a second author.', format: 'talk',
+    estimatedDurationMinutes: 15, presentationLanguage: 'English',
+  }
+  const stalePublication = await page.request.post(sessions, {
     headers: { Origin: origin },
     data: { ...talk, expectedDid: account.did },
   })
   expect(stalePublication.status()).toBe(409)
-  const publication = await page.request.post(proposals, {
+  const publication = await page.request.post(sessions, {
     headers: { Origin: origin },
     data: { ...talk, expectedDid: alice.did },
   })
   expect(publication.status()).toBe(201)
   expect(await publication.json()).toMatchObject({ author: alice })
   expect(await (await request.get(`${origin}/api/forums?slug=oauth-authored-forum`)).json()).toMatchObject({ createdBy: account })
-  expect(await (await request.get(proposals)).json()).toEqual([expect.objectContaining({ author: alice })])
+  expect(await (await request.get(sessions)).json()).toEqual([expect.objectContaining({ author: alice })])
 })
 test('ATproto sign-in can retry after denial and rejects a superseded attempt', async ({ page, authenticationSite }) => {
   const { origin, completions } = authenticationSite

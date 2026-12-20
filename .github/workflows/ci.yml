@@ -93,7 +93,7 @@ jobs:
           name: ui-coverage
           path: coverage/ui/
           if-no-files-found: error
-      - name: Run both walkthroughs against a local PDS
+      - name: Run browser walkthroughs against a local PDS
         if: matrix.suite == 'ATproto'
         run: pnpm test:e2e
 

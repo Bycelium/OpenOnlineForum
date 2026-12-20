@@ -1,28 +1,29 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ForumBanner } from '../components/forum_banner.tsx'
 import type { Account } from '../domain/account.ts'
+import type { TalkInput } from '../domain/talk.ts'
 import type { ForumView } from '../ports/queries/forum_queries.ts'
-import type { ProposalDetails, ProposalPage, ProposalSummary } from '../ports/queries/proposal_queries.ts'
+import type { SessionDetails, SessionPage, SessionSummary } from '../ports/queries/session_queries.ts'
 import { BrowseForumsPage } from '../use_cases/browse_forums/browse_forums_page.tsx'
 import type { CreateForumInput, CreateForumResult } from '../use_cases/create_forum/create_forum.ts'
 import { CreateForumForm } from '../use_cases/create_forum/create_forum_form.tsx'
-import type { ProposeTalkInput } from '../use_cases/propose_talk/propose_talk.ts'
-import { ProposeTalkForm } from '../use_cases/propose_talk/propose_talk_form.tsx'
-import { ReadProposalPage } from '../use_cases/read_proposal/read_proposal_page.tsx'
-import { createForumPath, forumPath, parseForumPath, parseProposalPath, parseProposeSessionPath, proposalPath, proposeSessionPath, safeSignInReturnPath, signInPath, signInReturnPath } from './paths.ts'
+import { PublishTalkForm } from '../use_cases/publish_talk/publish_talk_form.tsx'
+import { ReadSessionPage } from '../use_cases/read_session/read_session_page.tsx'
+import { addSessionPath, createForumPath, forumPath, parseAddSessionPath, parseForumPath, parseSessionPath, safeSignInReturnPath, sessionPath, signInPath, signInReturnPath } from './paths.ts'
 import { SiteHeader } from './site_header.tsx'
 import './participant_app.css'
 
 export interface ParticipantApi {
-  session: () => Promise<Account | null>
+  activeAccount: () => Promise<Account | null>
   signOut: (expectedDid: string) => Promise<void>
   forums: () => Promise<readonly ForumView[]>
   findForumByName: (name: string) => Promise<ForumView | null>
   createForum: (input: CreateForumInput, expectedDid: string) => Promise<CreateForumResult>
   forum: (forumSlug: string) => Promise<ForumView | null>
-  publishProposal: (forumId: string, input: ProposeTalkInput, expectedDid: string) => Promise<ProposalDetails>
-  proposals: (forumId: string) => Promise<readonly ProposalSummary[]>
-  proposal: (forumId: string, proposalId: string) => Promise<ProposalPage>
+  publishSession: (forumId: string, input: TalkInput, expectedDid: string) => Promise<SessionDetails>
+  editSession: (forumId: string, sessionId: string, input: TalkInput, expectedDid: string, expectedEditedAt: string | null) => Promise<SessionDetails>
+  sessions: (forumId: string) => Promise<readonly SessionSummary[]>
+  readSession: (forumId: string, sessionId: string) => Promise<SessionPage>
 }
 
 interface ParticipantAppProps {
@@ -82,12 +83,12 @@ function UnavailablePage({ title, message, retry }: { title: string; message: st
 
 function HomeRoute({ api }: { api: ParticipantApi }) {
   const { result, retry } = useRemoteValue(api.forums)
-  const { result: session } = useRemoteValue(api.session)
-  const { account, menu } = useAccount(api, session.state === 'ready' ? session.value : null)
+  const { result: accountState } = useRemoteValue(api.activeAccount)
+  const { account, menu } = useAccount(api, accountState.state === 'ready' ? accountState.value : null)
 
   return (
     <>
-      <SiteHeader account={menu} signInHref={!account && session.state !== 'loading' ? signInPath : undefined} />
+      <SiteHeader account={menu} signInHref={!account && accountState.state !== 'loading' ? signInPath : undefined} />
       {result.state === 'loading' && <LoadingPage message="Opening the forum directory…" />}
       {result.state === 'failed' && (
         <UnavailablePage title="Forum directory unavailable" message="The forum directory could not be loaded." retry={retry} />
@@ -100,7 +101,7 @@ function HomeRoute({ api }: { api: ParticipantApi }) {
 }
 
 function SignInRoute({ api, renderSignIn }: ParticipantAppProps) {
-  const { result, retry } = useRemoteValue(api.session)
+  const { result, retry } = useRemoteValue(api.activeAccount)
   const destination = safeSignInReturnPath(new URLSearchParams(window.location.search).get('returnTo'))
 
   useEffect(() => {
@@ -136,7 +137,7 @@ async function openForum(api: ParticipantApi, slug: string): Promise<ForumView> 
 
 function AuthorRoute({ api, renderSignIn, forumSlug }: ParticipantAppProps & { forumSlug: string | null }) {
   const load = useCallback(async () => {
-    const [account, forum] = await Promise.all([api.session(), forumSlug ? openForum(api, forumSlug) : null])
+    const [account, forum] = await Promise.all([api.activeAccount(), forumSlug ? openForum(api, forumSlug) : null])
     return { account, forum }
   }, [api, forumSlug])
   const { result, retry } = useRemoteValue(load)
@@ -158,7 +159,7 @@ function AuthorRoute({ api, renderSignIn, forumSlug }: ParticipantAppProps & { f
 
   const { forum } = result.value
   const creationDescription = account && !forum
-    ? 'Your forum’s name and founding description are permanent. You can publish a session proposal as soon as it opens.'
+    ? 'Your forum’s name and founding description are permanent. You can publish a session as soon as it opens.'
     : undefined
 
   return (
@@ -175,18 +176,18 @@ function AuthorRoute({ api, renderSignIn, forumSlug }: ParticipantAppProps & { f
           <div className={`editor-form${!account ? ' sign-in-layout' : ''}`}>
             {!account ? (
               <section aria-labelledby="editor-sign-in-title">
-                <h2 className="editor-form-title editor-sign-in-title" id="editor-sign-in-title">{forum ? 'Sign in to publish a proposal' : 'Sign in to create a forum'}</h2>
+                <h2 className="editor-form-title editor-sign-in-title" id="editor-sign-in-title">{forum ? 'Sign in to publish a session' : 'Sign in to create a forum'}</h2>
                 {renderSignIn(signedInAccount => {
                   signIn(signedInAccount)
                   editorHeading.current?.focus()
-                }, forumSlug ? proposeSessionPath(forumSlug) : createForumPath, false)}
+                }, forumSlug ? addSessionPath(forumSlug) : createForumPath, false)}
               </section>
             ) : forum ? (
-              <section aria-labelledby="propose-session-title">
-                <h2 className="editor-form-title" id="propose-session-title">Propose a session</h2>
-                <ProposeTalkForm publish={async input => {
-                  const proposal = await api.publishProposal(forum.id, input, account.did)
-                  window.location.assign(proposalPath(forum.slug, proposal.slug))
+              <section aria-labelledby="add-session-title">
+                <h2 className="editor-form-title" id="add-session-title">Add a session</h2>
+                <PublishTalkForm publish={async input => {
+                  const session = await api.publishSession(forum.id, input, account.did)
+                  window.location.assign(sessionPath(forum.slug, session.slug))
                 }} />
               </section>
             ) : (
@@ -206,52 +207,56 @@ function AuthorRoute({ api, renderSignIn, forumSlug }: ParticipantAppProps & { f
   )
 }
 
-const proposalUnavailableMessage = 'This proposal could not be opened. If you received this link, ask the sender to share it again.'
+const sessionUnavailableMessage = 'This session could not be opened. If you received this link, ask the sender to share it again.'
 
-function PublicForumRoute({ api, forumSlug, proposalSlug, renderForumHeader }: Pick<ParticipantAppProps, 'api' | 'renderForumHeader'> & {
+function PublicForumRoute({ api, forumSlug, sessionSlug, renderForumHeader }: Pick<ParticipantAppProps, 'api' | 'renderForumHeader'> & {
   forumSlug: string
-  proposalSlug?: string
+  sessionSlug?: string
 }) {
   const load = useCallback(async () => {
     const forum = await openForum(api, forumSlug)
-    const summaries = await api.proposals(forum.id)
+    const summaries = await api.sessions(forum.id)
     return {
       forum,
-      proposals: summaries.map(summary => ({ ...summary, href: proposalPath(forum.slug, summary.slug) })),
+      sessions: summaries.map(summary => ({ ...summary, href: sessionPath(forum.slug, summary.slug) })),
       forumHref: forumPath(forum.slug),
-      proposeHref: proposeSessionPath(forum.slug),
+      addSessionHref: addSessionPath(forum.slug),
     }
   }, [api, forumSlug])
   const { result, retry } = useRemoteValue(load)
   const forumId = result.state === 'ready' ? result.value.forum.id : null
-  const loadProposal = useCallback(async (id: string) => {
+  const loadSession = useCallback(async (id: string) => {
     if (!forumId) throw new Error('This forum could not be opened.')
-    return (await api.proposal(forumId, id)).proposal
+    return (await api.readSession(forumId, id)).session
   }, [api, forumId])
-  const { result: session } = useRemoteValue(api.session)
-  const { account, menu } = useAccount(api, session.state === 'ready' ? session.value : null)
+  const { result: accountState } = useRemoteValue(api.activeAccount)
+  const { account, menu } = useAccount(api, accountState.state === 'ready' ? accountState.value : null)
   const [pagePath, setPagePath] = useState(window.location.pathname)
 
   return (
     <>
-      <SiteHeader account={menu} signInHref={!account && session.state !== 'loading' ? signInReturnPath(pagePath) : undefined} />
-      {result.state === 'loading' && <LoadingPage message={proposalSlug ? 'Opening the proposal…' : 'Opening the forum…'} />}
+      <SiteHeader account={menu} signInHref={!account && accountState.state !== 'loading' ? signInReturnPath(pagePath) : undefined} />
+      {result.state === 'loading' && <LoadingPage message={sessionSlug ? 'Opening the session…' : 'Opening the forum…'} />}
       {result.state === 'failed' && (
         <UnavailablePage
-          title={proposalSlug ? 'Proposal unavailable' : 'Forum unavailable'}
-          message={proposalSlug ? proposalUnavailableMessage : 'This forum could not be opened.'}
+          title={sessionSlug ? 'Session unavailable' : 'Forum unavailable'}
+          message={sessionSlug ? sessionUnavailableMessage : 'This forum could not be opened.'}
           retry={retry}
         />
       )}
       {result.state === 'ready' && (
-        <ReadProposalPage
+        <ReadSessionPage
           {...result.value}
-          initialProposalSlug={proposalSlug}
-          loadProposal={loadProposal}
+          initialSessionSlug={sessionSlug}
+          loadSession={loadSession}
+          authorEditor={account ? {
+            did: account.did,
+            save: (session, input) => api.editSession(session.forumId, session.id, input, account.did, session.editedAt ?? null),
+          } : undefined}
           forumHeader={renderForumHeader?.(result.value.forum) ?? (
             <ForumBanner title={result.value.forum.name} description={result.value.forum.description} />
           )}
-          onProposalPathChange={setPagePath}
+          onSessionPathChange={setPagePath}
         />
       )}
     </>
@@ -264,11 +269,11 @@ export function ParticipantApp(props: ParticipantAppProps) {
   if (pathname === signInPath) return <SignInRoute {...props} />
   if (pathname === createForumPath) return <AuthorRoute {...props} forumSlug={null} />
 
-  const editorForumSlug = parseProposeSessionPath(pathname)
+  const editorForumSlug = parseAddSessionPath(pathname)
   if (editorForumSlug) return <AuthorRoute {...props} forumSlug={editorForumSlug} />
 
-  const proposal = parseProposalPath(pathname)
-  if (proposal) return <PublicForumRoute api={props.api} renderForumHeader={props.renderForumHeader} {...proposal} />
+  const session = parseSessionPath(pathname)
+  if (session) return <PublicForumRoute api={props.api} renderForumHeader={props.renderForumHeader} {...session} />
 
   const forumSlug = parseForumPath(pathname)
   if (forumSlug) return <PublicForumRoute api={props.api} renderForumHeader={props.renderForumHeader} forumSlug={forumSlug} />
