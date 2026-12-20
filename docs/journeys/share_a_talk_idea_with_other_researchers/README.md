@@ -18,7 +18,7 @@ Alice wants feedback on a talk about how researchers get credit for replication 
 
 ## Walkthrough
 
-To follow along, [start the local demo](../../../README.md#run-the-demo) and open it while signed out.
+To follow along, [start the local demo](../../../CONTRIBUTING.md#run-the-demo) and open it while signed out.
 
 ### Alice looks for a forum
 

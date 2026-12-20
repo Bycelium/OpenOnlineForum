@@ -16,13 +16,15 @@ When adding a product document, start from the template linked in its index. Add
 
 ## Implement and verify
 
+The [human contribution guide](../../CONTRIBUTING.md) covers environment setup, local checks, hooks, and CI.
+
 Write one fast test per documented journey in `tests/journeys/<journey>.test.ts` using the journey folder name. Call use cases directly, supply an account as needed, and use a fresh in-memory repository.
 
 Cover the ordinary successful path in its journey test. Put focused tests for additional rules, edge cases, and failures in `tests/use_cases/`. Reuse shared setup in small typed fixtures. Use descriptive `given…()`, `when…()`, and `then…()` calls to set up the initial conditions, perform the action, and assert the observable outcomes of the documented use case. A `given…()` fixture factory can supply the default starting conditions.
 
 Exercise in-memory repository behavior through journey and use-case tests that verify product outcomes.
 
-Run the relevant test in each stage of red, green, refactor and rerun the affected journeys afterward. Use `pnpm test:journeys` for the journey tests and `pnpm test` for all fast tests.
+Run the relevant test in each stage of red, green, refactor and rerun all affected journeys afterward.
 
 Group actions in verb-object folders under `use_cases/` that mirror the documented use cases. Keep action-specific styles and permission checks with their action, and import directly from the owning module. Keep repository contracts in `ports/` and their implementations in `adapters/`. Entry points supply the repository, and use cases depend on its contract.
 
@@ -34,24 +36,12 @@ Keep demo-only code, including simulated sign-in and demo server setup, outside 
 
 For interaction changes, follow the [design guide](design.md) and exercise the affected controls in the browser. Use the project scripts for full verification.
 
-```sh
-pnpm check
-pnpm test
-pnpm build
-```
-
-Install Chromium once with `pnpm exec playwright install chromium`, then run `pnpm test:e2e` for the end-to-end (E2E) tests. Playwright starts the demo on port 5174 with isolated in-memory state and checks signing in, signing out, and copying a public link through API requests and the UI.
-
-Enable the versioned hooks once per clone with `git config --local core.hooksPath .githooks`. The pre-commit hook runs `pnpm test:coverage` against staged files and blocks the commit on failure. The pre-push hook validates the frozen lockfile offline, then runs `pnpm build` (including type-checking), `pnpm test:coverage`, and `pnpm test:e2e:coverage` against pushed commit tips. It blocks the push if a check fails. Both hooks can enter the Nix dev shell when tools are missing. Pre-commit requires Node 24 and installed dependencies. Pre-push also requires Playwright Chromium.
-
-GitHub Actions runs the build, fast tests with coverage, and E2E tests on pull requests and pushes to `main`. Run `pnpm test:coverage` to check 100% line, branch, and function coverage for every `.ts` file under `src/`, including unimported files. Journey and use-case tests exercise in-memory adapters through product behavior. CI also runs `pnpm test:e2e:coverage` and uploads its informational `.tsx` coverage report from `coverage/e2e/` as the `e2e-coverage` artifact.
-
 ## Illustrate implemented journeys
 
 Give each journey its own folder under `docs/journeys/`. Tell the story in its `README.md` and keep its screenshots in the adjacent `images/` folder. Use the application’s labels so a reader can follow along.
 
 Give each journey one Playwright test tagged `@walkthrough` and use the journey folder name in `tests/e2e/<journey>.spec.ts`. Once the page shows the state you want to illustrate, call `await captureWalkthrough(page, 'read_proposal', testInfo)`.
 
-Use stable filenames and add a matching inline Markdown image for every capture, such as `![Charlie reads the public proposal](images/read_proposal.png)`. Run `pnpm docs:screenshots` to check that the captures and image references match before writing the PNGs. Remove any unused screenshots the generator reports. Commit the generated images with the walkthrough. Use `pnpm test:e2e` to run the E2E tests without refreshing the images.
+Use stable filenames and add a matching inline Markdown image for every capture, such as `![Charlie reads the public proposal](images/read_proposal.png)`. Use the screenshot and browser test scripts in the [human contribution guide](../../CONTRIBUTING.md#update-walkthrough-screenshots) to check that captures and image references match before writing PNGs. Remove unused screenshots the generator reports. Commit the generated images with the walkthrough.
 
 In the root README, introduce selected actions with headings that link to their use cases. Follow each heading with a short description of what the reader can do and an inline screenshot reused from the journey. Describe the screen in the alt text. Link to the full walkthrough after the screenshots and keep named people in the walkthrough.

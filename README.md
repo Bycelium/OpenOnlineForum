@@ -1,78 +1,96 @@
 # Open Online Forums
 
-Have an idea for a talk? Share it with other researchers before anyone sets a conference date. Anyone can start a permanent forum on a research topic. Authors publish proposals directly for anyone to read.
+We want to make scientific fields more dynamic by making it easier for researchers to get together without bureaucracy or gatekeeping.
 
-The local demo covers forums, talk proposals, public links, and email updates. For future online editions, participants could indicate their interests and availability. Organizers would publish time slots, and authors would choose when to present.
+## The limitations of scientific conferences
 
-## [Browse](docs/use_cases/browse_forums.md) and [create forums](docs/use_cases/create_forum.md)
+- **They are slow.** Months can pass between proposing a talk and presenting it, while research changes in the meantime.
+- **They are infrequent.** Many follow an annual cycle, so a new topic may wait for the next edition.
+- **They involve considerable bureaucracy.** Before inviting proposals, organizers often have to secure a venue, set dates, and assemble a programme committee.
+- **They introduce gatekeeping.** Programme committees choose which proposals fit into a limited number of talk slots.
+- **New topics may have no conference of their own.** It can be hard to find out who else is working on the same questions.
 
-Find a forum about your research topic or start one.
+[Conference timelines and talk selection](docs/conference_timelines.md)
+
+## What Open Online Forums would enable
+
+Scientific communities should be able to form and meet as often as their activity warrants, with as little organizational work as possible.
+
+- **Researchers can discuss new work sooner.** Proposals are public immediately, and a talk can take place as soon as the speaker and interested participants find a time that works.
+- **Communities can meet as often as they need to.** The forum stays open whether people meet twice a month or twice a year.
+- **Communities can organize themselves.** Members propose talks, a member volunteers to organize each edition and offers time slots based on the group’s availability, and speakers choose when to present.
+- **Anyone can present without a selection committee.** If more people want to present, we can open more virtual rooms and run talks in parallel.
+- **A community can form around a new research question.** Anyone can start a public forum where people working on that question can find each other.
+- **For many of us, the best part of a conference is between talks.** Virtual venue software (WorkAdventure, Gather, etc.) could bring back the chance encounters we miss in webinars.
+
+## How Open Online Forums work
+
+You can join an existing forum at any time. Propose a session or follow the ones you’d like to attend. The same forum stays open from one edition to the next.
+
+[![1. Researchers find or start a forum.](docs/images/forum-steps/1-find-or-start-a-forum.svg)](#1-find-or-start-a-forum)
+ [![2. Researchers propose sessions.](docs/images/forum-steps/2-propose-sessions.svg)](#2-propose-sessions)
+ [![3. Participants express interest and availability.](docs/images/forum-steps/3-express-interest-and-availability.svg)](#3-express-interest-and-availability)
+ [![4. A volunteer organizer offers time slots for the next edition.](docs/images/forum-steps/4-organize-the-next-edition.svg)](#4-organize-the-next-edition)
+ [![5. Speakers choose when to present.](docs/images/forum-steps/5-choose-when-to-present.svg)](#5-choose-when-to-present)
+ [![6. Participants meet and discuss.](docs/images/forum-steps/6-meet-and-discuss.svg)](#6-meet-and-discuss)
+ [![7. The community returns to step 2 for new proposals between editions.](docs/images/forum-steps/7-continue-between-editions.svg)](#7-continue-between-editions)
+
+## Why ATproto?
+
+If someone builds a better tool for organizing scientific meetings, a community should be able to try it with its existing forum and the talks people have already proposed.
+
+We plan to publish as much of the public record as possible through [ATproto](https://atproto.com/guides/overview), an open, decentralized protocol.
+
+- **Researchers can publish once.** Different applications could build a programme from the same proposals and credit the authors without asking them to submit again.
+- **Researchers should own their data.** With ATproto, they can [move their account and its public records](https://atproto.com/guides/account-migration) to another provider while keeping the same account identifier.
+- **Participants keep their calendars private.** Organizers see how many people are free at each time. Email subscriptions also stay private.
+
+## Walkthrough
+
+The local demo supports finding and starting forums, proposing talks, and subscribing to updates. ATproto sign-in works for existing accounts. Offline Alice and Bob accounts share the same in-memory forums and proposals. The demo writes no ATproto records and has no availability calendar, edition scheduling, or virtual venue. Steps 3–6 are planned.
+
+For local setup and contribution checks, see [CONTRIBUTING.md](CONTRIBUTING.md). Read the [vision](docs/vision.md), [roadmap](docs/roadmap.md), and [product documentation](docs/README.md) for more about the project.
+
+### 1. [Find or start a forum](docs/use_cases/browse_forums.md)
+
+Find an existing forum with proposals or [create a forum](docs/use_cases/create_forum.md). Readers can browse proposals without proposing a session or organizing an edition.
 
 ![The forum directory lists two example forums and a Create a forum action.](docs/journeys/share_a_talk_idea_with_other_researchers/images/browse_forums.png)
 
-## [Browse sessions](docs/use_cases/browse_proposals.md)
+### 2. [Propose sessions](docs/use_cases/propose_talk.md)
 
-Scan published proposals, sort them by date, and open a talk in place.
+Browse [published sessions](docs/use_cases/browse_proposals.md) and select **Propose a session** to add a talk.
 
 ![A forum lists three talks in publication order above the Propose a session action.](docs/journeys/share_a_talk_idea_with_other_researchers/images/browse_sessions.png)
 
-## [Share a talk](docs/use_cases/share_proposal.md)
-
-Copy a public link so anyone can read the talk in its forum.
+[Share a proposal](docs/use_cases/share_proposal.md) by copying its public link from the **Share** menu.
 
 ![A public talk proposal about credit for replication shows Copy link in its Share menu.](docs/journeys/share_a_talk_idea_with_other_researchers/images/read_proposal.png)
 
-[Read the full walkthrough](docs/journeys/share_a_talk_idea_with_other_researchers/README.md)
+[Read the full talk-sharing walkthrough](docs/journeys/share_a_talk_idea_with_other_researchers/README.md)
 
-## [Subscribe to forum emails](docs/use_cases/subscribe_to_forum_emails.md)
+### 3. Express interest and availability
 
-Subscribe with an email address for updates about new proposals. The local demo records simulated messages for tooling and sends no real email.
+*Planned.* Participants could [mark which sessions interest them](docs/vision.md#planning-future-editions) and fill a [private availability calendar](docs/roadmap.md#later-ideas).
+
+### 4. Organize the next edition
+
+*Planned.* A member volunteers to [organize one edition](docs/roadmap.md#later-ideas). For each time slot the organizer sees how many interested participants are available and what share of respondents they represent. A slot could show **18 of 24 respondents available (75%)**, with **18 available, 6 unavailable, 6 unanswered** in its details. The volunteer offers [time slots](docs/vision.md#planning-future-editions) and a virtual venue link.
+
+### 5. Choose when to present
+
+*Planned.* Authors could [claim an offered slot](docs/roadmap.md#later-ideas) or say that none of the times work for them.
+
+### 6. Meet and discuss
+
+*Planned.* Participants could meet in a [virtual venue](docs/vision.md#informal-encounters-and-parallel-rooms), talk between sessions, and use parallel rooms.
+
+### 7. Continue between editions
+
+Researchers can keep [proposing sessions](#2-propose-sessions) between editions. People may [express interest](#3-express-interest-and-availability) in others’ proposals for the next edition. [Subscribe to forum email updates](docs/use_cases/subscribe_to_forum_emails.md) to hear when someone posts a proposal. The demo simulates these emails.
 
 ![The Forum updates popover shows the Email address field, Subscribe button, and Privacy information link.](docs/journeys/subscribe_to_forum_emails/images/subscribe_by_email.png)
 
 [Walk through subscribing to forum emails](docs/journeys/subscribe_to_forum_emails/README.md)
 
-See the [project vision](docs/vision.md) and [roadmap](docs/roadmap.md).
-
-## Run the demo
-
-Install Node.js 24 or newer and pnpm, then start the development server.
-
-```sh
-pnpm install
-pnpm dev
-```
-
-Open [the local demo](http://127.0.0.1:5173/).
-
-The local `pnpm dev` app at `http://127.0.0.1:5173/` and `pnpm preview` offer ATproto sign-in for existing accounts and offline demo accounts. Try an existing ATproto account or choose predefined Alice or Bob. Both account types share the same in-memory forums and proposals, and each browser profile has one active account. Sign out to switch accounts, and see the [sign-in use case](docs/use_cases/sign_in_with_atproto.md) for the full flow.
-
-The demo starts with two public forums. **Mapping the Ocean Floor** has three example talks. **Urban Bird Ecology** starts with an empty session list so you can try proposing its first talk. The server holds changes in memory and resets forums, subscriptions, and captured messages when it restarts. Links are reachable while that local server is running. To try the built app, run `pnpm build` and `pnpm preview`, then open `http://127.0.0.1:4173/`. The preview uses its own in-memory server instance.
-
-### Try email updates
-
-1. While signed out, open **Urban Bird Ecology**, select **Subscribe by email**, and subscribe with an example address such as `charlie@example.org`.
-2. In another browser profile or private window, sign in as Bob. Open **Urban Bird Ecology** and publish its first talk with **Propose a session**.
-3. In the original browser profile, request `GET /api/demo/inbox`. Open the returned `proposalPath` to read the talk and `unsubscribePath` to confirm stopping updates.
-
-The demo stores simulated message records for the browser profile that started the subscription. **Subscribe by email** is available whether you’re signed in or signed out, and the address belongs to the subscription.
-
-## Verify the application
-
-```sh
-pnpm test
-pnpm check
-pnpm build
-```
-
-Enable both Git hooks once per clone with `git config --local core.hooksPath .githooks`. Commits check fast coverage on staged files. Pushes check the frozen lockfile, build, fast coverage, and browser tests on each commit tip. See [local checks](docs/agents/README.md#implement-and-verify) for prerequisites.
-
-`pnpm test` runs all fast tests. Use `pnpm test:journeys` to run the successful path for each documented journey. These journey tests call use cases directly with a fresh in-memory repository and run without a browser, server, or network connection. Focused tests in `tests/use_cases/` use `given…()`, `when…()`, and `then…()` calls to cover additional rules, edge cases, and failures.
-
-Run `pnpm test:coverage` to check 100% line, branch, and function coverage for every `.ts` file under `src/`, including adapters. The gate includes files that are not imported by the test suite. Journey and use-case tests exercise in-memory adapters through product behavior.
-
-Install Playwright’s Chromium once with `pnpm exec playwright install chromium`, then use `pnpm test:e2e` for end-to-end (E2E) tests. They start the demo on port 5174 with isolated in-memory state and exercise accounts, public proposal links, subscriptions, and proposal emails through API requests and the UI. Run `pnpm test:e2e:coverage` to generate an informational coverage report for `.tsx` files at `coverage/e2e/index.html`. This report has no coverage threshold.
-
-Run `pnpm docs:screenshots` to refresh the journey images.
-
-The [product documentation](docs/README.md) includes journeys, use cases, domain rules, and templates. The earlier prototype is documented in the [historical walkthrough](https://github.com/Bycelium/OpenOnlineForum/blob/885cd69/README.md).
+The earlier planner prototype is documented in the [historical walkthrough](https://github.com/Bycelium/OpenOnlineForum/blob/885cd69/README.md).

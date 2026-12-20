@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="116" viewBox="0 0 100 116" role="img" aria-labelledby="title">
+  <title id="title">Step 7. The community returns to step 2 for new proposals between editions</title>
+  <rect x="1" y="1" width="98" height="114" rx="10" fill="#F9EEE8" stroke="#934B34" stroke-width="1.5"/>
+  <circle cx="50" cy="25" r="13" fill="#934B34"/>
+  <path d="M35 19v4a6 6 0 0 1-6 6h-4m4-4-4 4 4 4" fill="none" stroke="#934B34" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"/>
+  <g font-family="Arial, 'Liberation Sans', Helvetica, sans-serif" text-anchor="middle">
+    <text x="50" y="31" fill="#FFFFFF" font-size="17" font-weight="700">7</text>
+    <g aria-hidden="true">
+      <circle cx="15" cy="29" r="8" fill="#21456C"/>
+      <text x="15" y="33" fill="#FFFFFF" font-size="11" font-weight="700">2</text>
+    </g>
+    <text fill="#162D44" font-size="14" font-weight="700">
+      <tspan x="50" y="58">Community</tspan>
+    </text>
+    <text fill="#162D44" font-size="13">
+      <tspan x="50" y="76">Continue</tspan>
+      <tspan x="50" y="90">between</tspan>
+      <tspan x="50" y="104">editions</tspan>
+    </text>
+  </g>
+</svg>

@@ -12,6 +12,10 @@ Our direction is to use ATproto for as much of the public record as possible. Au
 
 Open Online Forums will store public forum records in its own ATproto repository and credit each creator. It will enforce unique forum names and permanent public URLs. If a creator leaves, the forum’s name, founding description, and URL remain intact, and creating a forum grants no organizer privileges.
 
+## Informal encounters and parallel rooms
+
+Virtual spaces such as WorkAdventure and Gather could support the informal conversations people have between talks, such as joining a chat after hearing an interesting question. They can host parallel sessions and grow as needed, so physical room limits do not require filtering who gets to present. The local demo has no virtual venue.
+
 ## Planning future editions
 
 For a future edition, participants could mark which talks they want to attend and when they are available. Each person keeps one private availability calendar across forums, possibly in a personal ATproto Space. For people interested in at least one session, organizers see how many are available in each slot and what percentage of respondents that represents. They can use these aggregate counts to choose which time slots to publish, then authors choose a time for their own talks from those slots. Each interested person counts once, and individual availability stays private. As proposals and interests change, each edition can build on the last.

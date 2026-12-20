@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="116" viewBox="0 0 100 116" role="img" aria-labelledby="title">
+  <title id="title">Step 4. A volunteer organizer plans the next edition</title>
+  <rect x="1" y="1" width="98" height="114" rx="10" fill="#FFF2D8" stroke="#9A671D" stroke-width="1.5"/>
+  <circle cx="50" cy="25" r="13" fill="#9A671D"/>
+  <path d="M80 25h11m-4-4 4 4-4 4" fill="none" stroke="#9A671D" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"/>
+  <g font-family="Arial, 'Liberation Sans', Helvetica, sans-serif" text-anchor="middle">
+    <text x="50" y="31" fill="#FFFFFF" font-size="17" font-weight="700">4</text>
+    <text fill="#162D44" font-size="14" font-weight="700">
+      <tspan x="50" y="53">Volunteer</tspan>
+      <tspan x="50" y="68">organizer</tspan>
+    </text>
+    <text fill="#162D44" font-size="13">
+      <tspan x="50" y="87">Plan the next</tspan>
+      <tspan x="50" y="103">edition</tspan>
+    </text>
+  </g>
+</svg>

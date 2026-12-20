@@ -5,7 +5,9 @@
 - [Journeys](journeys/README.md) follow people through a complete task.
 - [Use cases](use_cases/README.md) describe actions and their outcomes in Given / When / Then scenarios.
 - [Domain](domain/README.md) defines the concepts and rules behind those actions.
-- [Agent guide](agents/README.md) covers project structure and contributor guidance.
+- [Conference timelines and talk selection](conference_timelines.md) collects data and sources on how long authors wait and how conferences assign talk slots.
+- [Contributing guide](../CONTRIBUTING.md) covers setup, local use, and checks before sharing a change.
+- [Agent guide](agents/README.md) covers project structure, product workflow, and implementation conventions.
 
 ## Templates
 
