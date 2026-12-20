@@ -3,7 +3,7 @@
 
 provider "registry.opentofu.org/terraform-provider-openstack/openstack" {
   version     = "3.6.0"
-  constraints = "~> 3.4.0"
+  constraints = "~> 3.6.0"
   hashes = [
     "h1:/DbDIhmil52oFuljbWzoXoe5oKzIsSyRBmQQeRvj1vo=",
     "h1:AkuIM8XupgtbwbRtnZp0yo42dCpwW0mfnFyMSrywBSQ=",
@@ -19,8 +19,10 @@ provider "registry.opentofu.org/terraform-provider-openstack/openstack" {
     "h1:e6XkGFXNSOf8wuGgwo1yunXoLSwR0c98sG0neo/8R2U=",
     "h1:g1w8okTWW0868xPZ7GDVDJEjAMYDirsHrFi1RhZBoi4=",
     "zh:180e197d4109e6a30a958b384f622d726121dd22605500f21056b3a1001c41ae",
+    "zh:1c3e89cf19118fc07d7b04257251fc9897e722c16e0a0df7b07fcd261f8c12e7",
     "zh:2ed747f7970177df40519fc5fdcac0ef4c78835ee5c4e9366ca6270f7786de7f",
     "zh:31eb3dbacc001274d6e83bb4a28759cee0ff44391b804a3b0b994e8856eff32d",
+    "zh:3dac03edaaa6a6ad3a14cd22886be8e50239f09150e8c75a3a0d79116579a725",
     "zh:4a4070523f21a16e65da85c9eb556985622a82ab59f545d71d2f1b4ba5b7bf5e",
     "zh:4e1f7b80eb50797a2b7adf5de72c785557b4b0be6b1d1c7f3cf50edf1d1d173a",
     "zh:5e764c5029e720e7ee15455698a8c7a785cd36b0d20e758574f8f0215814edb1",
