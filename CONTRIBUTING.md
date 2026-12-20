@@ -59,7 +59,7 @@ The inbox endpoint is for local tooling and walkthroughs. Its simulated messages
 
 ## Build the hosted pilot
 
-Run `pnpm build` to type-check and build the hosted browser client into `dist/`. After configuring the hosted server, run `pnpm start` to serve it. The hosted pilot uses ATproto sign-in and persistent public records. See the [deployment guide](deploy/README.md) for configuration and release checks.
+Run `pnpm build` to type-check and build the hosted browser client into `dist/`. After configuring the hosted server, run `pnpm start` to serve it. The hosted pilot uses ATproto sign-in and persistent public records. See the [deployment guide](infra/README.md) for infrastructure setup and release operations.
 
 ## Make a change
 
@@ -105,4 +105,4 @@ git config --local core.hooksPath .githooks
 
 The pre-commit hook runs `pnpm test:coverage` against staged files and blocks a commit if it fails. The pre-push hook validates the frozen lockfile offline, then runs `pnpm build`, `pnpm test:coverage`, `pnpm test:integration:http`, and `pnpm test:ui:coverage` against each pushed commit tip. It blocks a push if a check fails. Both hooks need installed application dependencies and can enter the Nix dev shell when Node.js or pnpm is unavailable. The pre-push hook also needs Playwright Chromium.
 
-GitHub Actions runs three independent checks on pull requests and pushes to `main`. The Application check builds the hosted client, the demo client, and the Docker image, and runs the fast tests with coverage. HTTP and UI runs the HTTP integration and UI coverage suites. ATproto runs the persistence integration and browser end-to-end suites against the local PDS.
+GitHub Actions runs four independent checks on pull requests and pushes to `main`. The Application check builds the hosted client, the demo client, and the Docker image, and runs the fast tests with coverage. HTTP and UI runs the HTTP integration and UI coverage suites. ATproto runs the persistence integration and browser end-to-end suites against the local PDS. Infrastructure checks the infrastructure configuration, deployment scripts, Compose configuration, and Git history for secrets.

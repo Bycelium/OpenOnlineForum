@@ -51,7 +51,7 @@ The local demo supports finding and starting forums, proposing talks, and subscr
 
 For local setup and contribution checks, see [CONTRIBUTING.md](CONTRIBUTING.md). Read the [vision](docs/vision.md), [roadmap](docs/roadmap.md), and [product documentation](docs/README.md) for more about the project.
 
-The hosted pilot uses the same forum and proposal pages with ATproto sign-in. Any verified ATproto account can create forums and publish talks. Run `pnpm build` to generate the hosted client in `dist/`, or `pnpm preview` to build and open the local demo. See the [hosted pilot deployment guide](deploy/README.md).
+The hosted pilot uses the same forum and proposal pages with ATproto sign-in. Any verified ATproto account can create forums and publish talks. Run `pnpm build` to generate the hosted client in `dist/`, or `pnpm preview` to build and open the local demo. See the [hosted pilot deployment guide](infra/README.md).
 
 ### 1. [Find or start a forum](docs/use_cases/browse_forums.md)
 

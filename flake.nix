@@ -17,6 +17,21 @@
           default = pkgs.mkShell {
             packages = [ pkgs.nodejs_24 pkgs.pnpm ];
           };
+          infra = pkgs.mkShell {
+            packages = with pkgs; [
+              actionlint
+              bash
+              coreutils
+              curl
+              git
+              gitleaks
+              jq
+              openssh
+              openssl
+              opentofu
+              shellcheck
+            ];
+          };
         });
     };
 }

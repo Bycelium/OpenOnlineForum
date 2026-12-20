@@ -4,31 +4,37 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-test:
     name: ${{ matrix.suite }}
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:
         suite: [Application, HTTP and UI, ATproto]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24'
-      - uses: pnpm/action-setup@v6
+          node-version: '24.24.0'
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: '12.9.0'
           cache: true
@@ -44,7 +50,30 @@ jobs:
         run: pnpm test:coverage
       - name: Build the hosted server image
         if: matrix.suite == 'Application'
-        run: docker build .
+        run: |
+          docker build --platform linux/amd64 --tag "hosted-ci:$GITHUB_SHA" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+      - name: Save the release image
+        id: release-archive
+        if: >-
+          matrix.suite == 'Application' &&
+          github.repository == 'Bycelium/OpenOnlineForum' &&
+          github.event.repository.visibility == 'public' &&
+          github.ref == 'refs/heads/main' && github.ref_protected &&
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          docker image save --output "$RUNNER_TEMP/hosted-image.tar" "hosted-ci:$GITHUB_SHA"
+      - name: Pass the hosted image to the publishing job
+        if: steps.release-archive.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hosted-image
+          path: ${{ runner.temp }}/hosted-image.tar
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
       - name: Check the HTTP API
         if: matrix.suite == 'HTTP and UI'
         run: pnpm test:integration:http
@@ -59,7 +88,7 @@ jobs:
         run: pnpm test:ui:coverage
       - name: Upload UI coverage report
         if: matrix.suite == 'HTTP and UI'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-coverage
           path: coverage/ui/
@@ -67,3 +96,89 @@ jobs:
       - name: Run both walkthroughs against a local PDS
         if: matrix.suite == 'ATproto'
         run: pnpm test:e2e
+
+  infrastructure:
+    name: Infrastructure
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan Git history for secrets with redacted output
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --output "$archive" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          printf '%s  %s\n' 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb "$archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact=100 --log-opts=--all
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: '1.13.11'
+          tofu_wrapper: false
+      - name: Check OpenTofu configuration and run mock tests
+        run: |
+          tofu -chdir=infra fmt -check -recursive
+          tofu -chdir=infra init -backend=false -lockfile=readonly -input=false
+          tofu -chdir=infra validate
+          tofu -chdir=infra test
+      - name: Lint and test deployment scripts
+        run: |
+          shellcheck infra/*.sh
+          bash infra/test-deploy.sh
+      - name: Validate production Compose with example settings
+        env:
+          APP_IMAGE: ghcr.io/bycelium/openonlineforum@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          SITE_HOST: forum.example.org
+          PDS_URL: https://pds.example.org
+          PDS_DID: did:web:forum.example.org
+          PDS_APP_PASSWORD_SOURCE: ${{ runner.temp }}/pds-app-password
+          LEXICON_NAMESPACE: org.openonlineforums
+        run: docker compose --project-name open-online-forums --project-directory infra --file infra/compose.yaml config --quiet
+
+  publish-image:
+    name: Publish hosted image
+    needs: [build-and-test, infrastructure]
+    if: >-
+      github.repository == 'Bycelium/OpenOnlineForum' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hosted-image
+          path: ${{ runner.temp }}
+      - name: Install Cosign
+        run: |
+          binary="$RUNNER_TEMP/cosign"
+          curl --fail --silent --show-error --location --retry 3 --output "$binary" \
+            https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-linux-amd64
+          printf '%s  %s\n' 51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe "$binary" | sha256sum --check
+          chmod +x "$binary"
+      - name: Push and sign the image digest
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          curl --fail --silent --show-error --max-time 30 --retry 3 https://api.github.com/repos/Bycelium/OpenOnlineForum |
+            jq --exit-status '.visibility == "public"' > /dev/null
+          repo=ghcr.io/bycelium/openonlineforum
+          release_image="$repo:sha-$GITHUB_SHA"
+          docker image load --input "$RUNNER_TEMP/hosted-image.tar"
+          docker image tag "hosted-ci:$GITHUB_SHA" "$release_image"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          unset GHCR_TOKEN
+          docker image push "$release_image"
+          published=$(docker image inspect "$release_image" --format '{{json .RepoDigests}}' |
+            jq --exit-status --raw-output --arg prefix "$repo@" 'map(select(startswith($prefix))) | if length == 1 then .[0] else error("Expected one pushed digest") end')
+          [[ "${published#"$repo@"}" =~ ^sha256:[0-9a-f]{64}$ ]]
+          "$RUNNER_TEMP/cosign" sign --yes "$published"

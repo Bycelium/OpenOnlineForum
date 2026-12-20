@@ -10,7 +10,7 @@
 ## First hosted pilot
 
 - Reuse the public forum, talk publication, and sharing pages from the local demo. Readers can open public links while signed out. People can [sign in with an existing ATproto account](use_cases/sign_in_with_atproto.md#sign-in-on-the-hosted-pilot). Any verified ATproto account can create forums and publish talks.
-- Plan to deploy on OVHcloud Public Cloud d2-2 in France at `openonlineforums.org`, with an Open Online Forums ATproto account and persistent storage for public forums and talks. [Hosted pilot deployment guide](../deploy/README.md)
+- The planned deployment uses OVHcloud Public Cloud d2-2 in France at `openonlineforums.org`, with an Open Online Forums ATproto account and persistent storage for public forums and talks. Infrastructure supports automatic releases after checks pass. The site is not yet live. [Hosted pilot deployment guide](../infra/README.md)
 - The pilot leaves forum email subscriptions for a later release. The Alice and Bob demo accounts and simulated newsletter workflow remain available in the local demo.
 
 ## Candidate journeys
@@ -22,8 +22,6 @@
 Adding a way to mark interest from an email comes after **Bookmark a session**.
 
 ## Later ideas
-
-- Move deployment configuration to an infrastructure repository and automate releases.
 
 - [Send forum digests](use_cases/send_forum_digest.md). Each forum with new session proposals sends its own summary, at most once a day per address. The schedule is still open. Unsubscribing affects only that forum. See the [planned order of updates](domain/forum_digest.md#rules).
 - **Deliver forum updates to mailboxes.** Open Online Forums manages subscriptions, opt-outs, and digest history. An email provider delivers each prepared message and reports bounces and complaints.

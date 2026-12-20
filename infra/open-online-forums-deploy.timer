@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for an Open Online Forums release every five minutes
+
+[Timer]
+OnCalendar=*-*-* *:00/5:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
