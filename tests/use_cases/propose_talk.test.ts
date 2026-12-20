@@ -11,17 +11,17 @@ import { alice, bob, forumPublicationFixture, methodsTalk } from '../support/for
 import { openProposalLink } from '../support/public_links.ts'
 
 function givenAnEmptySite() {
-  const { repository, newsletter, announcements, givenForum } = forumPublicationFixture()
+  const { persistence, newsletter, announcements, givenForum } = forumPublicationFixture()
 
   return {
     givenForum,
     whenPublishingTalk(author: Account | null, forumId: string, input: ProposeTalkInput) {
-      return proposeTalk(repository, newsletter, author, forumId, input)
+      return proposeTalk(persistence, newsletter, author, forumId, input)
     },
     whenPublishingTalksConcurrently(forum: Forum, first: ProposeTalkInput, second: ProposeTalkInput) {
       return Promise.all([
-        proposeTalk(repository, newsletter, alice, forum.id, first),
-        proposeTalk(repository, newsletter, bob, forum.id, second),
+        proposeTalk(persistence, newsletter, alice, forum.id, first),
+        proposeTalk(persistence, newsletter, bob, forum.id, second),
       ])
     },
     async thenTheTalksHaveSeparatePublicSlugsAndAuthors(
@@ -33,8 +33,8 @@ function givenAnEmptySite() {
       assert.notEqual(first.value.id, second.value.id)
       assert.equal(first.value.slug, 'who-gets-credit')
       assert.equal(second.value.slug, 'who-gets-credit-2')
-      assert.deepEqual((await readProposal(repository, forum.id, first.value.id))?.proposal, first.value)
-      assert.deepEqual((await readProposal(repository, forum.id, second.value.id))?.proposal, second.value)
+      assert.deepEqual((await readProposal(persistence.proposalQueries, forum.id, first.value.id))?.proposal, first.value)
+      assert.deepEqual((await readProposal(persistence.proposalQueries, forum.id, second.value.id))?.proposal, second.value)
       assert.equal(first.value.abstract, firstAbstract)
       assert.equal(second.value.abstract, secondAbstract)
       assert.deepEqual(first.value.author, alice)
@@ -74,10 +74,10 @@ function givenAnEmptySite() {
       const talkPath = proposalPath(forum.slug, result.value.slug)
       assert.equal(editorPath, '/research-forum/propose')
       assert.equal(parseProposeSessionPath(editorPath), forum.slug)
-      assert.equal(await openProposalLink(repository, editorPath), null)
+      assert.equal(await openProposalLink(persistence, editorPath), null)
       assert.equal(talkPath, '/research-forum/propose-2')
       assert.equal(parseProposeSessionPath(talkPath), null)
-      assert.deepEqual(await openProposalLink(repository, talkPath), { forum, proposal: result.value })
+      assert.deepEqual(await openProposalLink(persistence, talkPath), { forum, proposal: result.value })
     },
   }
 }

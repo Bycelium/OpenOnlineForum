@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext } from '@playwright/test'
-import { demoApiRequest, test } from './api_fixtures.ts'
+import { demoApiRequest, test } from '../../support/demo_api_request.ts'
 
 const inbox = '/api/demo/inbox'
 

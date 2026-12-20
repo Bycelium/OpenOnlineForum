@@ -24,6 +24,10 @@ Cover the ordinary successful path in its journey test. Put focused tests for ad
 
 Exercise in-memory repository behavior through journey and use-case tests that verify product outcomes.
 
+Load the current authoritative aggregate through a repository port before applying command rules. Repositories enforce invariants when saving concurrent commands. Give query use cases independent read ports and response types suited to each view. Queries can read a projection or compose data from several sources. Keep them read-only and use the authoritative aggregate when a command needs to make a decision.
+
+Check HTTP status codes, response payloads, authorization, and routes in `tests/adapters/http/` using Playwright requests against the in-memory application. Keep OAuth SDK tests with fake handle resolution and provider transport in `tests/adapters/authentication/atproto/`. In `tests/adapters/persistence/atproto/`, use fast `.test.ts` tests with a fake XRPC transport for adapter behavior. Use `.integration.ts` tests for interoperability with the real PDS. Start that PDS through `tests/adapters/persistence/atproto/fixtures/`, which also owns its dependencies and serves the opt-in demo and end-to-end suite. Fast, HTTP, and UI tests and the default development and preview servers use in-memory persistence.
+
 Run the relevant test in each stage of red, green, refactor and rerun all affected journeys afterward.
 
 Group actions in verb-object folders under `use_cases/` that mirror the documented use cases. Keep action-specific styles and permission checks with their action, and import directly from the owning module. Keep repository contracts in `ports/` and their implementations in `adapters/`. Entry points supply the repository, and use cases depend on its contract.
@@ -40,7 +44,7 @@ For interaction changes, follow the [design guide](design.md) and exercise the a
 
 Give each journey its own folder under `docs/journeys/`. Tell the story in its `README.md` and keep its screenshots in the adjacent `images/` folder. Use the application’s labels so a reader can follow along.
 
-Give each journey one Playwright test tagged `@walkthrough` and use the journey folder name in `tests/e2e/<journey>.spec.ts`. Once the page shows the state you want to illustrate, call `await captureWalkthrough(page, 'read_proposal', testInfo)`.
+Author each journey walkthrough once as a Playwright test tagged `@walkthrough` and use the journey folder name in `tests/ui/<journey>.spec.ts`. Reuse that walkthrough in the end-to-end suite under `tests/e2e/` with the local PDS fixture. The UI suite and screenshot capture use in-memory persistence. Once the page shows the state you want to illustrate, call `await captureWalkthrough(page, 'read_proposal', testInfo)`.
 
 Use stable filenames and add a matching inline Markdown image for every capture, such as `![Charlie reads the public proposal](images/read_proposal.png)`. Use the screenshot and browser test scripts in the [human contribution guide](../../CONTRIBUTING.md#update-walkthrough-screenshots) to check that captures and image references match before writing PNGs. Remove unused screenshots the generator reports. Commit the generated images with the walkthrough.
 

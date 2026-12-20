@@ -1,6 +1,6 @@
 # Sign in with ATproto
 
-A visitor wants to sign in to create a forum or publish a proposal. The local app offers ATproto sign-in and two predefined demo accounts on one sign-in page. Both `pnpm dev` and the local `pnpm preview` show the same choices. Each browser profile has one active account at a time. All accounts use the same in-memory forums and proposals.
+A visitor wants to sign in to create a forum or publish a proposal. The local app offers ATproto sign-in and two predefined demo accounts on one sign-in page. The default `pnpm dev` and local `pnpm preview` modes share in-memory forums and proposals across accounts. The optional local PDS demo uses the same choices and writes public records through the Open Online Forums repository. Each browser profile has one active account at a time.
 
 ## Use the combined sign-in page
 

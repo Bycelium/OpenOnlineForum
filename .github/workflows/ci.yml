@@ -14,7 +14,11 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Build and test
+    name: ${{ matrix.suite }}
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [Application, HTTP and UI, ATproto]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -31,16 +35,30 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Build and type-check
+        if: matrix.suite == 'Application'
         run: pnpm build
       - name: Run fast tests with coverage thresholds
+        if: matrix.suite == 'Application'
         run: pnpm test:coverage
+      - name: Check the HTTP API
+        if: matrix.suite == 'HTTP and UI'
+        run: pnpm test:integration:http
+      - name: Exercise the ATproto persistence adapters
+        if: matrix.suite == 'ATproto'
+        run: pnpm test:integration:persistence
       - name: Install Playwright Chromium
+        if: matrix.suite != 'Application'
         run: pnpm exec playwright install --with-deps chromium
-      - name: Run E2E tests with UI coverage
-        run: pnpm test:e2e:coverage
-      - name: Upload E2E coverage report
+      - name: Run browser tests with in-memory persistence
+        if: matrix.suite == 'HTTP and UI'
+        run: pnpm test:ui:coverage
+      - name: Upload UI coverage report
+        if: matrix.suite == 'HTTP and UI'
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-coverage
-          path: coverage/e2e/
+          name: ui-coverage
+          path: coverage/ui/
           if-no-files-found: error
+      - name: Run both walkthroughs against a local PDS
+        if: matrix.suite == 'ATproto'
+        run: pnpm test:e2e

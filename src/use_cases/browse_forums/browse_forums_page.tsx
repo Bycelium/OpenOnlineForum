@@ -1,10 +1,10 @@
 import { forumPath } from '../../app/paths.ts'
 import { AddListRow } from '../../components/add_list_row.tsx'
 import { ForumBanner } from '../../components/forum_banner.tsx'
-import type { Forum } from '../../domain/forum.ts'
+import type { ForumView } from '../../ports/queries/forum_queries.ts'
 import './browse_forums_page.css'
 
-export function BrowseForumsPage({ forums, createForumHref }: { forums: readonly Forum[]; createForumHref: string }) {
+export function BrowseForumsPage({ forums, createForumHref }: { forums: readonly ForumView[]; createForumHref: string }) {
   return (
     <main id="main-content">
       <ForumBanner title="Forums" heading />

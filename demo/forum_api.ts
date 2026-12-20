@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Connect } from 'vite'
-import type { AtprotoAuthentication, AtprotoAuthenticationAttempt } from '../src/adapters/atproto_authentication.ts'
-import { createInMemoryForumRepository } from '../src/adapters/in_memory_forum_repository.ts'
+import type { AtprotoAuthentication, AtprotoAuthenticationAttempt } from '../src/adapters/authentication/atproto/index.ts'
+import { createInMemoryPersistence } from '../src/adapters/persistence/in_memory/index.ts'
 import { createForumPath, parseProposeSessionPath, safeSignInReturnPath, signInReturnPath } from '../src/app/paths.ts'
 import type { Account } from '../src/domain/account.ts'
+import type { Persistence } from '../src/ports/persistence.ts'
 import { browseForums } from '../src/use_cases/browse_forums/browse_forums.ts'
 import { browseProposals } from '../src/use_cases/browse_proposals/browse_proposals.ts'
 import { createForum, type CreateForumResult } from '../src/use_cases/create_forum/create_forum.ts'
@@ -13,7 +14,7 @@ import { readProposal } from '../src/use_cases/read_proposal/read_proposal.ts'
 import type { Result } from '../src/use_cases/result.ts'
 import { subscribeToForumEmails } from '../src/use_cases/subscribe_to_forum_emails/subscribe_to_forum_emails.ts'
 import { parseForumSubscriptionApiPath, parseProposalApiPath, parseProposalsApiPath } from './api_paths.ts'
-import { demoAccounts } from './demo_accounts.ts'
+import { demoAccounts, offlineDemoAccounts, type DemoAccounts } from './demo_accounts.ts'
 import { createDemoNewsletterProvider } from './demo_newsletter_provider.ts'
 import { demoUnsubscribePath } from './newsletter_paths.ts'
 import { seedDemoForums } from './seed_forums.ts'
@@ -31,6 +32,9 @@ interface ForumApiOptions {
   now?: () => Date
   origin: string
   atproto: AtprotoAuthentication
+  persistence?: Persistence
+  accounts?: DemoAccounts
+  seed?: boolean
 }
 
 interface PendingAuthentication {
@@ -39,10 +43,16 @@ interface PendingAuthentication {
   attempt?: AtprotoAuthenticationAttempt
 }
 
-export function createForumApi({ now = () => new Date(), origin, atproto }: ForumApiOptions): Connect.NextHandleFunction {
+export function createForumApi({
+  now = () => new Date(),
+  origin,
+  atproto,
+  persistence: { forums, proposals, forumQueries, proposalQueries } = createInMemoryPersistence(),
+  accounts = offlineDemoAccounts,
+  seed = true,
+}: ForumApiOptions): Connect.NextHandleFunction {
   const newsletter = createDemoNewsletterProvider()
-  const repository = createInMemoryForumRepository()
-  const setup = seedDemoForums(repository)
+  const setup = seed ? seedDemoForums(forums, proposals, accounts) : undefined
   const sessions = new Map<string, Account>()
   const host = new URL(origin).host
   const pendingAuthentication = new Map<string, PendingAuthentication>()
@@ -150,10 +160,10 @@ export function createForumApi({ now = () => new Date(), origin, atproto }: Foru
       }
       if (path === '/forums') {
         const name = params.get('name')
-        if (name !== null) return sendJson(response, 200, await repository.findForumByName(name))
+        if (name !== null) return sendJson(response, 200, await forumQueries.findForumByName(name))
         const slug = params.get('slug')
-        if (slug !== null) return sendJson(response, 200, await repository.findForumBySlug(slug))
-        return sendJson(response, 200, await browseForums(repository))
+        if (slug !== null) return sendJson(response, 200, await forumQueries.findForumBySlug(slug))
+        return sendJson(response, 200, await browseForums(forumQueries))
       }
       if (path === demoInboxApiPath) {
         return sendJson(response, 200, newsletter.inbox(readCookie(request, inboxCookie)))
@@ -165,16 +175,16 @@ export function createForumApi({ now = () => new Date(), origin, atproto }: Foru
 
       const proposal = parseProposalApiPath(path)
       if (proposal) {
-        const page = await readProposal(repository, proposal.forumId, proposal.proposalId)
+        const page = await readProposal(proposalQueries, proposal.forumId, proposal.proposalId)
         return page
           ? sendJson(response, 200, page)
           : sendJson(response, 404, { message: 'This proposal could not be opened.' })
       }
 
       if (proposalForumId) {
-        const proposals = await browseProposals(repository, proposalForumId)
-        return proposals
-          ? sendJson(response, 200, proposals)
+        const summaries = await browseProposals(proposalQueries, proposalForumId)
+        return summaries
+          ? sendJson(response, 200, summaries)
           : sendJson(response, 404, { message: 'The requested forum could not be opened.' })
       }
     }
@@ -187,8 +197,9 @@ export function createForumApi({ now = () => new Date(), origin, atproto }: Foru
       if (path === '/sign-in') {
         const input = await readJsonObject(request)
         const currentAccount = activeAccount()
-        const account = demoAccounts.find(choice => choice.id === input.account)?.account
-        if (!account) throw new RequestError(400, 'Choose a demo account.')
+        const selected = demoAccounts.find(choice => choice.id === input.account)
+        if (!selected) throw new RequestError(400, 'Choose a demo account.')
+        const account = accounts[selected.id]
         if (currentAccount && currentAccount.did !== account.did) {
           throw new RequestError(409, 'Sign out before signing in with another account.')
         }
@@ -216,7 +227,7 @@ export function createForumApi({ now = () => new Date(), origin, atproto }: Foru
         const input = await readJsonObject(request)
         const account = activeAccount()
         assertExpectedAccount(account, input)
-        return sendCreation(response, await createForum(repository, account, {
+        return sendCreation(response, await createForum(forums, account, {
           name: readString(input, 'name'),
           description: readOptionalString(input, 'description'),
         }))
@@ -225,7 +236,7 @@ export function createForumApi({ now = () => new Date(), origin, atproto }: Foru
       if (subscriptionForumId) {
         const input = await readJsonObject(request)
         const provider = newsletter.forBrowser(() => ensureInboxBrowser(request, response))
-        const result = await subscribeToForumEmails(repository, provider, subscriptionForumId, readString(input, 'email'), now)
+        const result = await subscribeToForumEmails(forums, provider, subscriptionForumId, readString(input, 'email'), now)
         return sendResult(response, result)
       }
       if (path === demoUnsubscribePath) {
@@ -245,7 +256,7 @@ export function createForumApi({ now = () => new Date(), origin, atproto }: Foru
         }
         const format = readString(input, 'format')
         if (account && format !== 'talk') throw new RequestError(400, 'The session format must be talk.')
-        const result = await proposeTalk(repository, newsletter, account, proposalForumId, fields, now)
+        const result = await proposeTalk({ forums, proposals }, newsletter, account, proposalForumId, fields, now)
         if (result.ok && result.newsletter === 'failed') {
           console.error('The newsletter service could not accept proposal %s.', result.value.id)
         }
@@ -279,8 +290,11 @@ export function createForumApi({ now = () => new Date(), origin, atproto }: Foru
 }
 
 class RequestError extends Error {
-  constructor(readonly status: number, message: string) {
+  readonly status: number
+
+  constructor(status: number, message: string) {
     super(message)
+    this.status = status
   }
 }
 

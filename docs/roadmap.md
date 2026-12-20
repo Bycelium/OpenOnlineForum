@@ -4,10 +4,13 @@
 
 - [Share a talk idea with other researchers](journeys/share_a_talk_idea_with_other_researchers/README.md)
 - [Subscribe to forum emails](journeys/subscribe_to_forum_emails/README.md). Anyone can subscribe with an email address, without an ATproto account. Signup starts immediately for the whole forum. The local demo captures a simulated email for each new proposal and sends no real email. Readers can open the exact proposal from its link and confirm unsubscribe on the page.
-- [Sign in with ATproto](use_cases/sign_in_with_atproto.md). Local development and preview offer authentication for existing ATproto accounts and offline Alice and Bob demo accounts. Both use the same in-memory forums and proposals, with one active account per browser profile. Newcomer signup and browser-session policy remain open.
+- [Sign in with ATproto](use_cases/sign_in_with_atproto.md). Local development and preview offer authentication for existing ATproto accounts and Alice and Bob demo accounts, with one active account per browser profile. The default demo keeps forums and proposals in memory. Newcomer signup and browser-session policy remain open.
+- **ATproto public records in an optional local demo.** Run `pnpm dev:pds` to use the same demo with a disposable local ATproto personal data server (PDS). Test accounts represent Open Online Forums, Alice, and Bob. The Open Online Forums repository owns the public [forum records](domain/forum.md) and [talk proposals](domain/talk.md), which credit each creator or author by DID and handle. Forum [names](domain/forum_name.md) and public [slugs](domain/slug.md) follow the same rules in both demo modes.
 
 ## Candidate journeys
 
+- **Edit or delete a talk proposal.** Decide how authors can revise or remove their own proposals and what readers see at an existing public link.
+- **Reuse a talk proposal.** Start from an editable draft prefilled from an earlier proposal. Publish it as an independent proposal linked to the original, either in another forum or as a rerun in a future edition. Each publication can reach a fresh audience and be scheduled independently. The [earlier planner prototype](#earlier-planner-prototype) illustrates reruns.
 - **Bookmark a session.** A signed-out reader selects a talk to bookmark. After signing in, they return to the same talk with their interest saved. The author counts once toward interest in their own talk.
 
 Adding a way to mark interest from an email comes after **Bookmark a session**.
@@ -20,13 +23,8 @@ Adding a way to mark interest from an email comes after **Bookmark a session**.
   - **ATproto compatibility.** Build the private 15-minute calendar and organizer totals around how participants answer for specific dates. Reuse parts of the [draft ATproto scheduling proposal](https://discourse.atmosphere.community/t/proposal-scheduling-in-the-calendar-namespace-calendar-availability-and-calendar-booking/1430) where they fit. Once the calendar works, use examples such as a participant marking one Tuesday’s slots unavailable and leaving the next Tuesday unanswered to decide whether to contribute changes to the proposal.
 - **Organize recurring editions.** One volunteer organizes each edition from ongoing proposals and publishes it with a venue link. Authors opt in by claiming a slot or indicating that none of the offered times work. Each forum can have one confirmed or live edition at a time. The edition opens automatically at its scheduled start and its schedule freezes.
 - **Meet in virtual rooms.** Future editions can include a virtual venue link that supports informal conversations between talks and parallel sessions. Add rooms as needed so physical room capacity does not limit who can present.
-- **Connect ATproto public records.** Open Online Forums will store public [forum records](domain/forum.md) in its own ATproto repository and credit each creator. It will enforce unique [forum names](domain/forum_name.md) and permanent [public addresses](domain/slug.md). Then work through the following steps in order.
-  1. Decide who owns proposal records. Authors’ repositories remain a possibility.
-  2. Decide how edits and deletions work and how proposal links stay stable.
-  3. Define Lexicons for the agreed public records.
-  4. Decide what permission to request for the first repository write, then test forum and proposal records with test accounts in an isolated [local PDS](https://github.com/bluesky-social/atproto/blob/main/packages/dev-env/README.md) alongside local DID resolution. Sign-in alone needs no PDS setup.
-  5. Add indexing and synchronization for public discovery.
-  6. Set up the Open Online Forums ATproto account, deployment, and durable storage.
+- **Explore personal storage.** Consider personal storage for bookmarks and private availability.
+- **Extend ATproto public records.** Add indexing and synchronization for public discovery, then set up the Open Online Forums ATproto account, deployment, and durable storage.
 
 ## Earlier planner prototype
 

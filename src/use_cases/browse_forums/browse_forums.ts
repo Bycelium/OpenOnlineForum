@@ -1,6 +1,5 @@
-import type { Forum } from '../../domain/forum.ts'
-import type { ForumRepository } from '../../ports/forum_repository.ts'
+import type { ForumQueries, ForumView } from '../../ports/queries/forum_queries.ts'
 
-export function browseForums(repository: ForumRepository): Promise<readonly Forum[]> {
-  return repository.listForums()
+export function browseForums(queries: ForumQueries): Promise<readonly ForumView[]> {
+  return queries.listForums()
 }

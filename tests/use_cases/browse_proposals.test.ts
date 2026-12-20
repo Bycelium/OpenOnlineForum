@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { ProposalSummary } from '../../src/ports/forum_repository.ts'
+import type { ProposalSummary } from '../../src/ports/queries/proposal_queries.ts'
 import { browseProposals } from '../../src/use_cases/browse_proposals/browse_proposals.ts'
 import { alice, forumPublicationFixture, methodsTalk } from '../support/forum_publication.ts'
 
 type ProposalList = Awaited<ReturnType<typeof browseProposals>>
 
 function givenAnEmptySite() {
-  const { repository, givenForum, givenTalk } = forumPublicationFixture()
+  const { persistence, givenForum, givenTalk } = forumPublicationFixture()
 
   return {
     givenForum,
     givenTalk,
     whenBrowsingForum(forumId: string) {
-      return browseProposals(repository, forumId)
+      return browseProposals(persistence.proposalQueries, forumId)
     },
     thenTheListShowsOnly(proposals: ProposalList, expected: readonly ProposalSummary[]) {
       assert.deepEqual(proposals, expected)

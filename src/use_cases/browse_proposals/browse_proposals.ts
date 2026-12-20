@@ -1,9 +1,8 @@
-import type { ForumRepository, ProposalSummary } from '../../ports/forum_repository.ts'
+import type { ProposalQueries, ProposalSummary } from '../../ports/queries/proposal_queries.ts'
 
-export async function browseProposals(
-  repository: ForumRepository,
+export function browseProposals(
+  queries: ProposalQueries,
   forumId: string,
 ): Promise<readonly ProposalSummary[] | null> {
-  if (!await repository.findForum(forumId)) return null
-  return repository.listProposals(forumId)
+  return queries.listProposals(forumId)
 }

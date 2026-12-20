@@ -7,7 +7,7 @@ import { forumPublicationFixture } from '../support/forum_publication.ts'
 import { openProposalLink } from '../support/public_links.ts'
 
 function givenAnEmptySite() {
-  const { repository, givenForum, givenTalk } = forumPublicationFixture()
+  const { persistence, givenForum, givenTalk } = forumPublicationFixture()
 
   return {
     givenForum,
@@ -20,7 +20,7 @@ function givenAnEmptySite() {
       const returnTo = safeSignInReturnPath(signIn.searchParams.get('returnTo'))
       assert.equal(returnTo, '/caf%C3%A9/%E7%A0%94%E7%A9%B6')
       assert.equal(parseForumPath(returnTo), null)
-      assert.deepEqual(await openProposalLink(repository, returnTo), { forum, proposal })
+      assert.deepEqual(await openProposalLink(persistence, returnTo), { forum, proposal })
     },
   }
 }

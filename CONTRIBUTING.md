@@ -4,7 +4,7 @@ Use this guide to run the local demo and check a change before sharing. The [pro
 
 ## Set up the development environment
 
-Use Node.js 24 or newer and pnpm 12.9.0, the version used in CI. If you use Nix, `nix develop` provides Node.js 24 and pnpm. Install the project dependencies once after cloning.
+Use a current Node.js 24 release and pnpm 12.9.0, the version used in CI. If you use Nix, `nix develop` provides Node.js 24 and pnpm. Install the project dependencies once after cloning.
 
 ```sh
 pnpm install
@@ -31,6 +31,23 @@ pnpm preview
 
 The preview uses its own in-memory server and shows the same sign-in choices.
 
+### Run the demo with a local PDS
+
+Run `pnpm dev:pds` to try real ATproto repository writes. Open the printed app URL and sign in as **Alice** or **Bob**. A single local PDS hosts distinct repositories for Alice, Bob, and the application account `openonlineforums.example.org`. All forum and talk record URIs use the application DID. The forum's `createdBy.did` and the talk's `author.did` credit the person who created them.
+
+The [forum Lexicon](lexicons/org/example/openonlineforums/forum.json) and [talk Lexicon](lexicons/org/example/openonlineforums/talk.json) use the provisional `org.example.openonlineforums` namespace. The [persistence adapter](src/adapters/persistence/atproto/index.ts) reads records by key and scans collections directly on the PDS.
+
+Replace `12345` with the port printed next to **Local ATproto PDS**. This public request needs no credentials. In each record, `uri` identifies the talk and `value.forum` gives the AT URI of its forum.
+
+```sh
+curl --fail --silent --show-error \
+  'http://127.0.0.1:12345/xrpc/com.atproto.repo.listRecords?repo=openonlineforums.example.org&collection=org.example.openonlineforums.talk'
+```
+
+The fixture starts a fresh PDS and local DID directory for each run. Stopping the command discards the fixture data.
+
+The PDS commands install their own pinned dependencies with `pnpm setup:pds`. They use the reference PDS's native SQLite dependency and require Node.js 24.11.1 or newer in the Node 24 release line. The package patch binds the PDS and DID directory to loopback. The server uses disposable local accounts and captures simulated email.
+
 ### Check email updates locally
 
 The demo asks you to use an example address and does not send real email.
@@ -45,7 +62,7 @@ The inbox endpoint is for local tooling and walkthroughs. Its simulated messages
 
 Start with the [product vision](docs/vision.md) and [roadmap](docs/roadmap.md), then read the relevant journey, use case, and domain rules before changing behavior. Record agreed behavior in the smallest applicable specifications. Follow red, green, refactor with the journey test and link each journey step to its use case and domain rules.
 
-The code is grouped by responsibility. `src/domain/` holds product concepts, `src/use_cases/` holds user actions, `src/ports/` defines repository contracts, and `src/adapters/` implements them. `src/app/` connects the application to its entry points. Put a journey's fast test in `tests/journeys/` and focused rule tests in `tests/use_cases/`. Put browser tests in `tests/e2e/`.
+The code is grouped by responsibility. `src/domain/` holds product concepts, `src/use_cases/` holds user actions, `src/ports/` defines repository and query contracts, and `src/adapters/` implements them. `src/app/` connects the application to its entry points. Put a journey's fast test in `tests/journeys/` and focused rule tests in `tests/use_cases/`. Author its browser walkthrough once in `tests/ui/` and reuse it under `tests/e2e/` against the local PDS.
 
 When sharing a change, describe the researcher-facing outcome and include relevant specifications, tests, and updated walkthrough screenshots for interface changes.
 
@@ -60,10 +77,15 @@ Choose the commands that cover the change. `pnpm build` includes the TypeScript 
 | All fast tests | `pnpm test` |
 | Fast tests with source coverage | `pnpm test:coverage` |
 | Build and TypeScript check | `pnpm build` |
-| Browser behavior | `pnpm test:e2e` |
-| Browser coverage report | `pnpm test:e2e:coverage` |
+| HTTP API with in-memory persistence | `pnpm test:integration:http` |
+| Browser behavior with in-memory persistence | `pnpm test:ui` |
+| Browser coverage report | `pnpm test:ui:coverage` |
+| ATproto persistence adapter against a local PDS | `pnpm test:integration:persistence` |
+| Browser journeys against a local PDS | `pnpm test:e2e` |
 
-`pnpm test:coverage` checks 100% line, branch, and function coverage for every `.ts` file under `src/`, including unimported files. Install Playwright Chromium once before browser checks with `pnpm exec playwright install chromium`. End-to-end tests use an isolated server on port 5174. Browser coverage is informational and writes a `.tsx` report to `coverage/e2e/index.html`, uploaded by CI as the `e2e-coverage` artifact.
+`pnpm test:coverage` checks 100% line, branch, and function coverage for every `.ts` file under `src/`, including unimported files. Install Playwright Chromium once before browser checks with `pnpm exec playwright install chromium`. Browser coverage is informational and writes an HTML report to `coverage/ui/index.html`. CI uploads it as the `ui-coverage` artifact.
+
+The HTTP integration suite uses Playwright requests with in-memory persistence. The persistence integration suite talks directly to the local PDS. The end-to-end suite runs both browser walkthroughs against the app with local PDS persistence and simulated email. The PDS suites start their own disposable fixture.
 
 ## Update walkthrough screenshots
 
@@ -77,6 +99,6 @@ Enable the versioned hooks once per clone.
 git config --local core.hooksPath .githooks
 ```
 
-The pre-commit hook runs `pnpm test:coverage` against staged files and blocks a commit if it fails. The pre-push hook validates the frozen lockfile offline, then runs `pnpm build`, `pnpm test:coverage`, and `pnpm test:e2e:coverage` against each pushed commit tip. It blocks a push if a check fails. Both hooks need installed dependencies and can enter the Nix dev shell when Node.js or pnpm is unavailable. The pre-push hook also needs Playwright Chromium.
+The pre-commit hook runs `pnpm test:coverage` against staged files and blocks a commit if it fails. The pre-push hook validates the frozen lockfile offline, then runs `pnpm build`, `pnpm test:coverage`, `pnpm test:integration:http`, and `pnpm test:ui:coverage` against each pushed commit tip. It blocks a push if a check fails. Both hooks need installed application dependencies and can enter the Nix dev shell when Node.js or pnpm is unavailable. The pre-push hook also needs Playwright Chromium.
 
-GitHub Actions runs the build, fast tests with coverage, and browser coverage tests on pull requests and pushes to `main`.
+GitHub Actions runs three independent checks on pull requests and pushes to `main`. The Application check builds and runs the fast tests with coverage. HTTP and UI runs the HTTP integration and UI coverage suites. ATproto runs the persistence integration and browser end-to-end suites against the local PDS.

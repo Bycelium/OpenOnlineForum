@@ -9,34 +9,34 @@ import { alice, forumPublicationFixture } from '../support/forum_publication.ts'
 import { openProposalLink } from '../support/public_links.ts'
 
 test('Alice publishes a dated talk proposal that Charlie can read while signed out', async () => {
-  const { repository, newsletter, givenForum, givenTalk } = forumPublicationFixture()
+  const { persistence, newsletter, givenForum, givenTalk } = forumPublicationFixture()
   const publishedAt = '2026-12-19T09:00:00.000Z'
   const abstract = `Replication work can take months. Who gets credit when a team checks a published result?
 
 I’ll compare how journals and funders recognize replication work and suggest a way to credit the people who do it.`
 
-  assert.deepEqual(await browseForums(repository), [])
+  assert.deepEqual(await browseForums(persistence.forumQueries), [])
   const birds = await givenForum({ name: 'Urban Bird Ecology' })
   const seafloor = await givenForum({ name: 'Mapping the Ocean Floor' })
   const sonarTalk = await givenTalk(seafloor, {
     title: 'What a sonar pass can miss',
     abstract: 'I’ll show how narrow gaps between survey lines can hide small features on the seafloor.',
   })
-  assert.deepEqual(await browseForums(repository), [seafloor, birds])
-  assert.deepEqual((await browseProposals(repository, seafloor.id))?.map(proposal => proposal.id), [sonarTalk.id])
+  assert.deepEqual(await browseForums(persistence.forumQueries), [seafloor, birds])
+  assert.deepEqual((await browseProposals(persistence.proposalQueries, seafloor.id))?.map(proposal => proposal.id), [sonarTalk.id])
 
-  const creation = await createForum(repository, alice, {
+  const creation = await createForum(persistence.forums, alice, {
     name: 'Rethink Scientific Incentives',
     description: 'A place to discuss how incentives shape scientific research.',
   })
   assert.ok(creation.ok)
   const forum = creation.value
   assert.equal(forum.slug, 'rethink-scientific-incentives')
-  assert.deepEqual(await browseForums(repository), [seafloor, forum, birds])
-  assert.deepEqual(await browseProposals(repository, forum.id), [])
+  assert.deepEqual(await browseForums(persistence.forumQueries), [seafloor, forum, birds])
+  assert.deepEqual(await browseProposals(persistence.proposalQueries, forum.id), [])
 
   const author = { ...alice }
-  const publication = await proposeTalk(repository, newsletter, author, forum.id, {
+  const publication = await proposeTalk(persistence, newsletter, author, forum.id, {
     title: 'Who gets credit for replication?',
     abstract,
   }, () => new Date(publishedAt))
@@ -45,7 +45,7 @@ I’ll compare how journals and funders recognize replication work and suggest a
 
   const sharedLink = proposalPath(forum.slug, publication.value.slug)
   assert.equal(sharedLink, '/rethink-scientific-incentives/who-gets-credit-for-replication')
-  const reading = await openProposalLink(repository, sharedLink)
+  const reading = await openProposalLink(persistence, sharedLink)
   assert.deepEqual(reading, {
     forum,
     proposal: {

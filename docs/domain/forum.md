@@ -12,6 +12,7 @@ A forum is an entity. Creation assigns its stable internal ID and its permanent 
 - Forums and published proposals are public. Visitors can open them while signed out.
 - The public forum address uses its saved slug as the first path segment.
 - Any signed-in person can create a forum. Creating it grants no organizer authority.
+- Open Online Forums owns the ATproto forum record. The record credits the [creator’s account](account.md) with its DID and the handle used at creation. The forum keeps its name, founding description, and address if the creator leaves.
 
 ## Example
 
@@ -24,6 +25,7 @@ Alice creates **Rethink Scientific Incentives** with a founding description that
 - [Propose a talk](../use_cases/propose_talk.md)
 - [Browse proposals](../use_cases/browse_proposals.md)
 - [Forum name](forum_name.md)
+- [Account](account.md)
 - [Session](session.md)
 - [Slug](slug.md)
 - [Forum subscription](forum_subscription.md)

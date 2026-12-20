@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ToggleEv
 import type { ParticipantApi } from '../../app/participant_app.tsx'
 import { emailPrivacyPath } from '../../app/paths.ts'
 import { ForumBanner } from '../../components/forum_banner.tsx'
-import type { Forum } from '../../domain/forum.ts'
+import type { ForumView } from '../../ports/queries/forum_queries.ts'
 import './subscribe_to_forum_emails.css'
 
 function positionPopover(panel: HTMLDivElement, trigger: HTMLButtonElement) {
@@ -31,7 +31,7 @@ function positionPopover(panel: HTMLDivElement, trigger: HTMLButtonElement) {
 }
 
 export function SubscribeToForumEmails({ forum, subscribe, signupNotice }: {
-  forum: Forum
+  forum: ForumView
   subscribe: ParticipantApi['subscribeToForum']
   signupNotice?: string
 }) {

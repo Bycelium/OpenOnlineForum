@@ -7,7 +7,7 @@ import {
   type Fetch,
   type NodeSavedState,
 } from '@atproto/oauth-client-node'
-import type { Account } from '../domain/account.ts'
+import type { Account } from '../../../domain/account.ts'
 
 export interface AtprotoAuthentication {
   begin(handle: string): Promise<AtprotoAuthenticationAttempt>

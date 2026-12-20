@@ -56,19 +56,19 @@ test('a provider failure is reported so the reader can retry signup', async () =
 type Signup = Awaited<ReturnType<typeof subscribeToForumEmails>>
 
 async function givenForumOpenForSubscriptions() {
-  const { repository, newsletter, signups, givenForum } = forumPublicationFixture()
+  const { persistence, newsletter, signups, givenForum } = forumPublicationFixture()
   const forum = await givenForum({ name: 'Rethink Scientific Incentives' })
   return {
     forum,
     whenSubscribing(address: string, forumId = forum.id, submittedAt?: string) {
-      return subscribeToForumEmails(repository, newsletter, forumId, address,
+      return subscribeToForumEmails(persistence.forums, newsletter, forumId, address,
         submittedAt === undefined ? undefined : () => new Date(submittedAt))
     },
     whenSignupFails() {
       const unavailableNewsletter = {
         async subscribe() { throw new Error('Newsletter service unavailable') },
       }
-      return subscribeToForumEmails(repository, unavailableNewsletter, forum.id, 'charlie@example.org')
+      return subscribeToForumEmails(persistence.forums, unavailableNewsletter, forum.id, 'charlie@example.org')
     },
     thenSignupSucceeds(result: Signup) {
       assert.deepEqual(result, { ok: true, value: null })

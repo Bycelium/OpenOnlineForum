@@ -2,7 +2,8 @@ import { proposalPath } from '../../app/paths.ts'
 import type { Account } from '../../domain/account.ts'
 import type { Talk } from '../../domain/talk.ts'
 import type { ForumNewsletter } from '../../ports/forum_newsletter.ts'
-import type { ForumRepository } from '../../ports/forum_repository.ts'
+import type { ForumRepository } from '../../ports/repositories/forum_repository.ts'
+import type { ProposalRepository } from '../../ports/repositories/proposal_repository.ts'
 import type { Result } from '../result.ts'
 
 export const maxProposalTitleLength = 160
@@ -18,7 +19,7 @@ type ProposeTalkResult =
   | { ok: true; value: Talk; newsletter: 'accepted' | 'failed' }
 
 export async function proposeTalk(
-  repository: ForumRepository,
+  { forums, proposals }: { forums: Pick<ForumRepository, 'loadForum'>; proposals: ProposalRepository },
   newsletter: Pick<ForumNewsletter, 'publishProposal'>,
   account: Account | null,
   forumId: string,
@@ -28,7 +29,7 @@ export async function proposeTalk(
   if (!account) {
     return { ok: false, error: 'sign_in_required', message: 'Sign in to publish a proposal.' }
   }
-  const forum = await repository.findForum(forumId)
+  const forum = await forums.loadForum(forumId)
   if (!forum) {
     return { ok: false, error: 'not_found', message: 'The requested forum could not be opened.' }
   }
@@ -41,7 +42,7 @@ export async function proposeTalk(
   if (!abstract || abstract.length > maxProposalAbstractLength) {
     return { ok: false, error: 'invalid_input', message: `Enter an abstract of 1 to ${maxProposalAbstractLength} characters.` }
   }
-  const proposal = await repository.addProposal({
+  const proposal = await proposals.addProposal({
     id: crypto.randomUUID(),
     forumId,
     title,

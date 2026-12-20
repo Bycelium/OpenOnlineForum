@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ForumBanner } from '../components/forum_banner.tsx'
-import type { Forum } from '../domain/forum.ts'
 import type { Account } from '../domain/account.ts'
-import type { Session } from '../domain/session.ts'
-import type { ProposalSummary } from '../ports/forum_repository.ts'
+import type { ForumView } from '../ports/queries/forum_queries.ts'
+import type { ProposalDetails, ProposalPage, ProposalSummary } from '../ports/queries/proposal_queries.ts'
 import { BrowseForumsPage } from '../use_cases/browse_forums/browse_forums_page.tsx'
 import type { CreateForumInput, CreateForumResult } from '../use_cases/create_forum/create_forum.ts'
 import { CreateForumForm } from '../use_cases/create_forum/create_forum_form.tsx'
@@ -18,13 +17,13 @@ import './participant_app.css'
 export interface ParticipantApi {
   session: () => Promise<Account | null>
   signOut: (expectedDid: string) => Promise<void>
-  forums: () => Promise<readonly Forum[]>
-  findForumByName: (name: string) => Promise<Forum | null>
+  forums: () => Promise<readonly ForumView[]>
+  findForumByName: (name: string) => Promise<ForumView | null>
   createForum: (input: CreateForumInput, expectedDid: string) => Promise<CreateForumResult>
-  forum: (forumSlug: string) => Promise<Forum | null>
-  publishProposal: (forumId: string, input: ProposeTalkInput, expectedDid: string) => Promise<Session>
+  forum: (forumSlug: string) => Promise<ForumView | null>
+  publishProposal: (forumId: string, input: ProposeTalkInput, expectedDid: string) => Promise<ProposalDetails>
   proposals: (forumId: string) => Promise<readonly ProposalSummary[]>
-  proposal: (forumId: string, proposalId: string) => Promise<{ forum: Forum; proposal: Session }>
+  proposal: (forumId: string, proposalId: string) => Promise<ProposalPage>
   subscribeToForum: (forumId: string, email: string) => Promise<void>
 }
 
@@ -148,7 +147,7 @@ function SignInRoute({ api, renderSignIn }: ParticipantAppProps) {
   )
 }
 
-async function openForum(api: ParticipantApi, slug: string): Promise<Forum> {
+async function openForum(api: ParticipantApi, slug: string): Promise<ForumView> {
   const forum = await api.forum(slug)
   if (!forum) throw new Error('This forum could not be opened.')
   return forum

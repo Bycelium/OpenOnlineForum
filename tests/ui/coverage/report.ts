@@ -28,7 +28,7 @@ export default class UiCoverage implements Reporter {
         instrumenter.instrumentSync(readFileSync(file, 'utf8'), file)
         coverageMap.addFileCoverage(instrumenter.lastFileCoverage())
       }
-      const context = report.createContext({ dir: 'coverage/e2e', coverageMap })
+      const context = report.createContext({ dir: 'coverage/ui', coverageMap })
       for (const format of ['html', 'json-summary', 'text-summary'] as const) {
         reports.create(format).execute(context)
       }

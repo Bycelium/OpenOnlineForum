@@ -1,0 +1,24 @@
+diff --git a/dist/plc.js b/dist/plc.js
+--- a/dist/plc.js
++++ b/dist/plc.js
+@@ -33,7 +33,7 @@ export class TestPlc {
+         app.use(server.app);
+         // @NOTE On a port the OS picks unless one is given: the PLC needs no other
+         // service, so the others can be configured with its URL once it listens.
+-        const httpServer = app.listen(cfg.port ?? 0);
++        const httpServer = app.listen(cfg.port ?? 0, '127.0.0.1');
+         await events.once(httpServer, 'listening');
+         const terminator = createHttpTerminator({ server: httpServer });
+         const { port } = httpServer.address();
+diff --git a/dist/reserve-port.js b/dist/reserve-port.js
+--- a/dist/reserve-port.js
++++ b/dist/reserve-port.js
+@@ -21,7 +21,7 @@ export class ReservedPort {
+     static async create(port = 0) {
+         const server = createServer((socket) => socket.destroy());
+         try {
+-            await once(server.listen(port), 'listening');
++            await once(server.listen(port, '127.0.0.1'), 'listening');
+         }
+         catch (err) {
+             await server[Symbol.asyncDispose]();

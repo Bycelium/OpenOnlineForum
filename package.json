@@ -6,18 +6,24 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "dev": "vite",
+    "dev:pds": "pnpm setup:pds && node demo/pds.ts",
+    "setup:pds": "pnpm --dir tests/adapters/persistence/atproto/fixtures install --frozen-lockfile",
     "check": "tsc --noEmit",
     "test": "node --test --test-isolation=none 'tests/**/*.test.ts'",
     "test:coverage": "node --test --test-isolation=none --experimental-test-coverage --test-coverage-include='src/**/*.ts' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --import=./tests/support/coverage.ts 'tests/**/*.test.ts'",
     "test:journeys": "node --test --test-isolation=none 'tests/journeys/*.test.ts'",
-    "test:e2e": "playwright test",
-    "test:e2e:coverage": "playwright test --config playwright.coverage.config.ts",
+    "test:integration:http": "playwright test --config playwright.http.config.ts",
+    "test:integration:persistence": "pnpm setup:pds && node --test 'tests/adapters/persistence/atproto/*.integration.ts'",
+    "test:ui": "playwright test",
+    "test:ui:coverage": "playwright test --config playwright.coverage.config.ts",
+    "test:e2e": "pnpm setup:pds && playwright test --config playwright.e2e.config.ts",
     "docs:screenshots": "playwright test --config playwright.docs.config.ts",
     "build": "pnpm check && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
     "@atproto-labs/fetch-node": "0.6.1",
+    "@atproto/lexicon": "0.7.25",
     "@atproto/oauth-client-node": "0.6.1",
     "react": "19.2.7",
     "react-dom": "19.2.7"

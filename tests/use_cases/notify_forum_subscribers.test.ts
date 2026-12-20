@@ -41,30 +41,27 @@ test('a rejected newsletter handoff leaves the saved proposal publicly available
 })
 
 async function givenForumForPublication() {
-  const { repository, newsletter, announcements, givenForum, givenTalk } = forumPublicationFixture()
+  const { persistence, newsletter, announcements, givenForum, givenTalk } = forumPublicationFixture()
   const forum = await givenForum({ name: 'Rethink Scientific Incentives' })
   return {
     forum,
     givenTalk,
     whenPublishing(publishedAt: string) {
       announcements.length = 0
-      return proposeTalk(repository, newsletter, bob, forum.id, talk, () => new Date(publishedAt))
+      return proposeTalk(persistence, newsletter, bob, forum.id, talk, () => new Date(publishedAt))
     },
     whenSavingFails() {
-      const failingRepository = {
-        ...repository,
-        async addProposal() { throw new Error('Proposal store unavailable') },
-      }
-      return proposeTalk(failingRepository, newsletter, bob, forum.id, talk)
+      const proposals = { async addProposal() { throw new Error('Proposal store unavailable') } }
+      return proposeTalk({ forums: persistence.forums, proposals }, newsletter, bob, forum.id, talk)
     },
     whenNewsletterIsUnavailable() {
       const unavailableNewsletter = {
         async publishProposal() { throw new Error('Newsletter service unavailable') },
       }
-      return proposeTalk(repository, unavailableNewsletter, bob, forum.id, talk)
+      return proposeTalk(persistence, unavailableNewsletter, bob, forum.id, talk)
     },
     async thenProposalIsPublic(proposalId: string) {
-      const page = await readProposal(repository, forum.id, proposalId)
+      const page = await readProposal(persistence.proposalQueries, forum.id, proposalId)
       assert.equal(page?.proposal.title, talk.title)
     },
     thenExactlyOneAnnouncementIsHandedOff(proposalId: string, publishedAt: string) {
@@ -82,7 +79,7 @@ async function givenForumForPublication() {
       assert.deepEqual(announcements, [])
     },
     async thenNoProposalIsPublished() {
-      assert.deepEqual(await browseProposals(repository, forum.id), [])
+      assert.deepEqual(await browseProposals(persistence.proposalQueries, forum.id), [])
     },
   }
 }

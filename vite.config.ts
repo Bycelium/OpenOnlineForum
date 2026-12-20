@@ -1,9 +1,11 @@
-import { defineConfig, type CommonServerOptions, type Connect, type HttpServer } from 'vite'
+import { defineConfig, type CommonServerOptions, type Connect, type HttpServer, type UserConfig } from 'vite'
 import { createForumApi } from './demo/forum_api.ts'
-import { createAtprotoAuthentication } from './src/adapters/atproto_authentication.ts'
+import { createAtprotoAuthentication } from './src/adapters/authentication/atproto/index.ts'
 
 const localServer = { host: '127.0.0.1', strictPort: true, cors: false } as const
-export default defineConfig(({ mode }) => {
+type ForumStorage = Pick<Parameters<typeof createForumApi>[0], 'persistence' | 'accounts' | 'seed'>
+
+export function demoViteConfig(mode: string, storage: ForumStorage = {}): UserConfig {
   const now = mode === 'walkthrough' ? () => new Date('2026-12-19T09:00:00Z') : undefined
 
   function registerForumApi(server: { middlewares: Connect.Server; httpServer: HttpServer | null }, options: CommonServerOptions) {
@@ -22,7 +24,7 @@ export default defineConfig(({ mode }) => {
         }
         const origin = `http://${host}:${address.port}` as const
         const atproto = createAtprotoAuthentication(`${origin}/api/auth/callback`)
-        api = createForumApi({ now, origin, atproto })
+        api = createForumApi({ now, origin, atproto, ...storage })
       }
       api(request, response, next)
     })
@@ -37,4 +39,6 @@ export default defineConfig(({ mode }) => {
     server: { ...localServer, port: 5173 },
     preview: { ...localServer, port: 4173 },
   }
-})
+}
+
+export default defineConfig(({ mode }) => demoViteConfig(mode))

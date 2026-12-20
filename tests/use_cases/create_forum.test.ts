@@ -7,17 +7,17 @@ import { createForum, type CreateForumInput, type CreateForumResult } from '../.
 import { alice, founder, forumPublicationFixture } from '../support/forum_publication.ts'
 
 function givenAnEmptyDirectory() {
-  const { repository, givenForum } = forumPublicationFixture()
+  const { persistence, givenForum } = forumPublicationFixture()
 
   return {
     givenForum,
     whenCreatingForum(creator: Account | null, input: CreateForumInput) {
-      return createForum(repository, creator, input)
+      return createForum(persistence.forums, creator, input)
     },
     whenCreatingForumsConcurrently(firstInput: CreateForumInput, secondInput: CreateForumInput) {
       return Promise.all([
-        createForum(repository, alice, firstInput),
-        createForum(repository, founder, secondInput),
+        createForum(persistence.forums, alice, firstInput),
+        createForum(persistence.forums, founder, secondInput),
       ])
     },
     thenCreationIsRejected(result: CreateForumResult, reason: 'invalid_input' | 'sign_in_required') {
@@ -32,13 +32,13 @@ function givenAnEmptyDirectory() {
       assert.deepEqual(result.forum, forum)
     },
     async thenTheNameResolvesTo(name: string, forum: Forum) {
-      assert.deepEqual(await repository.findForumByName(name), forum)
+      assert.deepEqual(await persistence.forumQueries.findForumByName(name), forum)
     },
     async thenOnlyTheseForumsExist(forums: Forum[]) {
-      assert.deepEqual(await browseForums(repository), forums)
+      assert.deepEqual(await browseForums(persistence.forumQueries), forums)
     },
     async thenTheDirectoryListsNames(names: string[]) {
-      assert.deepEqual((await browseForums(repository)).map(forum => forum.name).sort(), names)
+      assert.deepEqual((await browseForums(persistence.forumQueries)).map(forum => forum.name).sort(), names)
     },
     async thenOneConcurrentCreationWins(
       [first, second]: [CreateForumResult, CreateForumResult],
@@ -52,7 +52,7 @@ function givenAnEmptyDirectory() {
       assert.deepEqual(conflict.forum, winner.value)
       assert.deepEqual(winner.value.createdBy, first.ok ? alice : founder)
       assert.equal(winner.value.description, (first.ok ? firstInput : secondInput).description)
-      assert.deepEqual(await browseForums(repository), [winner.value])
+      assert.deepEqual(await browseForums(persistence.forumQueries), [winner.value])
     },
     thenTheNameIsTrimmedAndTheDescriptionIsAbsent(result: CreateForumResult, name: string) {
       assert.ok(result.ok)

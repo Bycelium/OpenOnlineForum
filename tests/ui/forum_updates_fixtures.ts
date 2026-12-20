@@ -1,7 +1,7 @@
 import { expect, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 import { createServer } from 'vite'
-import type { Forum } from '../../src/domain/forum.ts'
-import { demoApiRequest } from './api_fixtures.ts'
+import type { ForumView } from '../../src/ports/queries/forum_queries.ts'
+import { demoApiRequest } from '../support/demo_api_request.ts'
 import { closePage, test as base } from './coverage/fixtures.ts'
 
 export const forumName = 'Rethink Scientific Incentives'
@@ -15,7 +15,7 @@ export async function seedForum(request: APIRequestContext, name: string, withPr
   await expect(request.post('/api/sign-in', { data: { account: 'alice' } })).resolves.toBeOK()
   const created = await request.post('/api/forums', { data: { name, description: forumDescription } })
   expect(created.status()).toBe(201)
-  const forum: Forum = await created.json()
+  const forum: ForumView = await created.json()
   if (withProposal) {
     await expect(request.post(`/api/forums/${forum.id}/proposals`, {
       data: { format: 'talk', title: aliceTitle, abstract: aliceAbstract },

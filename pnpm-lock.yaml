@@ -11,6 +11,9 @@ importers:
       '@atproto-labs/fetch-node':
         specifier: 0.6.1
         version: 0.6.1
+      '@atproto/lexicon':
+        specifier: 0.7.25
+        version: 0.7.25
       '@atproto/oauth-client-node':
         specifier: 0.6.1
         version: 0.6.1

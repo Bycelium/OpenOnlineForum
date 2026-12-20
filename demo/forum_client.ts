@@ -1,6 +1,6 @@
 import type { ParticipantApi } from '../src/app/participant_app.tsx'
-import type { Forum } from '../src/domain/forum.ts'
 import type { Account } from '../src/domain/account.ts'
+import type { ForumView } from '../src/ports/queries/forum_queries.ts'
 import { proposalApiPath, proposalsApiPath, subscribeApiPath } from './api_paths.ts'
 import type { DemoAccountId } from './demo_accounts.ts'
 import { unsubscribePath } from './newsletter_paths.ts'
@@ -47,14 +47,14 @@ export const forumClient: ParticipantApi & { signIn: (account: DemoAccountId) =>
   async createForum(input, expectedDid) {
     const response = await sendRequest('/forums', 'POST', { ...input, expectedDid })
     if (response.status === 409) {
-      const conflict = await response.json().catch(() => null) as { forum?: Forum; message?: string } | null
+      const conflict = await response.json().catch(() => null) as { forum?: ForumView; message?: string } | null
       if (typeof conflict?.message === 'string') {
         if (conflict.forum) return { ok: false, error: 'name_taken', forum: conflict.forum, message: conflict.message }
         throw new Error(conflict.message)
       }
       throw new Error('The forum service could not complete the request. Try again.')
     }
-    return { ok: true, value: await readResponse<Forum>(response) }
+    return { ok: true, value: await readResponse<ForumView>(response) }
   },
   publishProposal: (forumId, input, expectedDid) => request(proposalsApiPath(forumId), 'POST', { ...input, format: 'talk', expectedDid }),
   proposals: forumId => request(proposalsApiPath(forumId)),

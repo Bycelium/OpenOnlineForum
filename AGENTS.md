@@ -8,5 +8,7 @@ When starting a journey, read the [vision](docs/vision.md) and [roadmap](docs/ro
 4. Follow red, green, refactor. Start with a failing test for the agreed behavior, make it pass, then simplify the implementation. Name each folder under `docs/journeys/` for the person’s goal. Put its walkthrough in `README.md`. Use the same folder name for the fast test under `tests/journeys/`, with the pattern `<goal>.test.ts`.
 5. Give every domain entry a Lifecycle section. For an entity or value object, explain how it starts and changes and define identity or value equality. For a grouping type, link to the concrete kinds that define those rules.
 6. Trace consumers through supported entry points and remove unused code together with its dedicated tests, fixtures, types, and adapters. Verify all affected journeys.
+7. Load authoritative aggregates through repository ports for commands. Give queries their own read ports and response types, and keep query operations read-only.
+8. Keep one fast test and one authored browser walkthrough per shipped journey. Use in-memory persistence for the fast, HTTP, and UI suites and for the default development and preview servers. Keep the local PDS fixture and its dependencies under `tests/adapters/persistence/atproto/fixtures/`. Share it across opt-in development, real persistence tests, and the end-to-end suite that reuses the browser walkthroughs.
 
 See the [contributor guide](docs/agents/README.md) for how to apply this workflow.

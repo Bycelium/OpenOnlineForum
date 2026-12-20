@@ -8,9 +8,9 @@ In **Rethink Scientific Incentives**, a researcher proposes [Who gets credit for
 
 ## Sharing proposals across applications
 
-Our direction is to use ATproto for as much of the public record as possible. Authors’ proposals could live in their own repositories. A university could build a searchable directory from these public records and link to the same proposal with author credit, without asking the author to submit it twice. A stable account identifier keeps authorship connected to the same account if the author’s handle or hosting service changes.
+Our direction is to use ATproto for as much of the public record as possible. A university could build a searchable directory from these public records and link to the same proposal with author credit, without asking the author to submit it twice. A stable account identifier keeps authorship connected to the same account if the author’s handle or hosting service changes.
 
-Open Online Forums will store public forum records in its own ATproto repository and credit each creator. It will enforce unique forum names and permanent public URLs. If a creator leaves, the forum’s name, founding description, and URL remain intact, and creating a forum grants no organizer privileges.
+Open Online Forums stores the first ATproto forum and talk proposal records in its own repository. Each record credits its creator or author with the account DID and the handle used at publication. Open Online Forums enforces unique forum names and permanent public URLs. If a creator leaves, the forum’s name, founding description, and URL remain intact, and creating a forum grants no organizer privileges.
 
 ## Informal encounters and parallel rooms
 
@@ -22,4 +22,4 @@ For a future edition, participants could mark which talks they want to attend an
 
 ## Demo and next steps
 
-The local demo covers forum creation, public talk proposals, and sharing. One sign-in page offers ATproto authentication for existing accounts and the offline Alice and Bob demo accounts. Both use the same local forums and proposals. Any reader can [subscribe to forum emails](journeys/subscribe_to_forum_emails/README.md) with an email address. Email subscriptions stay private and work independently of an ATproto account. Proposal emails link to the exact talk. See the [roadmap](roadmap.md) for next steps toward online editions.
+The local demo covers forum creation, public talk proposals, and sharing. One sign-in page offers ATproto authentication for existing accounts and the Alice and Bob demo accounts. The default demo keeps forums and talks in memory. An optional demo saves them to a disposable local ATproto personal data server (PDS) with test accounts for Open Online Forums, Alice, and Bob. Any reader can [subscribe to forum emails](journeys/subscribe_to_forum_emails/README.md) with an email address. Email subscriptions stay private and work independently of an ATproto account. Proposal emails link to the exact talk. See the [roadmap](roadmap.md) for next steps toward online editions.

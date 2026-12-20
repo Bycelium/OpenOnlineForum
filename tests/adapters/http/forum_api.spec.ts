@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { demoApiRequest, test } from './api_fixtures.ts'
+import { demoApiRequest, test } from '../../support/demo_api_request.ts'
 
 test('the server requires authentication and assigns the account and timestamp for published talks', async ({ request, playwright, baseURL }) => {
   const claimedAccount = { did: 'did:plc:bob', handle: 'bob.example.org' }

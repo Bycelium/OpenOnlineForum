@@ -6,7 +6,7 @@ export default defineConfig({
   grep: /(?:^| )@walkthrough(?:$| )/,
   metadata: { captureWalkthrough: true },
   outputDir: './test-results/walkthrough',
-  reporter: [['list'], ['./tests/e2e/walkthrough/publish.ts']],
+  reporter: [['list'], ['./tests/ui/walkthrough/publish.ts']],
   webServer: { ...webServer, command: `${webServer.command} --mode walkthrough` },
   use: {
     ...config.use,

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test as base } from '../api_fixtures.ts'
+import { test as base } from '../../support/demo_api_request.ts'
 
 async function collect(page: Page) {
   const info = base.info()

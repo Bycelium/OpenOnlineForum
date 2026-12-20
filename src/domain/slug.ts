@@ -9,7 +9,17 @@ export const reservedForumSlugs = new Set([
   'public',
 ])
 
-export function allocateSlug(
+type UsedSlugs = Pick<ReadonlySet<string>, 'has'>
+
+export function allocateForumSlug(name: string, usedSlugs: UsedSlugs): string {
+  return allocateSlug(name, 'forum', slug => reservedForumSlugs.has(slug) || usedSlugs.has(slug))
+}
+
+export function allocateProposalSlug(title: string, usedSlugs: UsedSlugs): string {
+  return allocateSlug(title, 'session', slug => slug === 'propose' || usedSlugs.has(slug))
+}
+
+function allocateSlug(
   text: string,
   fallback: 'forum' | 'session',
   isUnavailable: (slug: string) => boolean,

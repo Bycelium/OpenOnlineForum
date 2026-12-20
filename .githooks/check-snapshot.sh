@@ -49,7 +49,8 @@ check_snapshot() (
     fi
     pnpm test:coverage
     if [ "$check" = push ]; then
-      pnpm test:e2e:coverage
+      pnpm test:integration:http
+      pnpm test:ui:coverage
     fi
   ' check-snapshot "$check" "$repository/node_modules" "$temporary/store"
 

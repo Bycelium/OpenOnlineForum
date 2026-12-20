@@ -1,6 +1,6 @@
 import type { Forum } from '../../domain/forum.ts'
 import type { Account } from '../../domain/account.ts'
-import type { ForumRepository } from '../../ports/forum_repository.ts'
+import type { ForumRepository } from '../../ports/repositories/forum_repository.ts'
 import type { Result } from '../result.ts'
 
 export const maxForumNameLength = 160
@@ -14,7 +14,7 @@ export interface CreateForumInput {
 export type CreateForumResult = Result<Forum> | { ok: false; error: 'name_taken'; forum: Forum; message: string }
 
 export async function createForum(
-  repository: ForumRepository,
+  repository: Pick<ForumRepository, 'addForum'>,
   account: Account | null,
   input: CreateForumInput,
 ): Promise<CreateForumResult> {

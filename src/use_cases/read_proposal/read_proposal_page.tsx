@@ -1,26 +1,25 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { parseProposalPath } from '../../app/paths.ts'
 import { AddListRow } from '../../components/add_list_row.tsx'
-import type { Forum } from '../../domain/forum.ts'
-import type { Session } from '../../domain/session.ts'
-import type { ProposalSummary } from '../../ports/forum_repository.ts'
+import type { ForumView } from '../../ports/queries/forum_queries.ts'
+import type { ProposalDetails, ProposalSummary } from '../../ports/queries/proposal_queries.ts'
 import { ShareProposalLink } from '../share_proposal/share_proposal_link.tsx'
 import './read_proposal_page.css'
 
 type LinkedProposal = ProposalSummary & { href: string }
 
 interface ReadProposalPageProps {
-  forum: Forum
+  forum: ForumView
   proposals: readonly LinkedProposal[]
   initialProposalSlug?: string
-  loadProposal: (proposalId: string) => Promise<Session>
+  loadProposal: (proposalId: string) => Promise<ProposalDetails>
   proposeHref: string
   forumHref: string
   forumHeader: ReactNode
   onProposalPathChange: (pathname: string) => void
 }
 
-type ProposalDetails = { state: 'loading' | 'failed' } | { state: 'ready'; proposal: Session }
+type ProposalLoadState = { state: 'loading' | 'failed' } | { state: 'ready'; proposal: ProposalDetails }
 
 const publicationDate = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
@@ -70,7 +69,7 @@ function ExpandedProposal({ summary, loadProposal, forumHref, collapse }: {
   const post = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const openingScroll = useRef<number | null>(null)
-  const [details, setDetails] = useState<ProposalDetails>({ state: 'loading' })
+  const [details, setDetails] = useState<ProposalLoadState>({ state: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {

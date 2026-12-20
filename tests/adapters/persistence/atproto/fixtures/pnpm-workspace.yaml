@@ -1,0 +1,6 @@
+allowBuilds:
+  better-sqlite3: true
+  protobufjs: false
+  sharp: false
+patchedDependencies:
+  '@atproto/dev-env@0.10.2': patches/atproto-dev-env-loopback.patch

@@ -1,13 +1,13 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { forumPath } from '../../app/paths.ts'
-import type { Forum } from '../../domain/forum.ts'
+import type { ForumView } from '../../ports/queries/forum_queries.ts'
 import { maxForumNameLength, maxForumDescriptionLength, type CreateForumInput, type CreateForumResult } from './create_forum.ts'
 import './create_forum_form.css'
 
 type PendingAction = 'review' | 'create'
 
 export function CreateForumForm({ findForumByName, create }: {
-  findForumByName: (name: string) => Promise<Forum | null>
+  findForumByName: (name: string) => Promise<ForumView | null>
   create: (input: CreateForumInput) => Promise<CreateForumResult>
 }) {
   const titleId = useId()
@@ -20,7 +20,7 @@ export function CreateForumForm({ findForumByName, create }: {
   const restoreNameFocus = useRef(false)
   const [draft, setDraft] = useState<CreateForumInput | null>(null)
   const [pending, setPending] = useState<PendingAction | null>(null)
-  const [existingForum, setExistingForum] = useState<Forum | null>(null)
+  const [existingForum, setExistingForum] = useState<ForumView | null>(null)
   const [reviewProblem, setReviewProblem] = useState('')
   const [creationProblem, setCreationProblem] = useState('')
   const checking = pending === 'review'

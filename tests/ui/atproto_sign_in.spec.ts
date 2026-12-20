@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
-import { callbackUrl, test } from './atproto_fixtures.ts'
+import { callbackUrl } from '../support/atproto_site.ts'
+import { test } from './atproto_fixtures.ts'
 
 test.use({ viewport: { width: 390, height: 844 } })
 

@@ -1,0 +1,29 @@
+{
+  "lexicon": 1,
+  "id": "org.example.openonlineforums.talk",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A published talk proposal associated with a public forum.",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": ["slug", "forum", "title", "abstract", "author", "publishedAt", "publicationOrder"],
+        "properties": {
+          "slug": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "forum": { "type": "string", "format": "at-uri" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 480, "maxGraphemes": 160 },
+          "abstract": { "type": "string", "minLength": 1, "maxLength": 12000, "maxGraphemes": 4000 },
+          "author": { "type": "ref", "ref": "org.example.openonlineforums.forum#accountCredit" },
+          "publishedAt": { "type": "string", "format": "datetime" },
+          "publicationOrder": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "A sequence number within the forum that orders proposals with equal publication timestamps."
+          }
+        }
+      }
+    }
+  }
+}

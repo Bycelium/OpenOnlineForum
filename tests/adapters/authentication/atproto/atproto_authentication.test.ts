@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import { AtprotoHandleResolverNode, NodeOAuthClient } from '@atproto/oauth-client-node'
-import { createAtprotoAuthentication } from '../../src/adapters/atproto_authentication.ts'
+import { createAtprotoAuthentication } from '../../../../src/adapters/authentication/atproto/index.ts'
 
 const redirectUri = 'http://127.0.0.1:5173/api/auth/callback'
 const issuer = 'https://login.atproto.test'

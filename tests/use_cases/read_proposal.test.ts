@@ -7,16 +7,16 @@ import { openProposalLink } from '../support/public_links.ts'
 type ProposalReading = Awaited<ReturnType<typeof readProposal>>
 
 function givenAnEmptySite() {
-  const { repository, givenForum, givenTalk } = forumPublicationFixture()
+  const { persistence, givenForum, givenTalk } = forumPublicationFixture()
 
   return {
     givenForum,
     givenTalk,
     whenReadingByIds(forumId: string, proposalId: string) {
-      return readProposal(repository, forumId, proposalId)
+      return readProposal(persistence.proposalQueries, forumId, proposalId)
     },
     whenOpeningPublicLink(path: string) {
-      return openProposalLink(repository, path)
+      return openProposalLink(persistence, path)
     },
     thenTheReadingsHaveSeparateProposals(
       first: ProposalReading,
@@ -27,11 +27,27 @@ function givenAnEmptySite() {
       assert.equal(first?.proposal.abstract, firstAbstract)
       assert.equal(second?.proposal.abstract, secondAbstract)
     },
+    thenThePageContainsIndependentViews(reading: ProposalReading, forum: object, proposal: object) {
+      assert.ok(reading)
+      assert.deepEqual(reading, { forum, proposal })
+      assert.notStrictEqual(reading.forum, forum)
+      assert.notStrictEqual(reading.proposal, proposal)
+    },
     thenTheProposalIsUnavailable(reading: ProposalReading, path?: string) {
       assert.equal(reading, null, path)
     },
   }
 }
+
+test('the public proposal page returns independent views of the saved forum and talk', async () => {
+  const fixture = givenAnEmptySite()
+  const forum = await fixture.givenForum()
+  const proposal = await fixture.givenTalk(forum)
+
+  const reading = await fixture.whenReadingByIds(forum.id, proposal.id)
+
+  fixture.thenThePageContainsIndependentViews(reading, forum, proposal)
+})
 
 test('reading same-titled proposals by exact IDs opens their own abstracts', async () => {
   const fixture = givenAnEmptySite()

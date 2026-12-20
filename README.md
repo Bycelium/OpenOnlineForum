@@ -42,12 +42,12 @@ If someone builds a better tool for organizing scientific meetings, a community 
 We plan to publish as much of the public record as possible through [ATproto](https://atproto.com/guides/overview), an open, decentralized protocol.
 
 - **Researchers can publish once.** Different applications could build a programme from the same proposals and credit the authors without asking them to submit again.
-- **Researchers should own their data.** With ATproto, they can [move their account and its public records](https://atproto.com/guides/account-migration) to another provider while keeping the same account identifier.
+- **Researchers keep their account identity.** With ATproto, they can [move their account](https://atproto.com/guides/account-migration) to another provider while keeping the same account identifier. Open Online Forums stores the first forum and proposal records in its own repository and credits each creator or author.
 - **Participants keep their calendars private.** Organizers see how many people are free at each time. Email subscriptions also stay private.
 
 ## Walkthrough
 
-The local demo supports finding and starting forums, proposing talks, and subscribing to updates. ATproto sign-in works for existing accounts. Offline Alice and Bob accounts share the same in-memory forums and proposals. The demo writes no ATproto records and has no availability calendar, edition scheduling, or virtual venue. Steps 3–6 are planned.
+The local demo supports finding and starting forums, proposing talks, and subscribing to updates. ATproto sign-in works for existing accounts. The default demo offers offline Alice and Bob accounts and keeps forums and proposals in memory. Run `pnpm dev:pds` to try the same demo with public records stored in a disposable local ATproto personal data server. Steps 3–6 are planned.
 
 For local setup and contribution checks, see [CONTRIBUTING.md](CONTRIBUTING.md). Read the [vision](docs/vision.md), [roadmap](docs/roadmap.md), and [product documentation](docs/README.md) for more about the project.
 

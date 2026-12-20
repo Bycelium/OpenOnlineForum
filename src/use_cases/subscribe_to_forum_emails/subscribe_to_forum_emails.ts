@@ -1,16 +1,16 @@
 import { normalizeDeliveryEmail } from '../../domain/delivery_email.ts'
 import type { ForumNewsletter } from '../../ports/forum_newsletter.ts'
-import type { ForumRepository } from '../../ports/forum_repository.ts'
+import type { ForumRepository } from '../../ports/repositories/forum_repository.ts'
 import type { Result } from '../result.ts'
 
 export async function subscribeToForumEmails(
-  forums: ForumRepository,
+  forums: Pick<ForumRepository, 'loadForum'>,
   newsletter: Pick<ForumNewsletter, 'subscribe'>,
   forumId: string,
   email: string,
   now: () => Date = () => new Date(),
 ): Promise<Result<null>> {
-  const forum = await forums.findForum(forumId)
+  const forum = await forums.loadForum(forumId)
   if (!forum) {
     return { ok: false, error: 'not_found', message: 'The requested forum could not be opened.' }
   }
