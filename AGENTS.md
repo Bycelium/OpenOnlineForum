@@ -1,6 +1,6 @@
 # Agent instructions
 
-When starting a journey, read the [vision](docs/vision.md) and [roadmap](docs/roadmap.md) for product direction. Use the current journeys, use cases, and domain rules for shipped behavior. Update the roadmap as decisions change and journeys ship. Record agreed answers in place of resolved questions, link shipped journeys, and keep future ideas separate.
+When starting a journey, read the [vision](docs/vision.md) and [roadmap](docs/roadmap.md) for product direction. Keep the roadmap focused on upcoming work and open questions. Record agreed decisions in the relevant specifications, remove completed work from the roadmap, and link shipped journeys in the [journey index](docs/journeys/README.md). Use the current journeys, use cases, and domain rules to understand shipped behavior and verify it against the code and tests.
 
 1. Before changing behavior, read the relevant [journeys](docs/journeys/README.md), [use cases](docs/use_cases/README.md), and [domain rules](docs/domain/README.md). Find every journey affected by the change and reuse existing use cases that describe the same action.
 2. Clarify consequential product decisions one at a time. Work through the relevant invariants and aggregate boundaries one context at a time. Update the specifications with the agreed behavior before implementing it. Write use cases as Given / When / Then scenarios, including the complete action and its observable outcomes. Start each new product document from its corresponding template and update the relevant index and cross-links.
