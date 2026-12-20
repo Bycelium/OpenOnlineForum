@@ -1,16 +1,19 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { parseProposalApiPath, parseProposalsApiPath } from '../client/api_paths.ts'
+import { parseSessionApiPath, parseSessionsApiPath } from '../client/api_paths.ts'
 import { atprotoCallbackPath, type AtprotoAuthentication } from '../src/adapters/authentication/atproto/index.ts'
 import type { Account } from '../src/domain/account.ts'
+import { invalidEstimatedDurationMessage } from '../src/domain/estimated_duration.ts'
+import { invalidPresentationLanguageMessage, type TalkInput } from '../src/domain/talk.ts'
 import type { ForumNewsletter } from '../src/ports/forum_newsletter.ts'
 import type { Persistence } from '../src/ports/persistence.ts'
 import { browseForums } from '../src/use_cases/browse_forums/browse_forums.ts'
-import { browseProposals } from '../src/use_cases/browse_proposals/browse_proposals.ts'
+import { browseSessions } from '../src/use_cases/browse_sessions/browse_sessions.ts'
 import { createForum } from '../src/use_cases/create_forum/create_forum.ts'
-import { proposeTalk } from '../src/use_cases/propose_talk/propose_talk.ts'
-import { readProposal } from '../src/use_cases/read_proposal/read_proposal.ts'
+import { editRequiresSignIn, editTalk } from '../src/use_cases/edit_talk/edit_talk.ts'
+import { publishTalk } from '../src/use_cases/publish_talk/publish_talk.ts'
+import { readSession } from '../src/use_cases/read_session/read_session.ts'
 import { browserAuthentication } from './browser_authentication.ts'
-import { assertExpectedAccount, readJsonObject, readOptionalString, readString, RequestError, sendCreation, sendJson } from './http.ts'
+import { assertExpectedAccount, readJsonObject, readOptionalString, readString, RequestError, sendCreation, sendJson, sendResult } from './http.ts'
 
 interface ExtraRoute {
   request: IncomingMessage
@@ -26,7 +29,7 @@ export interface ForumApiOptions {
   persistence: Persistence
   now?: () => Date
   sessionNow?: () => number
-  newsletter?: Pick<ForumNewsletter, 'publishProposal'>
+  newsletter?: Pick<ForumNewsletter, 'publishSession'>
   ready?: Promise<void>
   extraRoute?: (route: ExtraRoute) => Promise<boolean>
 }
@@ -35,12 +38,24 @@ export type ForumApi = (request: IncomingMessage, response: ServerResponse, next
 
 const apiPrefix = '/api'
 const maxRequestTargetLength = 8192
-const newsletterDisabled: Pick<ForumNewsletter, 'publishProposal'> = {
-  async publishProposal() {},
+const newsletterDisabled: Pick<ForumNewsletter, 'publishSession'> = {
+  async publishSession() {},
+}
+
+function readTalkFields(input: Record<string, unknown>): TalkInput {
+  const { estimatedDurationMinutes, presentationLanguage } = input
+  if (typeof estimatedDurationMinutes !== 'number') throw new RequestError(400, invalidEstimatedDurationMessage)
+  if (typeof presentationLanguage !== 'string') throw new RequestError(400, invalidPresentationLanguageMessage)
+  return {
+    title: readString(input, 'title'),
+    abstract: readString(input, 'abstract'),
+    estimatedDurationMinutes,
+    presentationLanguage,
+  }
 }
 
 export function createForumApi({
-  origin, atproto, persistence: { forums, proposals, forumQueries, proposalQueries },
+  origin, atproto, persistence: { forums, sessions, forumQueries, sessionQueries },
   now = () => new Date(), sessionNow = Date.now, newsletter = newsletterDisabled, ready, extraRoute,
 }: ForumApiOptions): ForumApi {
   const site = new URL(origin)
@@ -51,11 +66,14 @@ export function createForumApi({
   const forRequest = browserAuthentication(atproto, secure, sessionNow)
   const readyToServe = ready?.then(() => true, () => false)
 
-  async function respond(request: IncomingMessage, response: ServerResponse, path: string, query: string) {
+  async function respond(
+    request: IncomingMessage, response: ServerResponse, path: string, query: string,
+    sessionRoute: ReturnType<typeof parseSessionApiPath>,
+  ) {
     if (readyToServe && !await readyToServe) throw new Error('Forum storage setup failed.')
     const authentication = forRequest(request, response)
     const params = new URLSearchParams(query)
-    const proposalForumId = parseProposalsApiPath(path)
+    const sessionForumId = parseSessionsApiPath(path)
 
     if (request.method === 'GET') {
       if (path === '/session') {
@@ -70,19 +88,29 @@ export function createForumApi({
         if (slug !== null) return sendJson(response, 200, await forumQueries.findForumBySlug(slug))
         return sendJson(response, 200, await browseForums(forumQueries))
       }
-      const proposal = parseProposalApiPath(path)
-      if (proposal) {
-        const page = await readProposal(proposalQueries, proposal.forumId, proposal.proposalId)
+      if (sessionRoute) {
+        const page = await readSession(sessionQueries, sessionRoute.forumId, sessionRoute.sessionId)
         return page
           ? sendJson(response, 200, page)
-          : sendJson(response, 404, { message: 'This proposal could not be opened.' })
+          : sendJson(response, 404, { message: 'This session could not be opened.' })
       }
-      if (proposalForumId) {
-        const summaries = await browseProposals(proposalQueries, proposalForumId)
+      if (sessionForumId) {
+        const summaries = await browseSessions(sessionQueries, sessionForumId)
         return summaries
           ? sendJson(response, 200, summaries)
           : sendJson(response, 404, { message: 'The requested forum could not be opened.' })
       }
+    }
+
+    if (sessionRoute && request.method === 'PATCH') {
+      const input = await readJsonObject(request)
+      const account = authentication.activeAccount()
+      if (!account) return sendResult(response, editRequiresSignIn)
+      assertExpectedAccount(account, input, 'required')
+      const expectedEditedAt = input.expectedEditedAt === null ? null : readString(input, 'expectedEditedAt')
+      const { forumId, sessionId } = sessionRoute
+      const fields = { ...readTalkFields(input), expectedEditedAt }
+      return sendResult(response, await editTalk(sessions, account, forumId, sessionId, fields, now))
     }
 
     if (request.method === 'POST') {
@@ -106,16 +134,16 @@ export function createForumApi({
           description: readOptionalString(input, 'description'),
         }))
       }
-      if (proposalForumId) {
+      if (sessionForumId) {
         const input = await readJsonObject(request)
         const account = authentication.activeAccount()
         assertExpectedAccount(account, input)
-        const fields = { title: readString(input, 'title'), abstract: readString(input, 'abstract') }
+        const fields = readTalkFields(input)
         const format = readString(input, 'format')
         if (account && format !== 'talk') throw new RequestError(400, 'The session format must be talk.')
-        const result = await proposeTalk({ forums, proposals }, newsletter, account, proposalForumId, fields, now)
+        const result = await publishTalk({ forums, sessions }, newsletter, account, sessionForumId, fields, now)
         if (result.ok && result.newsletter === 'failed') {
-          console.error('The newsletter service could not accept proposal %s.', result.value.id)
+          console.error('The newsletter service could not accept session %s.', result.value.id)
         }
         return sendCreation(response, result)
       }
@@ -132,7 +160,11 @@ export function createForumApi({
     const pathname = queryStart === -1 ? target : target.slice(0, queryStart)
     if (pathname !== apiPrefix && !pathname.startsWith(`${apiPrefix}/`)) return next()
 
-    if (request.headers.host !== site.host || (request.method === 'POST' && request.headers.origin !== site.origin)) {
+    const path = pathname.slice(apiPrefix.length)
+    const sessionRoute = parseSessionApiPath(path)
+    const method = request.method
+    const sessionEdit = sessionRoute !== null && method === 'PATCH'
+    if (request.headers.host !== site.host || ((method === 'POST' || sessionEdit) && request.headers.origin !== site.origin)) {
       request.resume()
       return sendJson(response, 403, { message: 'Open the site at its configured address and try again.' })
     }
@@ -140,13 +172,13 @@ export function createForumApi({
       request.resume()
       return sendJson(response, 414, { message: 'The request address is too long.' })
     }
-    if (request.method !== 'GET' && request.method !== 'POST') {
+    if (method !== 'GET' && (sessionRoute ? !sessionEdit : method !== 'POST')) {
       request.resume()
-      response.setHeader('Allow', 'GET, POST')
+      response.setHeader('Allow', sessionRoute ? 'GET, PATCH' : 'GET, POST')
       return sendJson(response, 405, { message: 'This request method is unavailable.' })
     }
 
-    void respond(request, response, pathname.slice(apiPrefix.length), target.slice(pathname.length)).catch(error => {
+    void respond(request, response, path, target.slice(pathname.length), sessionRoute).catch(error => {
       if (response.destroyed) return
       if (error instanceof RequestError) {
         sendJson(response, error.status, { message: error.message })

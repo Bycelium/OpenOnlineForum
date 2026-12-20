@@ -4,23 +4,29 @@
   "defs": {
     "main": {
       "type": "record",
-      "description": "A published talk proposal associated with a public forum.",
+      "description": "A talk published in a public forum.",
       "key": "any",
       "record": {
         "type": "object",
-        "required": ["slug", "forum", "title", "abstract", "author", "publishedAt", "publicationOrder"],
+        "required": [
+          "slug", "forum", "title", "abstract", "estimatedDurationMinutes", "presentationLanguage",
+          "author", "publishedAt", "publicationOrder"
+        ],
         "properties": {
           "slug": { "type": "string", "minLength": 1, "maxLength": 1024 },
           "forum": { "type": "string", "format": "at-uri" },
           "title": { "type": "string", "minLength": 1, "maxLength": 480, "maxGraphemes": 160 },
           "abstract": { "type": "string", "minLength": 1, "maxLength": 12000, "maxGraphemes": 4000 },
+          "estimatedDurationMinutes": { "type": "integer", "minimum": 1, "maximum": 90 },
+          "presentationLanguage": { "type": "string", "minLength": 1, "maxLength": 240, "maxGraphemes": 60 },
           "author": { "type": "ref", "ref": "org.example.openonlineforums.forum#accountCredit" },
           "publishedAt": { "type": "string", "format": "datetime" },
+          "editedAt": { "type": "string", "format": "datetime" },
           "publicationOrder": {
             "type": "integer",
             "minimum": 1,
             "maximum": 9007199254740991,
-            "description": "A sequence number within the forum that orders proposals with equal publication timestamps."
+            "description": "A sequence number within the forum that orders sessions with equal publication timestamps."
           }
         }
       }

@@ -1,6 +1,6 @@
 # Forum digest
 
-A forum digest is a private scheduled email with eligible updates from one subscribed [forum](forum.md). This behavior is proposed.
+A forum digest is a private scheduled email with eligible updates from one subscribed [forum](forum.md). This behavior is planned.
 
 ## Lifecycle
 
@@ -12,8 +12,8 @@ Open Online Forums holds an uncertain handoff for reconciliation and retries onl
 
 ## Rules
 
-- The first digest version includes new session proposals from the forum. As categories become available, the forum's digest lists newly announced future event dates first, private scheduling notices for bookmarked sessions second, and new session proposals last. Private scheduling notices require separate explicit opt-in.
-- Event date announcements and proposals qualify when the same [forum subscription](forum_subscription.md) is active both at the time of the update and before sending. The application uses delivery history to skip updates already included in an accepted digest for that address and forum.
+- The first digest version includes new sessions from the forum. As categories become available, the forum's digest lists newly announced future event dates first, private scheduling notices for bookmarked sessions second, and new sessions last. Private scheduling notices require separate explicit opt-in.
+- Event date announcements and sessions qualify when the same [forum subscription](forum_subscription.md) is active both at the time of the update and before sending. The application uses delivery history to skip updates already included in an accepted digest for that address and forum.
 - The footer link and the email app's one-click action both stop only the original subscription for that digest. Later signups and subscriptions to other forums remain active.
 - Open Online Forums owns the update records, eligibility, composition, deduplication, and delivery history. An external email sender delivers the prepared message and reports delivery outcomes, including bounces and complaints, back to the application.
 - Open Online Forums keeps recipient addresses, personal scheduling notices, and delivery history in its private application records. How a reader authorizes delivery of private notices from their account to an address remains open.
@@ -23,5 +23,5 @@ Open Online Forums holds an uncertain handoff for reconciliation and retries onl
 - [Send a forum digest](../use_cases/send_forum_digest.md)
 - [Forum subscription](forum_subscription.md)
 - [Subscribe to forum emails](../use_cases/subscribe_to_forum_emails.md)
-- [Unsubscribe from proposal emails](../use_cases/unsubscribe_from_proposal_emails.md)
+- [Unsubscribe from session emails](../use_cases/unsubscribe_from_session_emails.md)
 - [Subscribe to forum emails journey](../journeys/subscribe_to_forum_emails/README.md)

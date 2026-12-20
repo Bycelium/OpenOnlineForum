@@ -58,7 +58,7 @@ test('a visitor can retry ATproto sign-in on the author form', async ({ page, au
   await handle.fill('@valid.example.org')
   await signInButton.click()
   await expect(page).toHaveURL(`${origin}${returnTo}`)
-  await expect(page.getByRole('heading', { name: 'Propose a session' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Add a session' })).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Session title' })).toBeVisible()
   expect(starts.map(value => value.replace(/^@/, ''))).toEqual(['unavailable.example.org', 'valid.example.org', 'valid.example.org'])
 })
@@ -66,9 +66,9 @@ test('a visitor can retry ATproto sign-in on the author form', async ({ page, au
 test('a reader returns to the exact public talk after signing in', async ({ page, authenticationSite }) => {
   const { origin } = authenticationSite
   const talk = `${origin}/mapping-the-ocean-floor/what-a-sonar-pass-can-miss`
-  const proposalHeading = page.getByRole('heading', { name: 'What a sonar pass can miss' })
+  const sessionHeading = page.getByRole('heading', { name: 'What a sonar pass can miss' })
   await page.goto(talk)
-  await expect(proposalHeading).toBeVisible()
+  await expect(sessionHeading).toBeVisible()
   await page.getByRole('link', { name: 'Sign in' }).click()
   await expectSignInOptions(page)
 
@@ -80,7 +80,7 @@ test('a reader returns to the exact public talk after signing in', async ({ page
   await page.getByRole('textbox', { name: 'ATProto handle' }).fill('reader.example.org')
   await page.getByRole('button', { name: 'Sign in with ATProto' }).click()
   await expect(page).toHaveURL(talk)
-  await expect(proposalHeading).toBeVisible()
+  await expect(sessionHeading).toBeVisible()
   await expect(page.getByRole('button', { name: 'Profile for @verified.example.org' })).toBeVisible()
 })
 

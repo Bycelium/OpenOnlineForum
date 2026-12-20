@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AtprotoAuthentication, AtprotoAuthenticationAttempt } from '../src/adapters/authentication/atproto/index.ts'
-import { createForumPath, parseProposeSessionPath, safeSignInReturnPath, signInReturnPath } from '../src/app/paths.ts'
+import { createForumPath, parseAddSessionPath, safeSignInReturnPath, signInReturnPath } from '../src/app/paths.ts'
 import type { Account } from '../src/domain/account.ts'
 import { readCookie, readJsonObject, readOptionalString, readString, redirect, RequestError, sendJson } from './http.ts'
 
@@ -28,7 +28,7 @@ function removeExpired<T extends { expiresAt: number }>(entries: Map<string, T>,
 }
 
 function redirectSignInFailure(response: ServerResponse, destination: string) {
-  const authorForm = destination === createForumPath || parseProposeSessionPath(destination)
+  const authorForm = destination === createForumPath || parseAddSessionPath(destination)
   redirect(response, authorForm ? `${destination}?signInError=1` : `${signInReturnPath(destination)}&signInError=1`)
 }
 

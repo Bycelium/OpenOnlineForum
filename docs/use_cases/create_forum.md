@@ -1,6 +1,6 @@
 # Create a forum
 
-A signed-in person wants to start a forum for collecting proposals about a shared topic.
+A signed-in person wants to start a forum for collecting sessions about a shared topic.
 
 ## Start a forum while signed out
 
@@ -12,7 +12,7 @@ A signed-in person wants to start a forum for collecting proposals about a share
 
 - **Given** Alice is signed in and viewing the [forum directory](browse_forums.md)
 - **When** she selects **Create a forum**, enters **Rethink Scientific Incentives** in **Forum name**, and adds the founding description “A place to discuss how incentives shape scientific research.” She selects **Create forum**, reviews the permanent details in **Create this forum?**, and confirms with **Create forum**.
-- **Then** the new public forum opens at `/rethink-scientific-incentives` and shows the name and founding description. **Sessions** shows a single **Propose a session** row to [start a proposal](propose_talk.md). The forum appears in the public directory.
+- **Then** the new public forum opens at `/rethink-scientific-incentives` and shows the name and founding description. **Sessions** shows a single **Add a session** row to [add a talk](publish_talk.md). The forum appears in the public directory.
 
 ## Review details before confirming
 

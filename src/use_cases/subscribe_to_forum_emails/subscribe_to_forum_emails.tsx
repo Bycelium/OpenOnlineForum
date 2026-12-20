@@ -187,7 +187,7 @@ export function SubscribeToForumEmails({ forum, subscribe, signupNotice }: {
             </p>
             {open && !subscribed && (
               <form className="forum-subscription-form" aria-label="Subscribe by email" onSubmit={submit} noValidate>
-                <p id={detailsId}>Get one email for each new talk proposed in <strong>{forum.name}</strong>.</p>
+                <p id={detailsId}>Get one email for each new session published in <strong>{forum.name}</strong>.</p>
                 <label className="form-field">
                   Email address
                   <input

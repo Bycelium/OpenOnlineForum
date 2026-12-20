@@ -1,6 +1,8 @@
 import { expect, type Browser, type Locator, type Page, type TestInfo } from '@playwright/test'
 import type { DemoInboxMessage } from '../../../demo/demo_newsletter_provider.ts'
-import { bobAbstract, bobProposalPath, bobTitle, forumName, publishFirstProposal } from '../forum_updates_fixtures.ts'
+import {
+  bobAbstract, bobEstimatedDurationMinutes, bobPresentationLanguage, bobSessionPath, bobTitle, forumName, publishFirstSession,
+} from '../forum_updates_fixtures.ts'
 import { captureWalkthrough } from './capture.ts'
 
 export async function deliveredMessages(page: Page): Promise<DemoInboxMessage[]> {
@@ -41,7 +43,7 @@ export async function subscribeToForumEmails(
   await expect(charlie.getByText(forumName, { exact: true })).toBeVisible()
   const sessions = charlie.getByRole('region', { name: 'Sessions' })
   await expect(sessions.getByRole('listitem')).toHaveCount(1)
-  await expect(sessions.getByRole('link', { name: 'Propose a session' })).toBeVisible()
+  await expect(sessions.getByRole('link', { name: 'Add a session' })).toBeVisible()
   const sessionsTop = await documentTop(sessions)
 
   const signup = await openSubscription(charlie)
@@ -54,7 +56,7 @@ export async function subscribeToForumEmails(
   const gap = panelBox.y - triggerBox.y - triggerBox.height
   expect(gap).toBeGreaterThanOrEqual(0)
   expect(gap).toBeLessThan(24)
-  await expect(signup).toContainText(`Get one email for each new talk proposed in ${forumName}.`)
+  await expect(signup).toContainText(`Get one email for each new session published in ${forumName}.`)
   await expect(signup).toContainText('Use an example email address. This demo does not send email.')
   await expect(signup.getByText('Unsubscribe anytime.', { exact: true })).toBeVisible()
   await expect(signup.getByRole('link', { name: 'Privacy information' })).toBeVisible()
@@ -70,18 +72,21 @@ export async function subscribeToForumEmails(
   await expect(panel.getByRole('link', { name: 'Demo inbox' })).toHaveCount(0)
   await captureWalkthrough(charlie, 'subscription_saved', testInfo)
 
-  await publishFirstProposal(browser, emptyForumLink)
+  await publishFirstSession(browser, emptyForumLink)
 
   const messages = await deliveredMessages(charlie)
   expect(messages).toHaveLength(1)
   const message = messages[0]
-  expect(message).toMatchObject({ forumName, proposalTitle: bobTitle, authorHandle: 'bob.example.org', proposalPath: bobProposalPath })
+  expect(message).toMatchObject({ forumName, sessionTitle: bobTitle, authorHandle: 'bob.example.org', sessionPath: bobSessionPath })
 
-  await charlie.goto(new URL(message.proposalPath, emptyForumLink).href)
-  await expect(charlie).toHaveURL(new URL(bobProposalPath, emptyForumLink).href)
-  await expect(charlie.getByRole('article', { name: bobTitle })).toContainText(bobAbstract)
+  await charlie.goto(new URL(message.sessionPath, emptyForumLink).href)
+  await expect(charlie).toHaveURL(new URL(bobSessionPath, emptyForumLink).href)
+  const session = charlie.getByRole('article', { name: bobTitle })
+  await expect(session).toContainText(bobAbstract)
+  await expect(session.getByText(`${bobEstimatedDurationMinutes} minutes`, { exact: true })).toBeVisible()
+  await expect(session.getByText(bobPresentationLanguage, { exact: true })).toBeVisible()
   await expect(signInLink).toBeVisible()
-  await captureWalkthrough(charlie, 'open_proposal_from_email', testInfo)
+  await captureWalkthrough(charlie, 'open_session_from_email', testInfo)
 
   await charlie.goto(new URL(message.unsubscribePath, emptyForumLink).href)
   await expect(charlie.getByRole('link', { name: 'Demo inbox' })).toHaveCount(0)

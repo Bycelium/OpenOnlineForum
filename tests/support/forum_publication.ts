@@ -2,14 +2,17 @@ import assert from 'node:assert/strict'
 import { createInMemoryPersistence } from '../../src/adapters/persistence/in_memory/index.ts'
 import type { Forum } from '../../src/domain/forum.ts'
 import type { Account } from '../../src/domain/account.ts'
+import type { TalkInput } from '../../src/domain/talk.ts'
 import { createForum, type CreateForumInput } from '../../src/use_cases/create_forum/create_forum.ts'
-import { proposeTalk, type ProposeTalkInput } from '../../src/use_cases/propose_talk/propose_talk.ts'
+import { publishTalk } from '../../src/use_cases/publish_talk/publish_talk.ts'
 import { recordingForumNewsletter } from './forum_newsletter.ts'
 
 export const alice = { did: 'did:plc:alice', handle: 'alice.example.org' }
 export const bob = { did: 'did:plc:bob', handle: 'bob.example.org' }
 export const founder = { did: 'did:plc:founder', handle: 'founder.example.org' }
-export const methodsTalk = { title: 'Research methods', abstract: 'Compare methods.' }
+export const methodsTalk = {
+  title: 'Research methods', abstract: 'Compare methods.', estimatedDurationMinutes: 15, presentationLanguage: 'English',
+}
 
 export function forumPublicationFixture() {
   const persistence = createInMemoryPersistence()
@@ -20,9 +23,9 @@ export function forumPublicationFixture() {
     return creation.value
   }
 
-  async function givenTalk(forum: Forum, input: ProposeTalkInput = methodsTalk, publishedAt?: string) {
+  async function givenTalk(forum: Forum, input: TalkInput = methodsTalk, publishedAt?: string) {
     const now = publishedAt ? () => new Date(publishedAt) : undefined
-    const publication = await proposeTalk(persistence, newsletter, alice, forum.id, input, now)
+    const publication = await publishTalk(persistence, newsletter, alice, forum.id, input, now)
     assert.ok(publication.ok)
     return publication.value
   }

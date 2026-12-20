@@ -18,9 +18,9 @@ Start the local app with `pnpm dev` and open [http://127.0.0.1:5173/](http://127
 pnpm dev
 ```
 
-The sign-in page offers ATproto authentication for an existing account and offline **Alice** and **Bob** demo accounts. ATproto sign-in requests only the `atproto` scope and does not write repository records. Each browser profile has one active account at a time. Sign out to switch accounts. All accounts use the same in-memory forums and proposals.
+The sign-in page offers ATproto authentication for an existing account and offline **Alice** and **Bob** demo accounts. ATproto sign-in requests only the `atproto` scope and does not write repository records. Each browser profile has one active account at a time. Sign out to switch accounts. All accounts use the same in-memory forums and sessions.
 
-The demo starts with two public forums. **Mapping the Ocean Floor** has three example talks. **Urban Bird Ecology** starts empty so you can try publishing its first talk. Forums, proposals, subscriptions, and captured email messages reset when the server restarts.
+The demo starts with two public forums. **Mapping the Ocean Floor** has three example talks. **Urban Bird Ecology** starts empty so you can try publishing its first talk. Forums, sessions, subscriptions, and captured email messages reset when the server restarts.
 
 To preview the local demo, run the command below and open [http://127.0.0.1:4173/](http://127.0.0.1:4173/).
 
@@ -53,7 +53,7 @@ The demo asks you to use an example address and does not send real email.
 
 1. While signed out, open **Urban Bird Ecology**, select **Subscribe by email**, and subscribe with `charlie@example.org`.
 2. In another browser profile or private window, sign in as Bob, open **Urban Bird Ecology**, and publish its first talk.
-3. In the original browser profile, open the API path `http://127.0.0.1:5173/api/demo/inbox`. Follow the returned `proposalPath` to read the talk, then open the returned `unsubscribePath` and confirm on its page.
+3. In the original browser profile, open the API path `http://127.0.0.1:5173/api/demo/inbox`. Follow the returned `sessionPath` to read the talk, then open the returned `unsubscribePath` and confirm on its page.
 
 The inbox endpoint is for local tooling and walkthroughs. Its simulated messages are scoped to the browser profile that started the subscription.
 
@@ -89,7 +89,7 @@ Choose the commands that cover the change. `pnpm build` includes the TypeScript 
 
 `pnpm test:coverage` checks 100% line, branch, and function coverage for every `.ts` file under `src/`, including unimported files. Install Playwright Chromium once before browser checks with `pnpm exec playwright install chromium`. Browser coverage is informational and writes an HTML report to `coverage/ui/index.html`. CI uploads it as the `ui-coverage` artifact.
 
-The HTTP integration suite uses Playwright requests with in-memory persistence. The UI suite also builds and exercises the hosted client with in-memory persistence. The persistence integration suite talks directly to the local PDS. The end-to-end suite runs both browser walkthroughs against the app with local PDS persistence and simulated email. The PDS suites start their own disposable fixture.
+The HTTP integration suite uses Playwright requests with in-memory persistence. The UI suite also builds and exercises the hosted client with in-memory persistence. The persistence integration suite talks directly to the local PDS. The end-to-end suite runs the browser walkthroughs against the app with local PDS persistence and simulated email. The PDS suites start their own disposable fixture.
 
 ## Update walkthrough screenshots
 

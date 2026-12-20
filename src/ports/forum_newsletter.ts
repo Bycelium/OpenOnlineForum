@@ -6,19 +6,19 @@ export interface ForumNewsletterSignup {
   readonly wordingVersion: string
 }
 
-export interface ForumProposalAnnouncement {
+export interface ForumSessionAnnouncement {
   readonly forumId: string
-  readonly proposalId: string
+  readonly sessionId: string
   readonly forumName: string
-  readonly proposalTitle: string
+  readonly sessionTitle: string
   readonly authorHandle: string
   readonly publishedAt: string
-  readonly proposalPath: string
+  readonly sessionPath: string
 }
 
 export interface ForumNewsletter {
   /** Records the signup. An address already subscribed to the forum keeps its active subscription. */
   subscribe(signup: ForumNewsletterSignup): Promise<void>
-  /** Accepts a saved proposal for delivery to eligible subscribers. The provider manages delivery and retries. */
-  publishProposal(announcement: ForumProposalAnnouncement): Promise<void>
+  /** Accepts a saved session for delivery to eligible subscribers. The provider manages delivery and retries. */
+  publishSession(announcement: ForumSessionAnnouncement): Promise<void>
 }

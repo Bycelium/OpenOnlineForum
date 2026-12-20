@@ -27,25 +27,36 @@ test('subscription mail stays with the browser that signed up even across accoun
     expect(await duplicate.json()).toEqual(await signup.json())
     expect(await (await reader.get(inbox)).json()).toEqual([])
 
-    expect((await publisher.post(`/api/forums/${forum.id}/proposals`, {
-      data: { title: 'Rejected proposal', abstract: '', format: 'talk' },
+    expect((await publisher.post(`/api/forums/${forum.id}/sessions`, {
+      data: { title: 'Rejected session', abstract: '', estimatedDurationMinutes: 5, presentationLanguage: 'French', format: 'talk' },
     })).status()).toBe(400)
-    await publish(publisher, forum.id, 'After subscription')
+    const { id: sessionId } = await publish(publisher, forum.id, 'After subscription')
 
     const { cookies } = await reader.storageState()
     expect(cookies).toContainEqual(expect.objectContaining({ name: 'open_online_forum_inbox', httpOnly: true, sameSite: 'Strict' }))
     const expectedMessages = [{
       from: 'Open Online Forums',
       forumName: 'Subscription ownership',
-      proposalTitle: 'After subscription',
+      sessionTitle: 'After subscription',
       authorHandle: 'bob.example.org',
-      proposalPath: '/subscription-ownership/after-subscription',
+      sessionPath: '/subscription-ownership/after-subscription',
       unsubscribePath: expect.stringMatching(/^\/demo\/unsubscribe\?token=/),
       footer: 'You received this email because this address is subscribed to Subscription ownership.\nupdates@example.org\nOpen Online Forums Demo, 100 Example Avenue, Example City, EX 00000',
     }]
     expect(await (await reader.get(inbox)).json()).toEqual(expectedMessages)
     expect(await (await anotherReader.get(inbox, { params: { email } })).json()).toEqual([])
     expect(await (await publisher.get(inbox)).json()).toEqual([])
+
+    const sessionPath = `/api/forums/${forum.id}/sessions/${sessionId}`
+    const expectedDid = 'did:plc:bob'
+    const edit = await publisher.patch(sessionPath, {
+      data: {
+        title: 'A revised session', abstract: 'A revised abstract.', estimatedDurationMinutes: 12, presentationLanguage: 'English and French',
+        expectedDid, expectedEditedAt: null,
+      },
+    })
+    expect(edit.status()).toBe(200)
+    expect(await (await reader.get(inbox)).json()).toEqual(expectedMessages)
 
     await expect(reader.post('/api/sign-out', { data: { expectedDid: 'did:plc:alice' } })).resolves.toBeOK()
     expect(await (await reader.get(inbox)).json()).toEqual(expectedMessages)
@@ -101,8 +112,9 @@ async function createForum(request: APIRequestContext, name: string) {
 }
 
 async function publish(request: APIRequestContext, forumId: string, title: string) {
-  const response = await request.post(`/api/forums/${forumId}/proposals`, {
-    data: { title, abstract: 'A short abstract.', format: 'talk' },
+  const response = await request.post(`/api/forums/${forumId}/sessions`, {
+    data: { title, abstract: 'A short abstract.', estimatedDurationMinutes: 5, presentationLanguage: 'French', format: 'talk' },
   })
   expect(response.status()).toBe(201)
+  return await response.json() as { id: string }
 }

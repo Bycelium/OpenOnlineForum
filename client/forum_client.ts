@@ -1,6 +1,6 @@
 import type { ParticipantApi } from '../src/app/participant_app.tsx'
 import type { ForumView } from '../src/ports/queries/forum_queries.ts'
-import { proposalApiPath, proposalsApiPath } from './api_paths.ts'
+import { sessionApiPath, sessionsApiPath } from './api_paths.ts'
 
 async function sendRequest(path: string, operation: string, body?: object | URLSearchParams): Promise<Response> {
   try {
@@ -34,7 +34,7 @@ export async function request<T>(path: string, operation = 'GET', body?: object 
 export const forumClient: ParticipantApi & {
   startAtprotoSignIn: (handle: string, returnTo: string) => Promise<{ authorizationUrl: string }>
 } = {
-  session: () => request('/session'),
+  activeAccount: () => request('/session'),
   startAtprotoSignIn: (handle, returnTo) => request('/auth/start', 'POST', { handle, returnTo }),
   async signOut(expectedDid) {
     await request('/sign-out', 'POST', { expectedDid })
@@ -54,7 +54,9 @@ export const forumClient: ParticipantApi & {
     }
     return { ok: true, value: await readResponse<ForumView>(response) }
   },
-  publishProposal: (forumId, input, expectedDid) => request(proposalsApiPath(forumId), 'POST', { ...input, format: 'talk', expectedDid }),
-  proposals: forumId => request(proposalsApiPath(forumId)),
-  proposal: (forumId, proposalId) => request(proposalApiPath(forumId, proposalId)),
+  publishSession: (forumId, input, expectedDid) => request(sessionsApiPath(forumId), 'POST', { ...input, format: 'talk', expectedDid }),
+  editSession: (forumId, sessionId, input, expectedDid, expectedEditedAt) =>
+    request(sessionApiPath(forumId, sessionId), 'PATCH', { ...input, expectedDid, expectedEditedAt }),
+  sessions: forumId => request(sessionsApiPath(forumId)),
+  readSession: (forumId, sessionId) => request(sessionApiPath(forumId, sessionId)),
 }

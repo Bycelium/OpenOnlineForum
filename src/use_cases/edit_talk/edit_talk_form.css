@@ -1,0 +1,60 @@
+.edit-talk-title, .edit-talk-abstract {
+  display: block;
+  field-sizing: content;
+  width: 100%;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-control);
+  color: inherit;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+
+.edit-talk-title {
+  min-height: 1.5em;
+  margin-bottom: .625rem;
+  padding: .125rem .375rem;
+  resize: none;
+}
+
+.edit-talk-content {
+  max-width: 72ch;
+  font-size: 1.0625rem;
+}
+
+.edit-talk-abstract {
+  min-height: 4lh;
+  padding: .5rem .625rem;
+  line-height: 1.65;
+  resize: vertical;
+}
+
+.edit-talk-content .talk-details-fields { margin-top: .875rem; }
+
+.edit-talk-problem { margin-top: .625rem; }
+
+.edit-talk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-top: .75rem;
+}
+
+.button.edit-talk-cancel, .button.edit-talk-save {
+  min-height: 2.5rem;
+  padding: .4rem .75rem;
+}
+
+.edit-talk-cancel {
+  color: var(--oxford-blue);
+  background: transparent;
+}
+
+.edit-talk-cancel:hover { text-decoration: underline; }
+
+@supports not (field-sizing: content) {
+  .edit-talk-title {
+    min-height: 2.5em;
+    resize: vertical;
+  }
+}

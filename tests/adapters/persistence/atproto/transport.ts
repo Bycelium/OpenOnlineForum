@@ -21,8 +21,27 @@ interface StoredRecord {
   value: Record<string, unknown>
 }
 
+interface Update extends Pick<Write, 'repo' | 'swapCommit' | 'validate'> {
+  writes: Array<{
+    $type: 'com.atproto.repo.applyWrites#update'
+    collection: string
+    rkey: string
+    value: Record<string, unknown>
+  }>
+}
+
 export const xrpcError = (error: string, status = 400) => Response.json({ error }, { status })
 export const recordUri = (collection: string, id: string) => `at://${repoDid}/${collection}/${id}`
+
+async function readWrite(request: Request, updating: boolean): Promise<Write> {
+  const input = await request.json()
+  if (!updating) return input as Write
+  const { repo, swapCommit, validate, writes } = input as Update
+  assert.equal(writes.length, 1)
+  const [{ $type, collection, rkey, value }] = writes
+  assert.equal($type, 'com.atproto.repo.applyWrites#update')
+  return { repo, swapCommit, validate, collection, rkey, record: value }
+}
 
 export function givenTransport() {
   let revision = 0
@@ -70,9 +89,10 @@ export function givenTransport() {
         transport.expireAccess = false
         return Response.json(session())
       }
-      if (method === 'com.atproto.repo.createRecord') {
+      const updating = method === 'com.atproto.repo.applyWrites'
+      if (method === 'com.atproto.repo.createRecord' || updating) {
         assert.equal(request.method, 'POST')
-        const write = await request.json() as Write
+        const write = await readWrite(request, updating)
         assert.equal(write.repo, repoDid)
         assert.equal(write.validate, false)
         writes.push(write)
@@ -81,9 +101,9 @@ export function givenTransport() {
         }
         transport.beforeWrite?.(write)
         if (write.swapCommit !== commit()) return xrpcError('InvalidSwap')
-        if (records.has(recordUri(write.collection, write.rkey))) return xrpcError('InvalidRequest')
+        if (records.has(recordUri(write.collection, write.rkey)) !== updating) return xrpcError('InvalidRequest')
         const saved = store(write.collection, write.rkey, write.record)
-        return transport.afterWrite?.(saved) ?? Response.json({ uri: saved.uri, cid: saved.cid })
+        return transport.afterWrite?.(saved) ?? Response.json(updating ? { commit: { cid: commit() } } : { uri: saved.uri, cid: saved.cid })
       }
 
       assert.equal(request.method, 'GET')

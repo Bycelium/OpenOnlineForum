@@ -30,7 +30,7 @@ test('hosted configuration writes and reopens public records in its own Lexicon 
   const options = { ...config.pds, service: pds.service }
   const forumCollection = 'org.openonlineforums.forum'
   const talkCollection = 'org.openonlineforums.talk'
-  const { forums, proposals } = await createAtprotoPersistence(options)
+  const { forums, sessions } = await createAtprotoPersistence(options)
 
   const created = await forums.addForum({
     id: crypto.randomUUID(),
@@ -40,18 +40,20 @@ test('hosted configuration writes and reopens public records in its own Lexicon 
   })
   assert.ok(created.ok)
   const forum = created.value
-  const proposal = await proposals.addProposal({
+  const session = await sessions.addSession({
     id: crypto.randomUUID(),
     forumId: forum.id,
     title: 'Who gets credit for replication?',
     abstract: 'Consider a shared standard for credit.',
+    estimatedDurationMinutes: 15,
+    presentationLanguage: 'English',
     format: 'talk',
     author: bob,
     publishedAt,
   })
 
   const forumRecord = await readRecord(pds, forumCollection, forum.id)
-  const talkRecord = await readRecord(pds, talkCollection, proposal.id)
+  const talkRecord = await readRecord(pds, talkCollection, session.id)
   assert.equal(forumRecord.uri, `at://${pds.repoDid}/${forumCollection}/${forum.id}`)
   assert.deepEqual(forumRecord.value, {
     $type: forumCollection,
@@ -60,13 +62,15 @@ test('hosted configuration writes and reopens public records in its own Lexicon 
     description: forum.description,
     createdBy: alice,
   })
-  assert.equal(talkRecord.uri, `at://${pds.repoDid}/${talkCollection}/${proposal.id}`)
+  assert.equal(talkRecord.uri, `at://${pds.repoDid}/${talkCollection}/${session.id}`)
   assert.deepEqual(talkRecord.value, {
     $type: talkCollection,
-    slug: proposal.slug,
+    slug: session.slug,
     forum: forumRecord.uri,
-    title: proposal.title,
-    abstract: proposal.abstract,
+    title: session.title,
+    abstract: session.abstract,
+    estimatedDurationMinutes: 15,
+    presentationLanguage: 'English',
     author: bob,
     publishedAt,
     publicationOrder: 1,
@@ -75,9 +79,34 @@ test('hosted configuration writes and reopens public records in its own Lexicon 
   const fresh = await createAtprotoPersistence(options)
   assert.deepEqual(await fresh.forums.loadForum(forum.id), forum)
   assert.deepEqual(await fresh.forumQueries.findForumBySlug(forum.slug), forum)
-  assert.deepEqual(await fresh.proposalQueries.readProposal(forum.id, proposal.id), { forum, proposal })
+  assert.deepEqual(await fresh.sessionQueries.readSession(forum.id, session.id), { forum, session })
   const defaultNamespace = await createAtprotoPersistence(pds)
   assert.deepEqual(await defaultNamespace.forumQueries.listForums(), [])
+
+  const changes = {
+    title: 'How should journals credit replication?',
+    abstract: 'Compare practices across journals.',
+    estimatedDurationMinutes: 18,
+    presentationLanguage: 'English and French',
+    editedAt: '2026-12-21T12:00:00.000Z',
+  }
+  const otherWriter = await createAtprotoPersistence({
+    ...options,
+    fetch: async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input)
+      if (url.pathname.endsWith('.applyWrites')) {
+        assert.deepEqual(await sessions.updateSession(session, changes), { ...session, ...changes })
+      }
+      return fetch(input, init)
+    },
+  })
+  assert.equal(await otherWriter.sessions.updateSession(session, changes), null)
+  const editedRecord = await readRecord(pds, talkCollection, session.id)
+  assert.equal(editedRecord.uri, talkRecord.uri)
+  assert.deepEqual(editedRecord.value, { ...talkRecord.value, ...changes })
+  assert.deepEqual(await fresh.sessionQueries.readSession(forum.id, session.id), {
+    forum, session: { ...session, ...changes },
+  })
 })
 
 test('concurrent writers keep unique names and slugs and paged reads retain publication order', { timeout: 60_000 }, async context => {
@@ -109,15 +138,17 @@ test('concurrent writers keep unique names and slugs and paged reads retain publ
     forumId: forum.id,
     title: 'Shared methods',
     abstract: 'Compare field measurements.',
+    estimatedDurationMinutes: 25,
+    presentationLanguage: 'English',
     format: 'talk' as const,
     publishedAt,
   }
   const submitted = await Promise.all([
-    first.proposals.addProposal({ ...talk, id: crypto.randomUUID(), author: alice }),
-    second.proposals.addProposal({ ...talk, id: crypto.randomUUID(), author: bob }),
+    first.sessions.addSession({ ...talk, id: crypto.randomUUID(), author: alice }),
+    second.sessions.addSession({ ...talk, id: crypto.randomUUID(), author: bob }),
   ])
-  const older = submitted.find(proposal => proposal.slug === 'shared-methods')
-  const newer = submitted.find(proposal => proposal.slug === 'shared-methods-2')
+  const older = submitted.find(session => session.slug === 'shared-methods')
+  const newer = submitted.find(session => session.slug === 'shared-methods-2')
   assert.ok(older && newer)
   assert.equal((await readRecord(pds, talkCollection, older.id)).value.publicationOrder, 1)
   assert.equal((await readRecord(pds, talkCollection, newer.id)).value.publicationOrder, 2)
@@ -135,7 +166,7 @@ test('concurrent writers keep unique names and slugs and paged reads retain publ
   const fresh = await createAtprotoPersistence({ ...pds, fetch: pageWithOneRecord })
   const allForums = await fresh.forumQueries.listForums()
   assert.deepEqual(allForums.map(item => item.slug).sort(), ['field-ecology', 'field-ecology-2', 'field-ecology-3'])
-  const talks = await fresh.proposalQueries.listProposals(forum.id)
+  const talks = await fresh.sessionQueries.listSessions(forum.id)
   assert.deepEqual(talks?.map(item => item.id), [newer.id, older.id])
   assert.deepEqual(continued, new Set([forumCollection, talkCollection]))
 })

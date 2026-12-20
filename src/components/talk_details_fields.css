@@ -1,0 +1,23 @@
+.talk-details-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 1rem 1.5rem;
+  font-size: 1rem;
+}
+
+.talk-duration-control {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.form-field .talk-duration-control input {
+  width: 4.75rem;
+  padding-inline: .625rem;
+}
+
+.talk-language-field {
+  flex: 1 1 14rem;
+  max-width: 18rem;
+}

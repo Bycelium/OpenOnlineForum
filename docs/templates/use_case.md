@@ -4,7 +4,7 @@ Copy the block to `docs/use_cases/verb_object.md` and name one action in the tit
 
 Give each scenario concrete starting conditions, the complete action, and an observable outcome. Put form entry and submission under **When**. Use separate scenarios for relevant failures and recovery paths.
 
-See the example use case [Propose a talk](../use_cases/propose_talk.md).
+See the example use case [Publish a talk](../use_cases/publish_talk.md).
 
 ```markdown
 # [Action stated as a verb and object]

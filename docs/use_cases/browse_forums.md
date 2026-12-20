@@ -12,7 +12,7 @@ A visitor wants to find a forum about a topic they care about.
 
 - **Given** Alice is viewing the public directory while signed out and **Urban Bird Ecology** has no talks
 - **When** she selects anywhere in the **Urban Bird Ecology** row
-- **Then** the public forum page shows **Urban Bird Ecology** with **Propose a session** as the only row under **Sessions**.
+- **Then** the public forum page shows **Urban Bird Ecology** with **Add a session** as the only row under **Sessions**.
 
 ## Find no forums in the directory
 
@@ -32,5 +32,5 @@ A visitor wants to find a forum about a topic they care about.
 - [Forum name](../domain/forum_name.md)
 - [Account](../domain/account.md)
 - [Create a forum](create_forum.md)
-- [Browse proposals](browse_proposals.md)
+- [Browse sessions](browse_sessions.md)
 - [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)

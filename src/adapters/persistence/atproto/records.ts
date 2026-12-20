@@ -23,8 +23,11 @@ export interface TalkRecord {
   forum: string
   title: string
   abstract: string
+  estimatedDurationMinutes: number
+  presentationLanguage: string
   author: Account
   publishedAt: string
+  editedAt?: string
   publicationOrder: number
 }
 
@@ -75,13 +78,15 @@ export function createRecordCodecs(namespace = 'org.example.openonlineforums') {
     return { id, slug, name, ...(description === undefined ? {} : { description }), createdBy: accountCredit(createdBy) }
   }
 
-  function decodeTalk(repoDid: string, id: string, value: unknown): { proposal: Talk; publicationOrder: number } {
-    const { forum, slug, title, abstract, author, publishedAt, publicationOrder } =
-      validateRecord(talkCollection, value) as TalkRecord
+  function decodeTalk(repoDid: string, id: string, value: unknown): { session: Talk; publicationOrder: number } {
+    const {
+      forum, slug, title, abstract, estimatedDurationMinutes, presentationLanguage, author, publishedAt, editedAt, publicationOrder,
+    } = validateRecord(talkCollection, value) as TalkRecord
     return {
-      proposal: {
+      session: {
         id, slug, forumId: recordId(repoDid, forumCollection, forum), title, abstract,
-        format: 'talk', author: accountCredit(author), publishedAt,
+        estimatedDurationMinutes, presentationLanguage, format: 'talk', author: accountCredit(author), publishedAt,
+        ...(editedAt === undefined ? {} : { editedAt }),
       },
       publicationOrder,
     }

@@ -1,12 +1,12 @@
 # Sign in with ATproto
 
-A visitor wants to sign in to create a forum or publish a proposal. The hosted pilot uses existing ATproto accounts. The local app also offers two predefined demo accounts on its sign-in page. The default `pnpm dev` and local `pnpm preview` modes share in-memory forums and proposals across accounts. The optional local PDS demo uses the same choices and writes public records through the Open Online Forums repository. Each browser profile has one active account at a time.
+A visitor wants to sign in to create a forum or publish a session. The hosted pilot uses existing ATproto accounts. The local app also offers two predefined demo accounts on its sign-in page. The default `pnpm dev` and local `pnpm preview` modes share in-memory forums and sessions across accounts. The optional local PDS demo uses the same choices and writes public records through the Open Online Forums repository. Each browser profile has one active account at a time.
 
 ## Sign in on the hosted pilot
 
 - **Given** Alice is signed out and has an existing ATproto account
 - **When** she opens **Sign in** from the hosted pilot header or selects an action that requires an account, enters her handle in **ATProto handle**, selects **Sign in with ATProto**, and completes sign-in at her provider
-- **Then** she returns to the page or form she requested and stays signed in for 12 hours. She can create forums and publish proposals. Anyone can browse public forums and proposals while signed out.
+- **Then** she returns to the page or form she requested and stays signed in for 12 hours. She can create forums and publish sessions. Anyone can browse public forums and sessions while signed out.
 
 ## Use the combined sign-in page in the local demo
 
@@ -28,9 +28,9 @@ A visitor wants to sign in to create a forum or publish a proposal. The hosted p
 
 ## Sign in after choosing a protected action
 
-- **Given** Alice is signed out and selects **Create a forum** in the directory or **Propose a session** in a forum
+- **Given** Alice is signed out and selects **Create a forum** in the directory or **Add a session** in a forum
 - **When** she signs in with ATproto or chooses **Alice** or **Bob** under **Demo accounts**
-- **Then** she continues to the selected forum creation form or that forum’s proposal form.
+- **Then** she continues to the selected forum creation form or that forum’s session form.
 
 ## Sign in with an existing ATproto account
 
@@ -42,11 +42,11 @@ A visitor wants to sign in to create a forum or publish a proposal. The hosted p
 
 - **Given** Charlie is viewing the local demo sign-in page without provider connectivity
 - **When** he selects **Alice** or **Bob** under **Demo accounts**
-- **Then** he signs in to that predefined account offline and sees the same local forums and proposals as a person using ATproto sign-in. The demo account choices cannot be created or changed in the app.
+- **Then** he signs in to that predefined account offline and sees the same local forums and sessions as a person using ATproto sign-in. The demo account choices cannot be created or changed in the app.
 
 ## Return to the requested page after sign-in
 
-- **Given** Alice started sign-in from the directory, a forum, a specific talk, the forum creation form, or a forum’s proposal form
+- **Given** Alice started sign-in from the directory, a forum, a specific talk, the forum creation form, or a forum’s session form
 - **When** she signs in with ATproto or a demo account
 - **Then** the app returns her to that same directory, forum, exact talk, or form. If the requested URL doesn’t match a supported local route, she returns to the public directory.
 
@@ -72,7 +72,7 @@ A visitor wants to sign in to create a forum or publish a proposal. The hosted p
 
 - **Given** a page still shows Alice after the browser session has changed to Bob in another tab
 - **When** Alice tries a protected action from the stale page
-- **Then** the app explains that the signed-in account changed, rejects the request entirely, and keeps Bob’s session active. The existing [sign-out](sign_out.md), [forum creation](create_forum.md), and [proposal publication](propose_talk.md) rules apply.
+- **Then** the app explains that the signed-in account changed, rejects the request entirely, and keeps Bob’s session active. The existing [sign-out](sign_out.md), [forum creation](create_forum.md), and [session publication](publish_talk.md) rules apply.
 
 ## Related documents
 
@@ -80,5 +80,5 @@ A visitor wants to sign in to create a forum or publish a proposal. The hosted p
 - [Authentication](../domain/authentication.md)
 - [Sign out](sign_out.md)
 - [Create a forum](create_forum.md)
-- [Propose a talk](propose_talk.md)
+- [Publish a talk](publish_talk.md)
 - [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)
