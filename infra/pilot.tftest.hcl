@@ -27,21 +27,22 @@ run "plans_a_single_pilot_server" {
   assert {
     condition = (
       openstack_compute_instance_v2.pilot.flavor_name == "d2-2" &&
+      openstack_compute_instance_v2.pilot.key_pair == "open-online-forums-pilot" &&
       openstack_compute_instance_v2.pilot.network[0].name == "Ext-Net" &&
-      openstack_compute_instance_v2.pilot.metadata["ovh-monthly-instance"] == "1" &&
-      toset(openstack_compute_instance_v2.pilot.security_groups) == toset([openstack_networking_secgroup_v2.pilot.name])
+      openstack_compute_instance_v2.pilot.metadata["ovh-monthly-instance"] == "1"
     )
-    error_message = "The pilot should use the Discovery flavor, public network, monthly billing, and its dedicated firewall."
+    error_message = "The pilot should use the Discovery flavor, existing SSH key pair, public network, and monthly billing."
   }
 
   assert {
     condition = (
-      openstack_networking_secgroup_rule_v2.ingress["ssh"].port_range_min == 22 &&
-      openstack_networking_secgroup_rule_v2.ingress["ssh"].remote_ip_prefix == "198.51.100.10/32" &&
-      openstack_networking_secgroup_rule_v2.ingress["http"].port_range_min == 80 &&
-      openstack_networking_secgroup_rule_v2.ingress["https"].port_range_min == 443
+      strcontains(openstack_compute_instance_v2.pilot.user_data, "nft -f /etc/nftables.conf") &&
+      strcontains(openstack_compute_instance_v2.pilot.user_data, "systemctl enable --now nftables.service") &&
+      strcontains(local.pilot_firewall, "type filter hook prerouting priority mangle; policy drop;") &&
+      strcontains(local.pilot_firewall, "tcp dport { 80, 443 } accept") &&
+      strcontains(local.pilot_firewall, "ip saddr 198.51.100.10/32 tcp dport 22 accept")
     )
-    error_message = "The pilot firewall should allow web traffic and restrict SSH to the operator's CIDR."
+    error_message = "The pilot should load a default-drop firewall in the guest, allow web traffic, and restrict SSH to the operator's IPv4 CIDR."
   }
 }
 

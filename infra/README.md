@@ -4,7 +4,8 @@
 
 | Change | Entry point |
 | --- | --- |
-| VM, cloud SSH key pair or firewall | Run OpenTofu from the workstation. [OpenTofu reference](#opentofu) |
+| VM or cloud SSH key pair | Run OpenTofu from the workstation. [OpenTofu reference](#opentofu) |
+| Firewall on the running VM | Edit the Ubuntu host rules. [Host firewall](#host-firewall) |
 | Compose, Caddy, installer or deployment units | Run `infra/setup.sh <ssh-target>` from the trusted checkout with key-based SSH and `sudo`. It transfers committed files from `HEAD` and enables the systemd timer. [Installer](setup.sh) |
 | Application image | CI signs and publishes to GHCR after checks pass on protected `main` in the public repository. The VM checks the branch tip every five minutes and verifies the digest’s signature against the publishing workflow and commit. [CI](../.github/workflows/ci.yml) · [Timer](open-online-forums-deploy.timer) |
 
@@ -14,7 +15,7 @@ Use the locked OpenStack provider and the `default` workspace. The local backend
 
 ### Prepare the target and inputs
 
-You need Nix with flakes enabled, an SSH key pair, DNS access, the dedicated ATproto account, and an active OVHcloud project. The OpenStack user needs access to instances, key pairs, images and security groups. [OpenStack access](https://docs.ovhcloud.com/en/guides/public-cloud/cross-functional/create-and-delete-a-user)
+You need Nix with flakes enabled, an SSH key pair, DNS access, the dedicated ATproto account, and an active OVHcloud project. The OpenStack user needs access to instances, key pairs, and images. [OpenStack access](https://docs.ovhcloud.com/en/guides/public-cloud/cross-functional/create-and-delete-a-user)
 
 Choose an OpenStack compute region enabled for your project where `d2-2` is available and Horizon lists public Ubuntu 24.04 under **Compute → Images**. `GRA` is the Gravelines site label. Use the exact enabled region code, such as `GRA11` if it is available to your project. Download the matching OpenRC from the user’s menu under **Project Management → Users**. [Region availability](https://www.ovhcloud.com/fr/public-cloud/regions-availability/) · [Regional OpenRC](https://docs.ovhcloud.com/en/guides/public-cloud/cross-functional/compute-set-openstack-environment-variables)
 
@@ -47,12 +48,14 @@ echo "$OS_REGION_NAME"
 
 ### Plan and apply
 
-Initialize and plan from `infra/`. The OpenStack provider selects the latest public Ubuntu 24.04 image in the chosen region for new VMs. Existing VMs keep their boot disks when newer images appear. A fresh plan shows six additions covering the SSH key pair, security group, three ingress rules, and VM. [Resource configuration](main.tf)
+Initialize and plan from `infra/`. A fresh plan adds two resources, the `open-online-forums-pilot` SSH key pair and the VM with cloud-init. The VM uses the project’s existing default OpenStack security group. The provider selects the latest public Ubuntu 24.04 image for creation. Existing VMs keep their boot disks when newer images appear. [Resource configuration](main.tf)
 
 ```sh
 tofu init -lockfile=readonly
 tofu plan -var-file=.deploy/deployment.tfvars
 ```
+
+To resume a partial apply that created only the key pair, keep the encrypted state and passphrase and confirm the OpenRC region is the same. Run `tofu state list` from `infra/` and verify it includes `openstack_compute_keypair_v2.pilot`. The next plan should add only the VM and show zero destroys.
 
 After planning succeeds, use `tofu apply -var-file=.deploy/deployment.tfvars` from `infra/`. Review the fresh plan before approving. Confirming creation starts billing for the VM.
 
@@ -62,7 +65,7 @@ If `infra/.deploy/` is lost, restore the inputs and encrypted state with the sep
 
 After apply, run `VM_IPV4=$(tofu output -raw public_ipv4)` from `infra/`. Point the apex `A` record at that address, remove any apex `AAAA` pointing elsewhere, and preserve `_atproto` TXT for the handle. Verify public DNS with `dig +short A openonlineforums.org` if `dig` is installed separately. Check the SSH host fingerprint against the OVHcloud console before accepting it.
 
-Create an app password for `@openonlineforums.org`. Once DNS resolves to the VM, return to the repository root and run setup in the same shell. Enter the app password at the SSH terminal prompt. [App passwords](https://bsky.app/settings/app-passwords)
+Create an app password for `@openonlineforums.org`. Once DNS resolves to the VM, return to the repository root and run setup in the same shell. Setup waits for cloud-init and checks the host firewall before requesting the app password or installing Docker. [App passwords](https://bsky.app/settings/app-passwords) · [Installer](setup.sh)
 
 ```bash
 cd ..
@@ -72,6 +75,19 @@ infra/setup.sh "ubuntu@$VM_IPV4"
 The installer creates `/etc/open-online-forums/pilot.env` once. Preserve the PDS account DID and collection namespace across releases. The cloud key pair supplies the launch key. Existing SSH access is controlled by `~ubuntu/.ssh/authorized_keys`. [Host defaults](setup.sh)
 
 Run setup with `--rotate` to replace the PDS app password. Setup reads it from a hidden SSH prompt and stores it in cleartext at `/etc/open-online-forums/pds-app-password`, owned by UID `1000` with mode `0400` inside the root-owned `0700` directory. Compose mounts it read-only for the app alone. Verify a PDS write before revoking the old password. [Installer](setup.sh) · [App password mount](compose.yaml)
+
+## Host firewall
+
+OpenTofu renders `infra/firewall.nft.tftpl` with `ssh_admin_cidr`. On first boot, cloud-init writes the rules to `/etc/nftables.conf` and enables `nftables.service` to load them at boot. Once loaded, the `inet oof` table filters incoming packets in `ingress` before Docker DNAT. It limits SSH on TCP `22` to `ssh_admin_cidr` and allows public TCP `80` and `443` and required networking traffic. OpenTofu ignores `user_data` updates on existing VMs to avoid replacement. [Resource configuration](main.tf) · [Ubuntu nftables](https://documentation.ubuntu.com/security/security-features/network/firewall/nftables/)
+
+On the VM, confirm cloud-init has finished and inspect the active chain.
+
+```sh
+sudo cloud-init status --wait
+sudo nft list chain inet oof ingress
+```
+
+When the SSH source address changes, update `ssh_admin_cidr` in `.deploy/deployment.tfvars` for future VMs. On the running VM, keep the current SSH session open and add the new CIDR with `sudoedit /etc/nftables.conf`. Run `sudo nft -c -f /etc/nftables.conf` to validate and `sudo systemctl reload nftables` to apply. Verify a second SSH connection from the new address before removing the old CIDR and repeating validation and reload. Use OVHcloud rescue mode to repair the file if SSH is unavailable. [Ubuntu nftables](https://documentation.ubuntu.com/security/security-features/network/firewall/nftables/) · [OVHcloud rescue mode](https://docs.ovhcloud.com/en/guides/public-cloud/compute/put-an-instance-in-rescue-mode)
 
 ## Release operations
 

@@ -43,36 +43,38 @@ data "openstack_images_image_v2" "ubuntu" {
   most_recent = true
 }
 
+locals {
+  pilot_firewall = templatefile("${path.module}/firewall.nft.tftpl", {
+    ssh_admin_cidr = var.ssh_admin_cidr
+  })
+
+  pilot_firewall_init = <<-SH
+    printf '%s' "$1" > /etc/nftables.conf
+    # Disable the stock stop command that flushes other services' tables.
+    install -d /etc/systemd/system/nftables.service.d
+    printf '%s\n' '[Service]' 'ExecStop=' > /etc/systemd/system/nftables.service.d/preserve-rules.conf
+    nft -f /etc/nftables.conf
+    systemctl enable --now nftables.service
+  SH
+}
+
 resource "openstack_compute_keypair_v2" "pilot" {
   name       = "open-online-forums-pilot"
   public_key = trimspace(var.ssh_public_key)
 }
 
-resource "openstack_networking_secgroup_v2" "pilot" {
-  name = "open-online-forums-pilot"
-}
-
-resource "openstack_networking_secgroup_rule_v2" "ingress" {
-  for_each = {
-    ssh   = { port = 22, cidr = var.ssh_admin_cidr }
-    http  = { port = 80, cidr = "0.0.0.0/0" }
-    https = { port = 443, cidr = "0.0.0.0/0" }
-  }
-
-  direction         = "ingress"
-  ethertype         = "IPv4"
-  protocol          = "tcp"
-  port_range_min    = each.value.port
-  port_range_max    = each.value.port
-  remote_ip_prefix  = each.value.cidr
-  security_group_id = openstack_networking_secgroup_v2.pilot.id
-}
-
 resource "openstack_compute_instance_v2" "pilot" {
-  name            = "open-online-forums-pilot"
-  flavor_name     = var.flavor_name
-  key_pair        = openstack_compute_keypair_v2.pilot.name
-  security_groups = [openstack_networking_secgroup_v2.pilot.name]
+  name        = "open-online-forums-pilot"
+  flavor_name = var.flavor_name
+  key_pair    = openstack_compute_keypair_v2.pilot.name
+
+  user_data = "#cloud-config\n${yamlencode({
+    ssh_pwauth = false
+    bootcmd = [[
+      "cloud-init-per", "once", "oof-firewall", "sh", "-ec",
+      local.pilot_firewall_init, "oof-firewall", local.pilot_firewall
+    ]]
+  })}"
 
   metadata = {
     "ovh-monthly-instance" = "1"
@@ -92,7 +94,7 @@ resource "openstack_compute_instance_v2" "pilot" {
 
   lifecycle {
     prevent_destroy = true
-    ignore_changes  = [block_device[0].uuid]
+    ignore_changes  = [block_device[0].uuid, user_data]
   }
 }
 

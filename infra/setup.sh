@@ -22,8 +22,25 @@ download() {
     --connect-timeout 10 --max-time 180 --retry 3 --output "$2" "$1"
 }
 
+require_host_firewall() {
+  local enabled ruleset
+  if ! systemctl is-active --quiet nftables.service ||
+     ! enabled=$(systemctl is-enabled nftables.service) || [[ $enabled != enabled ]]; then
+    fail 'nftables.service must be active and enabled at boot. Run sudo systemctl status nftables.service.'
+  fi
+  if ! ruleset=$(nft --numeric-priority list table inet oof) || ! awk '
+    /^\tflags .*dormant/ { dormant = 1 }
+    /^\tchain ingress \{$/ { ingress = 1 }
+    /^\t\}$/ { ingress = 0 }
+    ingress && /^\t\ttype filter hook prerouting priority -150; policy drop;$/ { default_drop = 1 }
+    END { exit !(default_drop && !dormant) }
+  ' <<<"$ruleset"; then
+    fail 'The live inet oof ingress chain must use prerouting priority mangle and policy drop. Run sudo nft list table inet oof.'
+  fi
+}
+
 install_host() (
-  local commit=$1 password_mode=$2 scratch password='' ssh_config effective lock_fd config_digest
+  local commit=$1 password_mode=$2 scratch password='' cloud_init_status ssh_config effective lock_fd config_digest
   local deploy_dir=/opt/open-online-forums
   local config_dir=/etc/open-online-forums
   local state_dir=/var/lib/open-online-forums
@@ -37,6 +54,13 @@ install_host() (
   . /etc/os-release
   [[ ${ID:-} == ubuntu && ${VERSION_ID:-} == 24.04 && $(dpkg --print-architecture) == amd64 ]] ||
     fail 'The host installer requires Ubuntu 24.04 amd64.'
+
+  printf 'Waiting for cloud-init to finish.\n'
+  # Cloud-init may print progress dots before its final status.
+  if ! cloud_init_status=$(cloud-init status --wait) || [[ ! $cloud_init_status =~ ^[.[:space:]]*status:\ done$ ]]; then
+    fail 'Cloud-init must finish successfully. Run sudo cloud-init status --long for details.'
+  fi
+  require_host_firewall
 
   umask 077
   scratch=$(mktemp -d)
@@ -82,6 +106,7 @@ EOF
   apt-get update
   apt-get install -y --no-install-recommends docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   systemctl enable --now docker.service
+  require_host_firewall
 
   cat > "$scratch/auto-upgrades" <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
