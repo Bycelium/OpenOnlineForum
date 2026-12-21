@@ -44,6 +44,18 @@ A visitor wants to scan and read sessions in a forum.
 - **When** Charlie opens that link while signed out
 - **Then** the forum banner shows **Rethink Scientific Incentives**, and **Sessions** shows a single **Add a session** row. Charlie can select the row to [add a talk](publish_talk.md) or use the banner to [subscribe to forum emails](subscribe_to_forum_emails.md).
 
+## Browse during a storage interruption
+
+- **Given** the hosted service has a complete snapshot of a forum and its sessions and the PDS is temporarily unavailable, including after an application restart
+- **When** Charlie opens the forum
+- **Then** the forum and session summaries from the last complete snapshot remain available in their usual order.
+
+## Open a forum before the first snapshot
+
+- **Given** the hosted service has no complete public-record snapshot and cannot reach the PDS
+- **When** Charlie opens a forum address
+- **Then** the page offers a retry and the data request returns HTTP 503.
+
 ## Open an unavailable forum
 
 - **Given** Charlie has the address of a forum that is unavailable

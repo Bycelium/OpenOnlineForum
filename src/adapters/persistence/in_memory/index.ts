@@ -4,7 +4,7 @@ import { forumNamesMatch } from '../../../domain/forum_name.ts'
 import type { Session } from '../../../domain/session.ts'
 import { allocateForumSlug, allocateSessionSlug } from '../../../domain/slug.ts'
 import type { Persistence } from '../../../ports/persistence.ts'
-import { forumView, sessionDetails, sessionSummaries } from '../public_views.ts'
+import { forumView, sessionDetails, sessionSummaries } from './public_views.ts'
 
 export function createInMemoryPersistence(): Persistence {
   const forums = new Map<string, Forum>()

@@ -16,28 +16,36 @@ export async function startPdsServer(
   { port, seed, cacheDir, onClose }: PdsServerOptions,
 ): Promise<ViteDevServer> {
   const persistence = await createAtprotoPersistence({ service, repoDid, password })
-  if (seed) await seedDemoForums(persistence.forums, persistence.sessions, accounts)
-
-  const config = demoViteConfig('development', { persistence, accounts, seed: false })
-  const server = await createServer({
-    ...config,
-    configFile: false,
-    cacheDir,
-    server: { ...config.server, port },
-    plugins: [
-      ...(config.plugins ?? []),
-      {
-        name: 'forum-demo-pds-cleanup',
-        async closeBundle() {
-          if (this.environment.name === 'client') await onClose?.()
-        },
-      },
-    ],
-  })
   try {
-    return await server.listen()
+    if (seed) await seedDemoForums(persistence.forums, persistence.sessions, accounts)
+
+    const config = demoViteConfig('development', { persistence, accounts, seed: false })
+    const server = await createServer({
+      ...config,
+      configFile: false,
+      cacheDir,
+      server: { ...config.server, port },
+      plugins: [
+        ...(config.plugins ?? []),
+        {
+          name: 'forum-demo-pds-cleanup',
+          async closeBundle() {
+            if (this.environment.name === 'client') {
+              persistence.close()
+              await onClose?.()
+            }
+          },
+        },
+      ],
+    })
+    try {
+      return await server.listen()
+    } catch (error) {
+      await server.close()
+      throw error
+    }
   } catch (error) {
-    await server.close()
+    persistence.close()
     throw error
   }
 }

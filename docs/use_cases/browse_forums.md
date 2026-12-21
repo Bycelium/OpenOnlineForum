@@ -26,6 +26,18 @@ A visitor wants to find a forum about a topic they care about.
 - **When** Alice opens the home page
 - **Then** the page explains that the directory could not be loaded and offers a retry.
 
+## Browse during a storage interruption
+
+- **Given** the hosted service previously completed a public-record snapshot and the PDS is temporarily unavailable, including after an application restart
+- **When** Alice opens the home page
+- **Then** the directory shows the forums from the last complete snapshot. The service retries synchronization as the PDS becomes available.
+
+## Open the directory before the first snapshot
+
+- **Given** the hosted service has no complete public-record snapshot and cannot reach the PDS
+- **When** Alice opens the home page
+- **Then** the directory is unavailable and offers a retry. The service returns HTTP 503 until a complete snapshot is available.
+
 ## Related documents
 
 - [Forum](../domain/forum.md)

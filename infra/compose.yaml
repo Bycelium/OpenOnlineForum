@@ -14,6 +14,9 @@ services:
       PDS_DID: ${PDS_DID:?Set PDS_DID to the application account DID}
       PDS_APP_PASSWORD_FILE: /run/secrets/pds_app_password
       LEXICON_NAMESPACE: ${LEXICON_NAMESPACE:?Set LEXICON_NAMESPACE to the permanent collection prefix}
+      APPVIEW_PATH: /var/lib/open-online-forums/appview/appview.sqlite
+    volumes:
+      - /var/lib/open-online-forums/appview:/var/lib/open-online-forums/appview
     secrets:
       - pds_app_password
     init: true

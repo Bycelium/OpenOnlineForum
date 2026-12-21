@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { blocksToCarFile, MemoryBlockstore, Repo, WriteOpAction, type RecordCreateOp } from '@atproto/repo'
 
 export const forumCollection = 'org.example.openonlineforums.forum'
 export const talkCollection = 'org.example.openonlineforums.talk'
@@ -7,26 +8,28 @@ export const service = new URL('https://pds.example.org')
 export const password = 'local-test-password'
 
 interface Write {
-  collection: string
+  collection: RecordCreateOp['collection']
   rkey: string
   repo: string
-  record: Record<string, unknown>
+  record: RecordCreateOp['record']
   swapCommit: string
   validate: boolean
 }
 
 interface StoredRecord {
+  collection: RecordCreateOp['collection']
+  rkey: string
   uri: string
   cid: string
-  value: Record<string, unknown>
+  value: RecordCreateOp['record']
 }
 
 interface Update extends Pick<Write, 'repo' | 'swapCommit' | 'validate'> {
   writes: Array<{
     $type: 'com.atproto.repo.applyWrites#update'
-    collection: string
+    collection: Write['collection']
     rkey: string
-    value: Record<string, unknown>
+    value: Write['record']
   }>
 }
 
@@ -49,10 +52,25 @@ export function givenTransport() {
   const records = new Map<string, StoredRecord>()
   const writes: Write[] = []
   const calls: { method: string; url: URL; authorization: string | null }[] = []
-  const commit = () => `commit-${revision}`
-  const store = (collection: string, id: string, value: Record<string, unknown>) => {
-    const uri = recordUri(collection, id)
-    const record = { uri, cid: `record-${++revision}`, value }
+  let exportedRevision = -1
+  let exported: ReturnType<typeof formatExport>
+  async function formatExport() {
+    const keypair = { jwtAlg: 'test', did: () => repoDid, sign: async () => new Uint8Array(64) }
+    const initialWrites = [...records.values()].map(({ collection, rkey, value }): RecordCreateOp => (
+      { action: WriteOpAction.Create, collection, rkey, record: value }
+    ))
+    return Repo.formatInitCommit(new MemoryBlockstore(), repoDid, keypair, initialWrites)
+  }
+  function exportCommit() {
+    if (exportedRevision !== revision) {
+      exportedRevision = revision
+      exported = formatExport()
+    }
+    return exported
+  }
+  const store = (collection: Write['collection'], rkey: string, value: Write['record']) => {
+    const uri = recordUri(collection, rkey)
+    const record = { collection, rkey, uri, cid: `record-${++revision}`, value }
     records.set(uri, record)
     return record
   }
@@ -100,23 +118,36 @@ export function givenTransport() {
           return xrpcError('ExpiredToken', 401)
         }
         transport.beforeWrite?.(write)
-        if (write.swapCommit !== commit()) return xrpcError('InvalidSwap')
+        const expectedRevision = revision
+        const previous = await exportCommit()
+        if (revision !== expectedRevision || write.swapCommit !== previous.cid.toString()) return xrpcError('InvalidSwap')
         if (records.has(recordUri(write.collection, write.rkey)) !== updating) return xrpcError('InvalidRequest')
         const saved = store(write.collection, write.rkey, write.record)
-        return transport.afterWrite?.(saved) ?? Response.json(updating ? { commit: { cid: commit() } } : { uri: saved.uri, cid: saved.cid })
+        const after = transport.afterWrite?.(saved)
+        if (after) return after
+        const actual = await exportCommit()
+        const commit = { cid: actual.cid.toString(), rev: actual.rev }
+        return Response.json(updating ? { commit } : { uri: saved.uri, cid: saved.cid, commit })
       }
 
       assert.equal(request.method, 'GET')
       assert.equal(authorization, null)
       if (method === 'com.atproto.sync.getLatestCommit') {
         assert.equal(url.searchParams.get('did'), repoDid)
-        return Response.json({ cid: commit(), rev: '3l4vbplfvkk2a' })
+        const commit = await exportCommit()
+        return Response.json({ cid: commit.cid.toString(), rev: commit.rev })
+      }
+      if (method === 'com.atproto.sync.getRepo') {
+        assert.equal(url.searchParams.get('did'), repoDid)
+        const commit = await exportCommit()
+        const car = await blocksToCarFile(commit.cid, commit.newBlocks)
+        return new Response(Buffer.from(car), { headers: { 'Content-Type': 'application/vnd.ipld.car' } })
       }
       assert.equal(url.searchParams.get('repo'), repoDid)
       const collection = url.searchParams.get('collection')!
       if (method === 'com.atproto.repo.getRecord') {
         const record = records.get(recordUri(collection, url.searchParams.get('rkey')!))
-        return record ? Response.json(record) : xrpcError('RecordNotFound')
+        return record ? Response.json({ uri: record.uri, cid: record.cid, value: record.value }) : xrpcError('RecordNotFound')
       }
       assert.equal(method, 'com.atproto.repo.listRecords')
       const all = [...records.values()]

@@ -7,6 +7,7 @@ import { expect, test as base } from '@playwright/test'
 import { readHostedConfig } from '../../../production/config.ts'
 import { createHostedHandler } from '../../../production/server.ts'
 import { createInMemoryPersistence } from '../../../src/adapters/persistence/in_memory/index.ts'
+import { AppViewUnavailable, type Persistence } from '../../../src/ports/persistence.ts'
 
 const publicOrigin = 'https://forums.example.org'
 const publicHost = new URL(publicOrigin).host
@@ -14,6 +15,24 @@ const repoDid = 'did:plc:ewvi7nxzyoun6zhxrhs64oiz'
 const dummyPassword = 'pilot-test-password'
 const html = '<!doctype html><title>Hosted forums</title><script type="module" src="/assets/entry-abcd1234.js"></script>'
 const script = 'export const entry = true'
+
+async function withHosted(assetsDirectory: string, persistence: Persistence, use: (url: string) => Promise<void>) {
+  const handler = await createHostedHandler({
+    origin: publicOrigin,
+    atproto: { async begin() { throw new Error('Unexpected authentication request') } },
+    persistence,
+    assetsDirectory,
+  })
+  const server = createServer(handler).listen(0, '127.0.0.1')
+  try {
+    await once(server, 'listening')
+    const address = server.address()
+    if (!address || typeof address === 'string') throw new Error('Expected a TCP address')
+    await use(`http://127.0.0.1:${address.port}`)
+  } finally {
+    await server[Symbol.asyncDispose]()
+  }
+}
 
 const test = base.extend<{ hosted: string; directory: string; assetsDirectory: string }>({
   async directory({}, use) {
@@ -35,21 +54,7 @@ const test = base.extend<{ hosted: string; directory: string; assetsDirectory: s
     await use(assetsDirectory)
   },
   async hosted({ assetsDirectory }, use) {
-    const handler = await createHostedHandler({
-      origin: publicOrigin,
-      atproto: { async begin() { throw new Error('Unexpected authentication request') } },
-      persistence: createInMemoryPersistence(),
-      assetsDirectory,
-    })
-    const server = createServer(handler).listen(0, '127.0.0.1')
-    try {
-      await once(server, 'listening')
-      const address = server.address()
-      if (!address || typeof address === 'string') throw new Error('Expected a TCP address')
-      await use(`http://127.0.0.1:${address.port}`)
-    } finally {
-      await server[Symbol.asyncDispose]()
-    }
+    await withHosted(assetsDirectory, createInMemoryPersistence(), use)
   },
 })
 
@@ -109,6 +114,25 @@ test('routes health, public metadata, and API separately from HTML', async ({ ho
   expect((await request.get(hosted + '/oauth-client-metadata.json', { headers: { Host: 'other.example.org' } })).status()).toBe(421)
 })
 
+test('returns 503 for public data until the first snapshot is available', async ({ assetsDirectory, request }) => {
+  const persistence = createInMemoryPersistence()
+  const unavailable = async () => { throw new AppViewUnavailable() }
+  await withHosted(assetsDirectory, {
+    ...persistence,
+    forumQueries: { listForums: unavailable, findForumByName: unavailable, findForumBySlug: unavailable },
+    sessionQueries: { listSessions: unavailable, readSession: unavailable },
+  }, async baseUrl => {
+    const headers = { Host: publicHost }
+    expect((await request.get(baseUrl + '/api/healthz')).status()).toBe(200)
+    expect((await request.get(baseUrl + '/', { headers })).status()).toBe(200)
+    for (const path of ['/api/forums', '/api/forums?slug=example', '/api/forums?name=example', '/api/forums/forum/sessions', '/api/forums/forum/sessions/talk']) {
+      const response = await request.get(baseUrl + path, { headers })
+      expect(response.status()).toBe(503)
+      expect(await response.json()).toEqual({ message: 'The public forum data is temporarily unavailable. Try again.' })
+    }
+  })
+})
+
 test('rejects startup when the frontend build is absent', async ({ directory }) => {
   await expect(createHostedHandler({
     origin: publicOrigin,
@@ -144,17 +168,19 @@ test('validates hosted defaults and a file-mounted credential', async ({ directo
   const fromEnvironment = await readHostedConfig(productionEnvironment())
   expect(fromEnvironment).toEqual({
     origin: publicOrigin, host: '127.0.0.1', port: 3000,
+    appViewPath: './appview.sqlite',
     pds: { service: 'https://pds.example.org', repoDid, password: dummyPassword, lexiconNamespace: 'org.openonlineforums' },
   })
 
   const secretFile = join(directory, 'secret')
   await writeFile(secretFile, dummyPassword + '\n', { mode: 0o600 })
   const fromFile = await readHostedConfig({
-    ...productionEnvironment(), HOST: '::1', PORT: '4450',
+    ...productionEnvironment(), HOST: '::1', PORT: '4450', APPVIEW_PATH: '/data/view.sqlite',
     PDS_APP_PASSWORD: undefined, PDS_APP_PASSWORD_FILE: secretFile,
   })
   expect(fromFile.host).toBe('::1')
   expect(fromFile.port).toBe(4450)
+  expect(fromFile.appViewPath).toBe('/data/view.sqlite')
   expect(fromFile.pds.password).toBe(dummyPassword)
 })
 
@@ -164,9 +190,10 @@ test('fails closed when a hosted setting is missing or malformed', async () => {
     ['ORIGIN', publicOrigin + '/subpath'], ['HOST', 'http://127.0.0.1'], ['PORT', '0'], ['PORT', '80oops'],
     ['PDS_URL', 'http://pds.example.org'], ['PDS_URL', 'https://user:secret@pds.example.org'],
     ['PDS_DID', 'not-a-did'], ['PDS_APP_PASSWORD', undefined], ['PDS_APP_PASSWORD_FILE', '/unused'],
+    ['APPVIEW_PATH', ''], ['APPVIEW_PATH', '\0'],
     ['LEXICON_NAMESPACE', undefined], ['LEXICON_NAMESPACE', 'org.example.openonlineforums'],
     ['LEXICON_NAMESPACE', 'single'],
   ] as const) {
-    await expect(readHostedConfig({ ...productionEnvironment(), [key]: value })).rejects.toThrow(/ORIGIN|HOST|PORT|PDS_|LEXICON_NAMESPACE/)
+    await expect(readHostedConfig({ ...productionEnvironment(), [key]: value })).rejects.toThrow(/ORIGIN|HOST|PORT|PDS_|LEXICON_NAMESPACE|APPVIEW_PATH/)
   }
 })

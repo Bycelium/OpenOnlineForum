@@ -3,6 +3,12 @@ import type { SessionQueries } from './queries/session_queries.ts'
 import type { ForumRepository } from './repositories/forum_repository.ts'
 import type { SessionRepository } from './repositories/session_repository.ts'
 
+export class AppViewUnavailable extends Error {
+  constructor() {
+    super('A complete public forum snapshot is unavailable.')
+  }
+}
+
 export interface Persistence {
   readonly forums: ForumRepository
   readonly sessions: SessionRepository

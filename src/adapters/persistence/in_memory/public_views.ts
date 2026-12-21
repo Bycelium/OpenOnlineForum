@@ -1,7 +1,7 @@
-import type { Forum } from '../../domain/forum.ts'
-import type { Session } from '../../domain/session.ts'
-import type { ForumView } from '../../ports/queries/forum_queries.ts'
-import type { SessionDetails, SessionSummary } from '../../ports/queries/session_queries.ts'
+import type { Forum } from '../../../domain/forum.ts'
+import type { Session } from '../../../domain/session.ts'
+import type { ForumView } from '../../../ports/queries/forum_queries.ts'
+import type { SessionDetails, SessionSummary } from '../../../ports/queries/session_queries.ts'
 
 export function forumView({ id, slug, name, description, createdBy }: Forum): ForumView {
   return {

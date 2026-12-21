@@ -73,5 +73,7 @@ export async function readHostedConfig(env: NodeJS.ProcessEnv) {
   }
 
   const password = await readPassword(env)
-  return { origin: publicUrl.origin, host, port, pds: { service, repoDid, password, lexiconNamespace } }
+  const appViewPath = env.APPVIEW_PATH ?? './appview.sqlite'
+  if (!appViewPath.trim() || appViewPath.includes('\0')) throw new Error('APPVIEW_PATH must be a nonempty path.')
+  return { origin: publicUrl.origin, host, port, appViewPath, pds: { service, repoDid, password, lexiconNamespace } }
 }

@@ -12,12 +12,14 @@ async function run() {
   const stopping = once(shutdown.signal, 'abort')
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)
+  let persistence: Awaited<ReturnType<typeof createAtprotoPersistence>> | undefined
   try {
     const config = await readHostedConfig(process.env)
+    persistence = await createAtprotoPersistence({ ...config.pds, appViewPath: config.appViewPath, initialSync: 'background' })
     const handler = await createHostedHandler({
       origin: config.origin,
       atproto: createAtprotoAuthentication(`${config.origin}${atprotoCallbackPath}`),
-      persistence: await createAtprotoPersistence(config.pds),
+      persistence,
       assetsDirectory: fileURLToPath(new URL('../dist/', import.meta.url)),
     })
     if (shutdown.signal.aborted) return
@@ -44,6 +46,7 @@ async function run() {
       }
     }
   } finally {
+    persistence?.close()
     process.off('SIGINT', stop)
     process.off('SIGTERM', stop)
   }

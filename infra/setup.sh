@@ -142,6 +142,7 @@ EOF
 
   install -d -o root -g root -m 0755 "$deploy_dir"
   install -d -o root -g root -m 0700 "$config_dir" "$state_dir"
+  install -d -o 1000 -g 1000 -m 0700 "$state_dir/appview"
   if systemctl is-active --quiet "$unit.timer"; then
     systemctl stop "$unit.timer"
     timer_paused=true

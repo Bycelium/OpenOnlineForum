@@ -5,7 +5,7 @@ import type { Account } from '../src/domain/account.ts'
 import { invalidEstimatedDurationMessage } from '../src/domain/estimated_duration.ts'
 import { invalidPresentationLanguageMessage, type TalkInput } from '../src/domain/talk.ts'
 import type { ForumNewsletter } from '../src/ports/forum_newsletter.ts'
-import type { Persistence } from '../src/ports/persistence.ts'
+import { AppViewUnavailable, type Persistence } from '../src/ports/persistence.ts'
 import { browseForums } from '../src/use_cases/browse_forums/browse_forums.ts'
 import { browseSessions } from '../src/use_cases/browse_sessions/browse_sessions.ts'
 import { createForum } from '../src/use_cases/create_forum/create_forum.ts'
@@ -180,7 +180,9 @@ export function createForumApi({
 
     void respond(request, response, path, target.slice(pathname.length), sessionRoute).catch(error => {
       if (response.destroyed) return
-      if (error instanceof RequestError) {
+      if (error instanceof AppViewUnavailable) {
+        sendJson(response, 503, { message: 'The public forum data is temporarily unavailable. Try again.' })
+      } else if (error instanceof RequestError) {
         sendJson(response, error.status, { message: error.message })
       } else {
         console.error('The forum API could not complete a request.')
