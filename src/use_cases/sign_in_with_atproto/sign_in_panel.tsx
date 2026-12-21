@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { SearchProfiles } from '../../ports/queries/profile_search.ts'
 import { AtprotoSignIn } from './atproto_sign_in.tsx'
 import './sign_in_panel.css'
 
@@ -11,8 +12,9 @@ interface AccountChoiceState {
 
 type Method = 'atproto' | 'account'
 
-export function SignInPanel({ start, standalone, renderAccountChoices }: {
+export function SignInPanel({ start, searchProfiles, standalone, renderAccountChoices }: {
   start: (handle: string) => Promise<{ authorizationUrl: string }>
+  searchProfiles: SearchProfiles
   standalone: boolean
   renderAccountChoices?: (state: AccountChoiceState) => ReactNode
 }) {
@@ -65,7 +67,12 @@ export function SignInPanel({ start, standalone, renderAccountChoices }: {
   return (
     <div className="sign-in-panel">
       {standalone && <h1 className="sign-in-panel-title">Sign in</h1>}
-      <AtprotoSignIn start={startAtproto} disabled={pending !== null} redirecting={pending === 'atproto'} />
+      <AtprotoSignIn
+        start={startAtproto}
+        searchProfiles={searchProfiles}
+        disabled={pending !== null}
+        redirecting={pending === 'atproto'}
+      />
       {renderAccountChoices?.({ disabled: pending !== null, signingIn: pending === 'account', problem, select })}
     </div>
   )

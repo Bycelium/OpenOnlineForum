@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { forumClient } from '../client/forum_client.ts'
+import { searchProfiles } from '../client/profile_search.ts'
 import type { Account } from '../src/domain/account.ts'
 import { SignInPanel } from '../src/use_cases/sign_in_with_atproto/sign_in_panel.tsx'
 import { demoAccounts } from './demo_accounts.ts'
@@ -17,6 +18,7 @@ export function DemoSignIn({ onSignIn, returnTo, standalone }: {
     <SignInPanel
       standalone={standalone}
       start={handle => forumClient.startAtprotoSignIn(handle, returnTo)}
+      searchProfiles={searchProfiles}
       renderAccountChoices={({ disabled, signingIn, problem, select }) => (
         <section className="demo-accounts" aria-labelledby={titleId}>
           <p className="demo-accounts-title" id={titleId}>Demo accounts</p>

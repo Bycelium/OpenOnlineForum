@@ -38,6 +38,30 @@ A visitor wants to sign in to create a forum or publish a session. The hosted pi
 - **When** she enters an existing ATproto handle in **ATProto handle**, with or without a leading `@`, selects **Sign in with ATProto**, and authenticates with the provider
 - **Then** the app signs her in to that existing [Account](../domain/account.md) using only the `atproto` scope. Any valid ATproto handle is accepted regardless of provider. It creates no ATproto account and writes no records to an ATproto repository.
 
+## Find and preview a public account
+
+- **Given** Alice is signed out on the sign-in page
+- **When** she types or pastes at least three handle characters, excluding an optional leading `@`
+- **Then** the browser immediately searches `public.api.bsky.app`. Up to five accounts appear in a floating list below the field, with full handles, display names, and avatar thumbnails where available. The controls stay in place. An exact match shows a preview. Typing or hovering never starts sign-in.
+
+## Start sign-in from a public account match
+
+- **Given** the sign-in page shows a public account match
+- **When** Alice clicks or taps the match, or highlights it with the keyboard and presses **Enter**
+- **Then** the page fills the full handle, shows its public profile preview, and starts the existing provider sign-in flow. If starting sign-in fails, the preview remains on the sign-in page. If it starts, Alice completes authentication with the provider and returns to the page or form she requested.
+
+## Edit a handle or dismiss matches
+
+- **Given** Alice has typed a handle or selected a public account match
+- **When** she edits the handle, presses **Escape** while matches are open, or clicks or taps outside the matches
+- **Then** the browser waits 100 milliseconds after later edits. Fewer than three handle characters clear the matches and preview. Reaching three again starts a search immediately. **Escape** or a click or tap outside the list dismisses it and preserves the typed handle. Keyboard and manual sign-in remain available.
+
+## Continue with a typed handle
+
+- **Given** Alice is entering a handle and either public account lookup is unavailable or no match is highlighted
+- **When** she presses **Enter** or chooses **Sign in with ATProto**
+- **Then** the page starts the existing provider sign-in flow with her current typed handle. Public profile data is optional and advisory, and lookup availability does not restrict providers or prevent manual sign-in.
+
 ## Sign in with a predefined demo account
 
 - **Given** Charlie is viewing the local demo sign-in page without provider connectivity

@@ -1,6 +1,75 @@
 .handle-input { position: relative; display: block; }
 .handle-example { display: none; }
 
+.account-match-list {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: calc(100% + .625rem);
+  inset-inline: 0;
+  max-block-size: min(18rem, 45dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: #fff;
+  box-shadow: 0 .25rem .75rem rgb(24 55 85 / .12);
+  font-weight: 400;
+}
+
+.account-match {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  min-height: 3.25rem;
+  padding: .5rem .75rem;
+  line-height: 1.25;
+}
+
+.account-match-list .account-match { min-height: 3.5rem; cursor: pointer; }
+.account-match-list .account-match + .account-match { border-top: 1px solid var(--border); }
+.account-match-list .account-match:hover { background: #f4f7fb; }
+.account-match[aria-selected="true"] {
+  background: #edf3fa;
+  outline: 2px solid var(--oxford-blue);
+  outline-offset: -2px;
+}
+
+.account-match-avatar {
+  position: relative;
+  display: grid;
+  flex: 0 0 2rem;
+  height: 2rem;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #e8eff6;
+  color: var(--oxford-dark);
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.account-match-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.account-match-identity { min-width: 0; overflow-wrap: anywhere; }
+.account-match-name { display: block; font-weight: 600; }
+.account-match-handle { display: block; color: var(--text-muted); font-size: .8125rem; }
+.account-match-handle:only-child { color: inherit; font-size: .9375rem; font-weight: 600; }
+.account-match-arrow { margin-left: auto; color: var(--oxford-blue); }
+.account-match-preview {
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  background: #f8fafc;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .handle-input input:placeholder-shown:not(:focus)::placeholder { color: transparent; }
 

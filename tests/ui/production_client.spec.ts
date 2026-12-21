@@ -11,8 +11,19 @@ const site = new URL('https://pilot.example.test')
 const callbackState = 'pilot-authorization-state'
 const authorizationUrl = new URL('https://accounts.example.test/authorize')
 
-function connectToHostedServer(context: BrowserContext, backend: string) {
-  return context.route(`${site.origin}/**`, async route => {
+async function connectToHostedServer(context: BrowserContext, backend: string) {
+  await context.route('https://public.api.bsky.app/**', route => {
+    const query = new URL(route.request().url()).searchParams.get('q')
+    return route.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      json: { actors: query === 'alice' ? [{ handle: 'alice.pilot.example.test', displayName: 'Alice', avatar: 'https://cdn.bsky.app/alice.svg' }] : [] },
+    })
+  })
+  await context.route('https://cdn.bsky.app/**', route => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><circle cx="5" cy="5" r="5"/></svg>',
+  }))
+  await context.route(`${site.origin}/**`, async route => {
     const request = route.request()
     const url = new URL(request.url())
     const response = await route.fetch({
@@ -34,14 +45,22 @@ function connectToHostedServer(context: BrowserContext, backend: string) {
   })
 }
 
-async function signIn(page: Page, handle: string) {
+async function signIn(page: Page, handle: string, method: 'suggestion' | 'manual') {
   const callback = new URL(`/api/auth/callback?state=${callbackState}&code=approved`, site)
   await page.route(authorizationUrl.href, route => route.fulfill({
     contentType: 'text/html',
     body: `<a href="${callback.href.replaceAll('&', '&amp;')}">Approve</a>`,
   }))
-  await page.getByLabel('ATProto handle').fill(handle)
-  await page.getByRole('button', { name: 'Sign in with ATProto' }).click()
+  await page.getByLabel('ATProto handle').fill(method === 'suggestion' ? handle.split('.')[0] : handle)
+  if (method === 'suggestion') {
+    const suggestion = page.getByRole('option', { name: `Alice @${handle}`, exact: true })
+    await expect(suggestion).toBeVisible()
+    await expect(suggestion.locator('img')).toHaveAttribute('src', 'https://cdn.bsky.app/alice.svg')
+    await expect.poll(() => suggestion.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+    await suggestion.click()
+  } else {
+    await page.getByRole('button', { name: 'Sign in with ATProto' }).click()
+  }
   await page.getByRole('link', { name: 'Approve' }).click()
 }
 
@@ -95,7 +114,7 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
     await page.goto(createForumUrl)
     await expect(page.getByRole('heading', { name: 'Sign in to create a forum' })).toBeVisible()
     await expect(page.getByText('Demo accounts')).toHaveCount(0)
-    await signIn(page, alice.handle)
+    await signIn(page, alice.handle, 'suggestion')
     await expect(page).toHaveURL(createForumUrl)
     await expect(page.getByRole('button', { name: `Profile for @${alice.handle}` })).toBeVisible()
     expect(await page.context().cookies(site.origin)).toEqual(expect.arrayContaining([
@@ -126,7 +145,7 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
       await expect(reader.getByRole('button', { name: 'Subscribe by email' })).toHaveCount(0)
 
       await reader.getByRole('link', { name: 'Add a session' }).click()
-      await signIn(reader, bob.handle)
+      await signIn(reader, bob.handle, 'manual')
       await expect(reader.getByRole('button', { name: `Profile for @${bob.handle}` })).toBeVisible()
       const secondTitle = 'Another perspective on research credit'
       await reader.getByLabel('Session title').fill(secondTitle)

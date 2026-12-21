@@ -62,6 +62,8 @@ test('serves only the hosted app shell and public built assets', async ({ hosted
     expect(response.headers()['content-type']).toBe('text/html; charset=utf-8')
     expect(response.headers()['cache-control']).toBe('no-cache')
     expect(response.headers()['content-security-policy']).toContain("frame-ancestors 'none'")
+    expect(response.headers()['content-security-policy']).toContain("connect-src 'self' https://public.api.bsky.app")
+    expect(response.headers()['content-security-policy']).toContain("img-src 'self' data: https://cdn.bsky.app")
     expect(response.headers()['x-content-type-options']).toBe('nosniff')
     expect(response.headers()['strict-transport-security']).toBe('max-age=31536000')
   }
