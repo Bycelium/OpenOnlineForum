@@ -14,7 +14,9 @@ Use the locked OpenStack provider and the `default` workspace. The local backend
 
 ### Prepare the target and inputs
 
-You need Nix with flakes enabled, an SSH key pair, DNS access, the dedicated ATproto account, and an active OVHcloud project. The OpenStack user needs access to instances, key pairs, images and security groups. Download the regional OpenRC from the user’s menu under **Project Management → Users**. [OpenStack access](https://docs.ovhcloud.com/en/guides/public-cloud/cross-functional/create-and-delete-a-user) · [Regional OpenRC](https://docs.ovhcloud.com/en/guides/public-cloud/cross-functional/compute-set-openstack-environment-variables)
+You need Nix with flakes enabled, an SSH key pair, DNS access, the dedicated ATproto account, and an active OVHcloud project. The OpenStack user needs access to instances, key pairs, images and security groups. [OpenStack access](https://docs.ovhcloud.com/en/guides/public-cloud/cross-functional/create-and-delete-a-user)
+
+Choose an OpenStack compute region enabled for your project where `d2-2` is available and Horizon lists public Ubuntu 24.04 under **Compute → Images**. `GRA` is the Gravelines site label. Use the exact enabled region code, such as `GRA11` if it is available to your project. Download the matching OpenRC from the user’s menu under **Project Management → Users**. [Region availability](https://www.ovhcloud.com/fr/public-cloud/regions-availability/) · [Regional OpenRC](https://docs.ovhcloud.com/en/guides/public-cloud/cross-functional/compute-set-openstack-environment-variables)
 
 From the repository root, enter `nix develop .#infra`, then run these commands. The variables template copy preserves an existing file. Mode `0700` limits directory access to the owner, and `0600` limits file read and write access to the owner. [Toolchain](../flake.nix)
 
@@ -40,6 +42,7 @@ Save the downloaded OpenRC as `infra/.deploy/openrc.sh`. Once all three files ex
 ```bash
 chmod 0600 .deploy/{deployment.tfvars,state-passphrase,openrc.sh}
 source .deploy/openrc.sh
+echo "$OS_REGION_NAME"
 ```
 
 ### Plan and apply
@@ -51,7 +54,7 @@ tofu init -lockfile=readonly
 tofu plan -var-file=.deploy/deployment.tfvars
 ```
 
-Use `tofu apply -var-file=.deploy/deployment.tfvars` from `infra/` when ready to provision. Review the fresh plan before approving. Confirming creation starts billing for the VM.
+After planning succeeds, use `tofu apply -var-file=.deploy/deployment.tfvars` from `infra/`. Review the fresh plan before approving. Confirming creation starts billing for the VM.
 
 If `infra/.deploy/` is lost, restore the inputs and encrypted state with the separately backed-up passphrase. If state is unavailable, import existing resources before applying changes.
 
