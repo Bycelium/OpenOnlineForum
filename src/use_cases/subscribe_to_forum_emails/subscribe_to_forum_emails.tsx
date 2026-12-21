@@ -44,7 +44,8 @@ export function SubscribeToForumEmails({ forum, subscribe, signupNotice }: {
   const field = useRef<HTMLInputElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const presentation = useRef(0)
-  const [open, setOpen] = useState(false)
+  const [openPresentation, setOpenPresentation] = useState<number | null>(null)
+  const open = openPresentation !== null
   const [email, setEmail] = useState('')
   const [subscribed, setSubscribed] = useState('')
   const [pending, setPending] = useState(false)
@@ -76,15 +77,15 @@ export function SubscribeToForumEmails({ forum, subscribe, signupNotice }: {
   }, [open])
 
   useLayoutEffect(() => {
-    if (!open) return
+    if (openPresentation === null || !popover.current?.matches(':popover-open')) return
     if (subscribed) heading.current?.focus({ preventScroll: true })
     else field.current?.focus({ preventScroll: true })
-  }, [open, subscribed])
+  }, [openPresentation, subscribed])
 
-  function toggle(event: ToggleEvent<HTMLDivElement>) {
-    const opened = event.newState === 'open'
-    setOpen(opened)
-    if (opened) return
+  function beforeToggle(event: ToggleEvent<HTMLDivElement>) {
+    if (event.newState !== 'closed') return
+    // A close and reopen can share one toggle event. Reset at the actual close.
+    presentation.current += 1
     setEmail('')
     setSubscribed('')
     setProblem('')
@@ -142,7 +143,9 @@ export function SubscribeToForumEmails({ forum, subscribe, signupNotice }: {
             aria-controls={panelId}
             popoverTarget={panelId}
             ref={action}
-            onClick={() => { if (!open) action.current?.focus({ preventScroll: true }) }}
+            onClick={() => {
+              if (!popover.current?.matches(':popover-open')) action.current?.focus({ preventScroll: true })
+            }}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -157,8 +160,8 @@ export function SubscribeToForumEmails({ forum, subscribe, signupNotice }: {
             aria-labelledby={titleId}
             popover="auto"
             ref={popover}
-            onBeforeToggle={event => { if (event.newState === 'closed') presentation.current += 1 }}
-            onToggle={toggle}
+            onBeforeToggle={beforeToggle}
+            onToggle={event => setOpenPresentation(event.newState === 'open' ? presentation.current : null)}
           >
             <header className="forum-subscription-heading">
               <h2 id={titleId} ref={heading} tabIndex={-1}>Forum updates</h2>

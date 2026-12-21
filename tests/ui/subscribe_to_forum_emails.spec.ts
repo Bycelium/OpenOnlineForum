@@ -51,6 +51,38 @@ test('a signed-in reader can open, dismiss and submit forum signup while keeping
   await expectTalkAndSessionsInPlace()
 })
 
+test('immediately reopening the subscription popover resets the form and focuses the email field', async ({ page, request }) => {
+  const forum = await seedForum(request, 'Field Notes')
+  await page.goto(`/${forum.slug}`)
+  const form = await openSubscription(page)
+  const email = form.getByRole('textbox', { name: 'Email address' })
+  const trigger = subscriptionTrigger(page)
+
+  async function reopenPopover() {
+    await trigger.evaluate(element => {
+      const button = element as HTMLButtonElement
+      const panel = button.popoverTargetElement
+      if (!(panel instanceof HTMLElement)) throw new Error('Subscription popover is missing.')
+      panel.hidePopover()
+      button.click()
+    })
+    await expect(email).toBeFocused()
+    await expect(email).toHaveValue('')
+  }
+
+  await email.fill('invalid-address')
+  await email.press('Enter')
+  await expect(form.getByRole('alert')).toBeVisible()
+  await reopenPopover()
+  await expect(form.getByRole('alert')).toHaveCount(0)
+
+  await email.fill('reader@example.org')
+  await email.press('Enter')
+  await expect(subscriptionPanel(page).getByRole('status')).toContainText('is subscribed to Field Notes.')
+  await reopenPopover()
+  await expect(subscriptionPanel(page).getByRole('status')).toBeEmpty()
+})
+
 test('a mobile reader can subscribe before the first session and retry with the same address', async ({ page, request, browser, baseURL }) => {
   const forum = await seedForum(request, 'Open Research Workflows')
   const otherForum = await seedForum(request, 'Shared Research Materials')
