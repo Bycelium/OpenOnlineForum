@@ -14,6 +14,12 @@ A reader wants to open an exact session from its public link.
 - **When** he opens the link
 - **Then** the page explains that the requested session could not be opened. Charlie can ask the sender to share the link again.
 
+## Wait for session details
+
+- **Given** Charlie opens a session from a forum list and its details are slow to arrive
+- **When** the details request remains pending for 200 milliseconds
+- **Then** the session title and forum stay visible, an accessible loading status is available, and placeholders matching the session details appear until the details arrive.
+
 ## Open an edited session
 
 - **Given** Charlie has the link to Alice’s talk and Alice has saved an [edit](edit_talk.md)
