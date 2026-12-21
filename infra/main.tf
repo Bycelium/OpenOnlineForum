@@ -3,17 +3,6 @@ provider "openstack" {
   domain_name = "default"
 }
 
-variable "image_id" {
-  description = "Region-specific ID of OVHcloud's Ubuntu 24.04 amd64 image."
-  type        = string
-  nullable    = false
-
-  validation {
-    condition     = can(regex("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$", var.image_id))
-    error_message = "Use the Ubuntu 24.04 amd64 image UUID from the selected region."
-  }
-}
-
 variable "flavor_name" {
   description = "Discovery instance size."
   type        = string
@@ -46,6 +35,12 @@ variable "ssh_admin_cidr" {
     condition     = try(cidrnetmask(var.ssh_admin_cidr) != "0.0.0.0", false)
     error_message = "SSH requires a valid IPv4 CIDR with a prefix length greater than zero."
   }
+}
+
+data "openstack_images_image_v2" "ubuntu" {
+  name        = "Ubuntu 24.04"
+  visibility  = "public"
+  most_recent = true
 }
 
 resource "openstack_compute_keypair_v2" "pilot" {
@@ -85,7 +80,7 @@ resource "openstack_compute_instance_v2" "pilot" {
 
   block_device {
     boot_index            = 0
-    uuid                  = var.image_id
+    uuid                  = data.openstack_images_image_v2.ubuntu.id
     source_type           = "image"
     destination_type      = "local"
     delete_on_termination = true
@@ -97,6 +92,7 @@ resource "openstack_compute_instance_v2" "pilot" {
 
   lifecycle {
     prevent_destroy = true
+    ignore_changes  = [block_device[0].uuid]
   }
 }
 

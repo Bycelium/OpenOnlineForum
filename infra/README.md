@@ -14,16 +14,15 @@ Use the locked OpenStack provider and the `default` workspace. The local backend
 
 ### Prepare the target and inputs
 
-You need Nix with flakes enabled, an SSH key pair, DNS access, the dedicated ATproto account, and an active OVHcloud project. The OpenStack user needs access to instances, key pairs, images and security groups. Download the regional OpenRC from the user’s menu under **Project Management → Users**. Copy the public Ubuntu 24.04 amd64 image UUID from **Compute → Images** in Horizon for the same region. [OpenStack access](https://docs.ovhcloud.com/en/guides/public-cloud/cross-functional/create-and-delete-a-user) · [Regional OpenRC](https://docs.ovhcloud.com/en/guides/public-cloud/cross-functional/compute-set-openstack-environment-variables) · [Horizon](https://docs.ovhcloud.com/fr/guides/public-cloud/cross-functional/introducing-horizon)
+You need Nix with flakes enabled, an SSH key pair, DNS access, the dedicated ATproto account, and an active OVHcloud project. The OpenStack user needs access to instances, key pairs, images and security groups. Download the regional OpenRC from the user’s menu under **Project Management → Users**. [OpenStack access](https://docs.ovhcloud.com/en/guides/public-cloud/cross-functional/create-and-delete-a-user) · [Regional OpenRC](https://docs.ovhcloud.com/en/guides/public-cloud/cross-functional/compute-set-openstack-environment-variables)
 
-From the repository root, enter `nix develop .#infra`, then run these commands. The variables template copy preserves an existing file. [Toolchain](../flake.nix)
+From the repository root, enter `nix develop .#infra`, then run these commands. The variables template copy preserves an existing file. Mode `0700` limits directory access to the owner, and `0600` limits file read and write access to the owner. [Toolchain](../flake.nix)
 
 ```sh
 cd infra
 umask 077
 install -d -m 0700 .deploy
 cp -n deployment.tfvars.example .deploy/deployment.tfvars
-chmod 0600 .deploy/deployment.tfvars
 ```
 
 If you already have a passphrase, skip its creation. If state or a backup exists and the passphrase is missing, restore the original. Generate a passphrase once from `infra/` for fresh state.
@@ -32,21 +31,20 @@ If you already have a passphrase, skip its creation. If state or a backup exists
 set -C
 openssl rand -hex 32 > .deploy/state-passphrase
 set +C
-chmod 0600 .deploy/state-passphrase
 ```
 
-Before planning, edit `.deploy/deployment.tfvars`. Set `image_id` to the Ubuntu 24.04 amd64 image UUID for the selected region, `ssh_public_key` to the full line from your SSH `.pub` file, and `ssh_admin_cidr` to the public IPv4 address you connect from with `/32`, replacing the example address. `flavor_name` is optional and defaults to `d2-2`. [Example inputs](deployment.tfvars.example)
+Before planning, edit `.deploy/deployment.tfvars`. Set `ssh_public_key` to the full line from your SSH `.pub` file and `ssh_admin_cidr` to the public IPv4 address you connect from with `/32`, replacing the example address. `flavor_name` is optional and defaults to `d2-2`. [Example inputs](deployment.tfvars.example)
 
-Save the downloaded OpenRC as `infra/.deploy/openrc.sh`. From `infra/`, set its permissions and source it. Enter the OpenStack password at the prompt and verify `OS_PROJECT_ID` (or `OS_TENANT_ID`) and `OS_REGION_NAME` against the intended OVHcloud project and region.
+Save the downloaded OpenRC as `infra/.deploy/openrc.sh`. Once all three files exist, set their permissions from `infra/` and source the OpenRC. Enter the OpenStack password at the prompt and verify `OS_PROJECT_ID` (or `OS_TENANT_ID`) and `OS_REGION_NAME` against the intended OVHcloud project and region.
 
 ```bash
-chmod 0600 .deploy/openrc.sh
+chmod 0600 .deploy/{deployment.tfvars,state-passphrase,openrc.sh}
 source .deploy/openrc.sh
 ```
 
 ### Plan and apply
 
-Initialize and plan from `infra/`. A fresh plan shows six additions covering the SSH key pair, security group, three ingress rules, and VM. [Resource configuration](main.tf)
+Initialize and plan from `infra/`. The OpenStack provider selects the latest public Ubuntu 24.04 image in the chosen region for new VMs. Existing VMs keep their boot disks when newer images appear. A fresh plan shows six additions covering the SSH key pair, security group, three ingress rules, and VM. [Resource configuration](main.tf)
 
 ```sh
 tofu init -lockfile=readonly
