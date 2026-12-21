@@ -41,3 +41,16 @@ test('treats failed and malformed lookups as no suggestions', async t => {
     })
   }
 })
+
+test('uses thumbnail URLs for standard Bluesky avatars and preserves other CDN paths', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ actors: [
+    { handle: 'alice.example', avatar: 'https://cdn.bsky.app/img/avatar/plain/did:plc:abc/cid@jpeg?size=large' },
+    { handle: 'bob.example', avatar: 'https://cdn.bsky.app/img/avatar_thumbnail/plain/did:plc:abc/cid@jpeg' },
+    { handle: 'carol.example', avatar: 'https://cdn.bsky.app/img/avatar/plainly/other' },
+  ] }))
+  assert.deepEqual(await searchProfiles('alice', new AbortController().signal), [
+    { handle: 'alice.example', avatar: 'https://cdn.bsky.app/img/avatar_thumbnail/plain/did:plc:abc/cid@jpeg?size=large' },
+    { handle: 'bob.example', avatar: 'https://cdn.bsky.app/img/avatar_thumbnail/plain/did:plc:abc/cid@jpeg' },
+    { handle: 'carol.example', avatar: 'https://cdn.bsky.app/img/avatar/plainly/other' },
+  ])
+})

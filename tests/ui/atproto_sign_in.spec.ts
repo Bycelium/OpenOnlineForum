@@ -92,6 +92,48 @@ test('the account list supports keyboard navigation, dismissal, and sign-in', as
   expect(starts).toEqual(['atlas-team.example.org'])
 })
 
+test('public matches float beneath the handle on the author form without moving its actions', async ({
+  page, authenticationSite,
+}) => {
+  const { origin, starts } = authenticationSite
+  await page.setViewportSize({ width: 320, height: 540 })
+  await page.route(profileSearch, route => route.fulfill({
+    json: { actors: [...profileMatches, ...['lab', 'library', 'survey'].map(suffix => ({
+      handle: `atlas-research-collective-for-ocean-floor-mapping.${suffix}.example.org`,
+      displayName: 'Atlas Research Collective for Ocean Floor Mapping',
+    }))] },
+  }))
+  await page.goto(`${origin}/urban-bird-ecology/propose`)
+  const handle = page.getByRole('combobox', { name: 'ATProto handle' })
+  const signIn = page.getByRole('button', { name: 'Sign in with ATProto' })
+  const demo = page.getByRole('button', { name: 'Alice @alice.example.org' })
+  const handleBefore = (await handle.boundingBox())!
+  const signInBefore = (await signIn.boundingBox())!
+  const demoBefore = await demo.boundingBox()
+
+  await handle.fill('atlas')
+  const matches = page.getByRole('listbox', { name: 'Public account matches' })
+  await expect(matches).toBeVisible()
+  const bounds = (await matches.boundingBox())!
+  expect(bounds.x).toBe(handleBefore.x)
+  expect(bounds.width).toBe(handleBefore.width)
+  expect(bounds.y).toBeGreaterThanOrEqual(handleBefore.y + handleBefore.height)
+  expect(bounds.y).toBeLessThan(signInBefore.y)
+  expect(bounds.y + bounds.height).toBeGreaterThan(signInBefore.y + signInBefore.height)
+  expect(await signIn.boundingBox()).toEqual(signInBefore)
+  expect(await demo.boundingBox()).toEqual(demoBefore)
+  expect(await matches.evaluate(list => list.scrollHeight)).toBeGreaterThan(bounds.height)
+  const last = matches.getByRole('option').last()
+  await handle.press('ArrowUp')
+  await expect(last).toHaveAttribute('aria-selected', 'true')
+  await expect(last.getByText('@atlas-research-collective-for-ocean-floor-mapping.survey.example.org', {
+    exact: true,
+  })).toBeInViewport({ ratio: 1 })
+  await expect(last).toHaveAccessibleName(/@atlas-research-collective-for-ocean-floor-mapping\.survey\.example\.org$/)
+  await expect(page.getByText('Choose a Bluesky result to sign in.')).toHaveCount(0)
+  expect(starts).toEqual([])
+})
+
 test.describe('touch account choices', () => {
   test.use({ hasTouch: true, isMobile: true })
 
@@ -104,7 +146,16 @@ test.describe('touch account choices', () => {
       headers: { location: callbackUrl(origin, approved) },
     }))
     await page.goto(`${origin}/sign-in`)
-    await page.getByRole('combobox', { name: 'ATProto handle' }).fill('atlas')
+    const handle = page.getByRole('combobox', { name: 'ATProto handle' })
+    const matches = page.getByRole('listbox')
+    await handle.fill('atlas')
+    await expect(matches).toBeVisible()
+    await page.getByRole('heading', { name: 'Sign in', exact: true }).tap()
+    await expect(matches).toBeHidden()
+    await expect(handle).toHaveValue('atlas')
+    await handle.tap()
+    await expect(matches).toBeVisible()
+    expect(starts).toEqual([])
     await page.getByRole('option', { name: 'Atlas Research @atlas.example.org' }).tap()
     await expect(page.getByRole('button', { name: 'Profile for @verified.example.org' })).toBeVisible()
     expect(starts).toEqual(['atlas.example.org'])
@@ -116,14 +167,15 @@ test('typing an exact handle previews the profile and falls back if its avatar c
 }) => {
   const { origin, starts } = authenticationSite
   const avatar = 'https://cdn.bsky.app/img/avatar/plain/atlas/avatar@jpeg'
-  await page.route(avatar, route => route.abort())
+  const avatarRequestPattern = /^https:\/\/cdn\.bsky\.app\/img\/avatar(?:_thumbnail)?\/plain\/atlas\/avatar@jpeg$/
+  await page.route(avatarRequestPattern, route => route.abort())
   await page.route(profileSearch, route => route.fulfill({
     json: { actors: [{ ...profileMatches[0], avatar }, profileMatches[1]] },
   }))
   await page.goto(`${origin}/sign-in`)
   const handle = page.getByRole('combobox', { name: 'ATProto handle' })
   const preview = page.getByRole('status')
-  const avatarRequest = page.waitForRequest(avatar)
+  const avatarRequest = page.waitForRequest(avatarRequestPattern)
   await handle.fill('@Atlas.Example.Org')
   await avatarRequest
   await expect(preview).toContainText('Atlas Research')
@@ -133,11 +185,12 @@ test('typing an exact handle previews the profile and falls back if its avatar c
   await expect(handle).toHaveValue('@Atlas.Example.Org')
   await expect(page.getByRole('listbox')).toBeHidden()
   expect(starts).toEqual([])
-  await handle.fill('at')
+  await handle.fill('atl')
   await expect(preview).toBeHidden()
   await expect(page.getByRole('listbox')).toBeVisible()
   await handle.press('Tab')
   await expect(page.getByRole('listbox')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Sign in with ATProto' })).toBeFocused()
   await handle.focus()
   await expect(page.getByRole('listbox')).toBeVisible()
   await page.getByRole('heading', { name: 'Sign in', exact: true }).click()
@@ -145,8 +198,7 @@ test('typing an exact handle previews the profile and falls back if its avatar c
   expect(starts).toEqual([])
 })
 
-test('only handle-like input is sent after an idle pause and newer searches cancel earlier ones', async ({ page }) => {
-  const firstRequest = deferredSignal()
+test('lookup starts at three handle characters, waits 100 ms for edits, and cancels stale requests', async ({ page }) => {
   const finishFirst = deferredSignal()
   const firstResponse = deferredSignal()
   const queries: Array<[string | null, string | null]> = []
@@ -155,7 +207,6 @@ test('only handle-like input is sent after an idle pause and newer searches canc
     const query = searchParams.get('q')
     queries.push([query, searchParams.get('limit')])
     if (query === 'atl') {
-      firstRequest.resolve()
       await finishFirst.promise
       try {
         await route.fulfill({ json: { actors: [profileMatches[0]] } })
@@ -172,22 +223,26 @@ test('only handle-like input is sent after an idle pause and newer searches canc
   await page.clock.pauseAt(1000)
   await page.goto('/sign-in')
   const handle = page.getByRole('combobox', { name: 'ATProto handle' })
-  for (const input of ['a', 'reader@example.org', 'https://example.org', 'private words']) {
+  for (const input of ['a', '@at', 'reader@example.org', 'https://example.org', 'private words']) {
     await handle.fill(input)
     await page.clock.runFor(300)
   }
   expect(queries).toEqual([])
 
-  await handle.fill('at')
-  await page.clock.runFor(100)
-  await handle.fill('  @ATL  ')
-  await page.clock.runFor(250)
-  await firstRequest.promise
+  const requestFor = (query: string) => page.waitForRequest(request =>
+    request.url().includes(`searchActorsTypeahead?q=${query}&`), { timeout: 3000 })
+  const firstRequest = requestFor('atl')
   try {
+    await handle.fill('  @ATL  ')
+    await firstRequest
     const cancelled = page.waitForEvent('requestfailed', request =>
       request.url().includes('searchActorsTypeahead?q=atl&'))
     await handle.fill('atlas')
-    await page.clock.runFor(250)
+    await page.clock.runFor(99)
+    expect(queries).toEqual([['atl', '5']])
+    const requestAt100ms = requestFor('atlas')
+    await page.clock.runFor(1)
+    await requestAt100ms
     await cancelled
     const current = page.getByRole('option', { name: '@atlas-team.example.org', exact: true })
     await expect(current).toBeVisible()
@@ -198,9 +253,18 @@ test('only handle-like input is sent after an idle pause and newer searches canc
   await firstResponse.promise
   await expect(page.getByRole('option')).toHaveAccessibleName('@atlas-team.example.org')
   expect(queries).toEqual([['atl', '5'], ['atlas', '5']])
+  for (const input of ['@at', '', 'private words']) {
+    await handle.fill(input)
+    await expect(page.getByRole('listbox')).toBeHidden()
+    const immediateRequest = requestFor('atlas')
+    await handle.fill('atlas')
+    await immediateRequest
+    await expect(page.getByRole('listbox')).toBeVisible()
+  }
+  expect(queries).toEqual([['atl', '5'], ['atlas', '5'], ['atlas', '5'], ['atlas', '5'], ['atlas', '5']])
 })
 
-test('a typed handle can be submitted with the match list open or an unavailable lookup', async ({
+test('a typed handle can be submitted after dismissing matches, with Enter, or when lookup fails', async ({
   page, authenticationSite,
 }) => {
   const { origin, starts } = authenticationSite
@@ -214,6 +278,9 @@ test('a typed handle can be submitted with the match list open or an unavailable
   const signIn = page.getByRole('button', { name: 'Sign in with ATProto' })
   await handle.fill('unavailable.example.org')
   await expect(matches).toBeVisible()
+  await page.getByRole('heading', { name: 'Sign in', exact: true }).click()
+  await expect(matches).toBeHidden()
+  expect(starts).toEqual([])
   await signIn.click()
   await expect(page.getByRole('alert')).toBeVisible()
   expect(starts).toEqual(['unavailable.example.org'])

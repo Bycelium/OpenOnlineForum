@@ -12,10 +12,13 @@ const callbackState = 'pilot-authorization-state'
 const authorizationUrl = new URL('https://accounts.example.test/authorize')
 
 async function connectToHostedServer(context: BrowserContext, backend: string) {
-  await context.route('https://public.api.bsky.app/**', route => route.fulfill({
-    headers: { 'access-control-allow-origin': '*' },
-    json: { actors: [{ handle: 'alice.pilot.example.test', displayName: 'Alice', avatar: 'https://cdn.bsky.app/alice.svg' }] },
-  }))
+  await context.route('https://public.api.bsky.app/**', route => {
+    const query = new URL(route.request().url()).searchParams.get('q')
+    return route.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      json: { actors: query === 'alice' ? [{ handle: 'alice.pilot.example.test', displayName: 'Alice', avatar: 'https://cdn.bsky.app/alice.svg' }] : [] },
+    })
+  })
   await context.route('https://cdn.bsky.app/**', route => route.fulfill({
     contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><circle cx="5" cy="5" r="5"/></svg>',

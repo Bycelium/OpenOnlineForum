@@ -1,10 +1,10 @@
-import { useEffect, useId, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { ProfileSuggestion, SearchProfiles } from '../../ports/queries/profile_search.ts'
 import './atproto_sign_in.css'
 
 function queryFor(handle: string) {
   const query = handle.trim().replace(/^@/, '').toLowerCase()
-  return /^[a-z0-9][a-z0-9.-]{1,252}$/.test(query) ? query : ''
+  return /^[a-z0-9][a-z0-9.-]{2,252}$/.test(query) ? query : ''
 }
 
 function ProfileSummary({ profile }: { profile: ProfileSuggestion }) {
@@ -36,9 +36,11 @@ export function AtprotoSignIn({ start, searchProfiles, disabled, redirecting }: 
   disabled: boolean
   redirecting: boolean
 }) {
+  const handleId = useId()
   const errorId = useId()
   const matchesId = useId()
-  const matchActionId = useId()
+  const handleField = useRef<HTMLDivElement>(null)
+  const lookupStarted = useRef(false)
   const [handle, setHandle] = useState('')
   const [focused, setFocused] = useState(false)
   const [dismissed, setDismissed] = useState(false)
@@ -57,16 +59,18 @@ export function AtprotoSignIn({ start, searchProfiles, disabled, redirecting }: 
   const canSearch = focused && !dismissed && !disabled && !selected
   const expanded = canSearch && !preview && matches.length > 0
   const activeId = expanded && activeIndex >= 0 ? `${matchesId}-${activeIndex}` : undefined
-  const description = [expanded ? matchActionId : '', problem ? errorId : ''].filter(Boolean).join(' ')
 
   useEffect(() => {
     if (!canSearch || !query || results?.query === query) return
 
     const controller = new AbortController()
-    const delay = window.setTimeout(async () => {
+    async function lookup() {
+      lookupStarted.current = true
       const profiles = await searchProfiles(query, controller.signal).catch(() => [])
       if (!controller.signal.aborted) setResults({ query, profiles })
-    }, 250)
+    }
+    const delay = lookupStarted.current ? window.setTimeout(lookup, 100) : undefined
+    if (delay === undefined) void lookup()
 
     return () => {
       window.clearTimeout(delay)
@@ -75,11 +79,31 @@ export function AtprotoSignIn({ start, searchProfiles, disabled, redirecting }: 
   }, [canSearch, query, results?.query, searchProfiles])
 
   useEffect(() => {
+    if (!canSearch) return
+    function dismissOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !handleField.current?.contains(event.target)) dismissMatches()
+    }
+    document.addEventListener('pointerdown', dismissOutside, true)
+    return () => document.removeEventListener('pointerdown', dismissOutside, true)
+  }, [canSearch])
+
+  useEffect(() => {
     if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' })
   }, [activeId])
 
   function dismissMatches() {
     setDismissed(true)
+    setActiveIndex(-1)
+  }
+
+  function editHandle(value: string) {
+    if (!queryFor(value)) {
+      lookupStarted.current = false
+      setResults(undefined)
+    }
+    setHandle(value)
+    setSelected(undefined)
+    setDismissed(false)
     setActiveIndex(-1)
   }
 
@@ -127,10 +151,11 @@ export function AtprotoSignIn({ start, searchProfiles, disabled, redirecting }: 
 
   return (
     <form className="forum-form" onSubmit={submit} noValidate>
-      <label className="form-field">
-        ATProto handle
-        <span className="handle-input">
+      <div className="form-field">
+        <label htmlFor={handleId}>ATProto handle</label>
+        <div className="handle-input" ref={handleField}>
           <input
+            id={handleId}
             name="handle"
             type="text"
             autoComplete="username"
@@ -143,7 +168,7 @@ export function AtprotoSignIn({ start, searchProfiles, disabled, redirecting }: 
             aria-expanded={expanded}
             aria-controls={expanded ? matchesId : undefined}
             aria-activedescendant={activeId}
-            aria-describedby={description || undefined}
+            aria-describedby={problem ? errorId : undefined}
             onFocus={() => {
               setFocused(true)
               setDismissed(false)
@@ -152,12 +177,7 @@ export function AtprotoSignIn({ start, searchProfiles, disabled, redirecting }: 
               setFocused(false)
               setActiveIndex(-1)
             }}
-            onChange={event => {
-              setHandle(event.target.value)
-              setSelected(undefined)
-              setDismissed(false)
-              setActiveIndex(-1)
-            }}
+            onChange={event => editHandle(event.target.value)}
             onKeyDown={navigateMatches}
             readOnly={disabled}
             required
@@ -170,28 +190,29 @@ export function AtprotoSignIn({ start, searchProfiles, disabled, redirecting }: 
               <span>yourname.aster.id</span>
             </span>
           </span>
-        </span>
-      </label>
-      {expanded && (
-        <div className="account-matches">
-          <p className="account-match-action" id={matchActionId}>Choose a Bluesky result to sign in.</p>
-          <ul className="account-match-list" id={matchesId} role="listbox" aria-label="Public account matches">
-            {matches.map((profile, index) => (
-              <li
-                className="account-match"
-                id={`${matchesId}-${index}`}
-                key={profile.handle}
-                role="option"
-                aria-selected={index === activeIndex}
-                onClick={() => beginSignIn(profile.handle, profile)}
-              >
-                <ProfileSummary profile={profile} />
-                <span className="account-match-arrow" aria-hidden="true">→</span>
-              </li>
-            ))}
-          </ul>
+          {expanded && (
+            <ul className="account-match-list" id={matchesId} role="listbox" aria-label="Public account matches">
+              {matches.map((profile, index) => (
+                <li
+                  className="account-match"
+                  id={`${matchesId}-${index}`}
+                  key={profile.handle}
+                  role="option"
+                  aria-selected={index === activeIndex}
+                  onPointerDown={event => {
+                    // Keep input focus until the option click arrives.
+                    if (event.button === 0) event.preventDefault()
+                  }}
+                  onClick={() => beginSignIn(profile.handle, profile)}
+                >
+                  <ProfileSummary profile={profile} />
+                  <span className="account-match-arrow" aria-hidden="true">→</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-      )}
+      </div>
       {preview && (
         <div className="account-match account-match-preview" role="status">
           <ProfileSummary profile={preview} />

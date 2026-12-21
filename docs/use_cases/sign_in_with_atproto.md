@@ -40,9 +40,9 @@ A visitor wants to sign in to create a forum or publish a session. The hosted pi
 
 ## Find and preview a public account
 
-- **Given** Alice is viewing the sign-in page
-- **When** she enters at least two handle characters, with an optional leading `@`, and pauses typing for 250 milliseconds
-- **Then** the browser sends the typed prefix to `public.api.bsky.app` and shows up to five public matches, with their full handles and avatars and display names where available. An exact typed match shows its profile preview after the same pause. Typing and hovering do not start sign-in.
+- **Given** Alice is signed out on the sign-in page
+- **When** she types or pastes at least three handle characters, excluding an optional leading `@`
+- **Then** the browser immediately searches `public.api.bsky.app`. Up to five accounts appear in a floating list below the field, with full handles, display names, and avatar thumbnails where available. The controls stay in place. An exact match shows a preview. Typing or hovering never starts sign-in.
 
 ## Start sign-in from a public account match
 
@@ -53,8 +53,8 @@ A visitor wants to sign in to create a forum or publish a session. The hosted pi
 ## Edit a handle or dismiss matches
 
 - **Given** Alice has typed a handle or selected a public account match
-- **When** she edits the handle or presses **Escape** while matches are open
-- **Then** editing updates the handle and its matches or preview, and **Escape** dismisses the open matches. Neither action starts sign-in.
+- **When** she edits the handle, presses **Escape** while matches are open, or clicks or taps outside the matches
+- **Then** the browser waits 100 milliseconds after later edits. Fewer than three handle characters clear the matches and preview. Reaching three again starts a search immediately. **Escape** or a click or tap outside the list dismisses it and preserves the typed handle. Keyboard and manual sign-in remain available.
 
 ## Continue with a typed handle
 

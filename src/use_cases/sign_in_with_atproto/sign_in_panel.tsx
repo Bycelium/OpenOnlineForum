@@ -65,18 +65,7 @@ export function SignInPanel({ start, searchProfiles, standalone, renderAccountCh
   }
 
   return (
-    <div
-      className="sign-in-panel"
-      onPointerDown={event => {
-        const focused = document.activeElement
-        if (event.button !== 0 || !event.currentTarget.contains(focused)) return
-        if (!focused?.matches('[role="combobox"][aria-expanded="true"]')) return
-        if (event.target instanceof Element && event.target.closest('button, [role="option"]')) {
-          // Keep the choices and buttons in place until the pending click is delivered.
-          event.preventDefault()
-        }
-      }}
-    >
+    <div className="sign-in-panel">
       {standalone && <h1 className="sign-in-panel-title">Sign in</h1>}
       <AtprotoSignIn
         start={startAtproto}
