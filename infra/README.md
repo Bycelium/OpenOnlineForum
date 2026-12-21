@@ -48,7 +48,7 @@ echo "$OS_REGION_NAME"
 
 ### Plan and apply
 
-Initialize and plan from `infra/`. A fresh plan adds two resources, the `open-online-forums-pilot` SSH key pair and the VM with cloud-init. The VM uses the project’s existing default OpenStack security group. The provider selects the latest public Ubuntu 24.04 image for creation. Existing VMs keep their boot disks when newer images appear. [Resource configuration](main.tf)
+Initialize and plan from `infra/`. A fresh plan adds two resources, the `open-online-forums-pilot` SSH key pair and the VM with cloud-init. The project’s default OpenStack security group must allow public TCP `80` and `443` and TCP `22` from `ssh_admin_cidr`. The provider selects the latest public Ubuntu 24.04 image for creation. Existing VMs keep their boot disks when newer images appear. [Resource configuration](main.tf)
 
 ```sh
 tofu init -lockfile=readonly
@@ -57,17 +57,18 @@ tofu plan -var-file=.deploy/deployment.tfvars
 
 To resume a partial apply that created only the key pair, keep the encrypted state and passphrase and confirm the OpenRC region is the same. Run `tofu state list` from `infra/` and verify it includes `openstack_compute_keypair_v2.pilot`. The next plan should add only the VM and show zero destroys.
 
-After planning succeeds, use `tofu apply -var-file=.deploy/deployment.tfvars` from `infra/`. Review the fresh plan before approving. Confirming creation starts billing for the VM.
+After planning succeeds, use `tofu apply -var-file=.deploy/deployment.tfvars` from `infra/`. Review the fresh plan before approving. On an existing deployment, stop and verify the project, region, and state if the plan shows unexpected creations or replacements. Confirming creation starts billing for the VM.
 
 If `infra/.deploy/` is lost, restore the inputs and encrypted state with the separately backed-up passphrase. If state is unavailable, import existing resources before applying changes.
 
 ## Host and credentials
 
-After apply, run `VM_IPV4=$(tofu output -raw public_ipv4)` from `infra/`. Point the apex `A` record at that address, remove any apex `AAAA` pointing elsewhere, and preserve `_atproto` TXT for the handle. Verify public DNS with `dig +short A openonlineforums.org` if `dig` is installed separately. Check the SSH host fingerprint against the OVHcloud console before accepting it.
+After apply, view the VM address with `tofu output -raw public_ipv4` from `infra/`. Point the apex `A` record at that address, remove any apex `AAAA` pointing elsewhere, and preserve `_atproto` TXT for the handle. Verify public DNS with `dig +short A openonlineforums.org` if `dig` is installed separately. Check the SSH host fingerprint against the OVHcloud console before accepting it.
 
-Create an app password for `@openonlineforums.org`. Once DNS resolves to the VM, return to the repository root and run setup in the same shell. Setup waits for cloud-init and checks the host firewall before requesting the app password or installing Docker. [App passwords](https://bsky.app/settings/app-passwords) · [Installer](setup.sh)
+Create an app password for `@openonlineforums.org`. Once DNS resolves to the VM, run these commands from `infra/` in the same shell. Setup waits for cloud-init and checks the host firewall before requesting the app password or installing Docker. [App passwords](https://bsky.app/settings/app-passwords) · [Installer](setup.sh)
 
 ```bash
+VM_IPV4=$(tofu output -raw public_ipv4)
 cd ..
 infra/setup.sh "ubuntu@$VM_IPV4"
 ```
@@ -80,7 +81,7 @@ Run setup with `--rotate` to replace the PDS app password. Setup reads it from a
 
 OpenTofu renders `infra/firewall.nft.tftpl` with `ssh_admin_cidr`. On first boot, cloud-init writes the rules to `/etc/nftables.conf` and enables `nftables.service` to load them at boot. Once loaded, the `inet oof` table filters incoming packets in `ingress` before Docker DNAT. It limits SSH on TCP `22` to `ssh_admin_cidr` and allows public TCP `80` and `443` and required networking traffic. OpenTofu ignores `user_data` updates on existing VMs to avoid replacement. [Resource configuration](main.tf) · [Ubuntu nftables](https://documentation.ubuntu.com/security/security-features/network/firewall/nftables/)
 
-On the VM, confirm cloud-init has finished and inspect the active chain.
+On the VM, confirm cloud-init has finished and inspect the active chain. If the firewall fails to load at boot, SSH and Docker can still start. Recheck the rules with the same `nft` command after a reboot.
 
 ```sh
 sudo cloud-init status --wait
@@ -91,7 +92,9 @@ When the SSH source address changes, update `ssh_admin_cidr` in `.deploy/deploym
 
 ## Release operations
 
-The `open-online-forums-deploy.service` journal records `outcome=deployed` after HTTPS `/api/healthz` and `/api/forums` pass. These probes exercise public reads. On activation failure, the deployer attempts to restore the last accepted release or remove the failed app container if no release exists. Subsequent polls skip the commit recorded in `/var/lib/open-online-forums/rejected`. [Deployer](deploy.sh)
+Setup configures Cosign under the deployment service’s `HOME` (`/var/lib/open-online-forums`) to use `https://sigstore.github.io/root-signing` because the production CDN can return HTTP 403 on OVH. Sigstore publishes signed TUF metadata to this GitHub-hosted repository before the CDN, and Cosign verifies it with its embedded trust root before checking release signatures. [Sigstore publishing](https://github.com/sigstore/root-signing#operation) · [Installer](setup.sh)
+
+The `open-online-forums-deploy.service` journal records `outcome=deployed` after HTTPS `/api/healthz` and `/api/forums` pass. These probes exercise public reads. On activation failure, the deployer attempts to restore the last accepted release or remove the failed app container if no release exists. Polls skip the commit recorded in `/var/lib/open-online-forums/rejected`. A `signature_unverified` outcome is retried on the next poll without creating a rejection marker. [Deployer](deploy.sh)
 
 Verify public access from the workstation. Expect `{"ok":true}` and a JSON array, respectively.
 
@@ -100,4 +103,10 @@ curl -fsS https://openonlineforums.org/api/healthz
 curl -fsS https://openonlineforums.org/api/forums
 ```
 
-On the VM, `sudo /opt/open-online-forums/deploy.sh refresh` recreates the current release. `sudo /opt/open-online-forums/deploy.sh rollback` requires a previous accepted image and holds the replaced commit as rejected. Both use the current host configuration, app password, and PDS records.
+On the VM, `sudo /opt/open-online-forums/deploy.sh refresh` recreates the current accepted release. `sudo /opt/open-online-forums/deploy.sh rollback` requires a previous accepted image and holds the replaced commit as rejected. Both use the current host configuration, app password, and PDS records.
+
+### Retry a rejected first activation
+
+On the VM, stop the timer with `sudo systemctl stop open-online-forums-deploy.timer`. Check `systemctl status open-online-forums-deploy.service` and let any active service job finish. Check the journal with `sudo journalctl -u open-online-forums-deploy.service`, resolve the cause, and compare the rejected SHA from `sudo cat /var/lib/open-online-forums/rejected` with the current SHA from `git ls-remote https://github.com/Bycelium/OpenOnlineForum.git refs/heads/main`.
+
+Run `sudo rm /var/lib/open-online-forums/rejected` only once you confirm the marker names the current `main` commit you intend to retry. Start the service with `sudo systemctl start open-online-forums-deploy.service`. Resume the timer with `sudo systemctl start open-online-forums-deploy.timer` even if the retry fails. If `main` has moved, keep the marker and resume the timer to pick up the new commit.

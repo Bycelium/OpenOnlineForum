@@ -148,6 +148,7 @@ EOF
   fi
   exec {lock_fd}>"$state_dir/deploy.lock"
   flock -w 900 "$lock_fd" || fail 'Timed out waiting for the deployment lock.'
+  HOME=$state_dir timeout --kill-after=5s 60s /usr/local/bin/cosign initialize --mirror https://sigstore.github.io/root-signing
   install -o root -g root -m 0755 "$script_dir/deploy.sh" "$deploy_dir/deploy.sh"
   install -o root -g root -m 0644 "$script_dir/compose.yaml" "$deploy_dir/compose.yaml"
   if ! cmp -s "$script_dir/Caddyfile" "$deploy_dir/Caddyfile"; then
