@@ -31,8 +31,9 @@ for filename in deployment.tfvars openstack-target state-passphrase; do
 done
 
 # The target file pins the intended project and region independently of the current shell.
-read -r project region < "$private_dir/openstack-target"
-[[ $project =~ ^[0-9a-fA-F]{32}$ && $region =~ ^[A-Z0-9-]+$ ]] ||
+mapfile -t target < "$private_dir/openstack-target"
+read -r project region <<< "${target[0]:-}"
+[[ ${#target[@]} == 1 && $project =~ ^[0-9a-fA-F]{32}$ && $region =~ ^[A-Z0-9-]+$ ]] ||
   fail "Put the OVHcloud OpenStack project ID and region on one line in openstack-target."
 [[ ${OS_PROJECT_ID:-${OS_TENANT_ID:-}} == "$project" &&
    ${OS_TENANT_ID:-$project} == "$project" && ${OS_REGION_NAME:-} == "$region" ]] ||
