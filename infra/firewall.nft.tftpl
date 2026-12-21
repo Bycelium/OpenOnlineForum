@@ -1,0 +1,20 @@
+destroy table inet oof
+
+table inet oof {
+  chain ingress {
+    # Check the public destination port before Docker performs DNAT.
+    type filter hook prerouting priority mangle; policy drop;
+
+    iifname "lo" accept
+    ct state established,related accept
+    iifname "docker0" accept
+    iifname "br-*" accept
+
+    meta nfproto ipv4 udp sport 67 udp dport 68 accept
+    meta nfproto ipv6 udp sport 547 udp dport 546 accept
+    meta l4proto { icmp, icmpv6 } accept
+
+    tcp dport { 80, 443 } accept
+    ip saddr ${ssh_admin_cidr} tcp dport 22 accept
+  }
+}

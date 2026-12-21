@@ -4,8 +4,7 @@ For current behavior, see the [journeys](journeys/README.md), [use cases](use_ca
 
 ## First hosted pilot
 
-- Deploy the pilot at `openonlineforums.org` once OVHcloud provisioning can proceed. [Hosted pilot deployment guide](../infra/README.md)
-- On the live site, follow [Share a talk idea with other researchers](journeys/share_a_talk_idea_with_other_researchers/README.md) with a verified ATproto account. Sign in, create a forum, publish a talk, and open the shared link while signed out. After an application restart, check that the forum and talk are still available at the same URLs.
+- On the live site, follow [Share a talk idea with other researchers](journeys/share_a_talk_idea_with_other_researchers/README.md) with a verified ATproto account. Sign in, create a forum, publish a talk, and open the shared link while signed out. After an application restart, check that the forum and talk are still available at the same URLs. [Hosted pilot operations](../infra/README.md#release-operations)
 - Consider adding automated checks for secrets and known vulnerabilities in the built image before publication. [CI workflow](../.github/workflows/ci.yml)
 
 ## Candidate journeys

@@ -12,6 +12,7 @@ pilot.env
 /coverage/
 
 # Operator credentials and deployment files
+/infra/.deploy/
 *openrc*.sh
 openrc
 .openrc

@@ -1,6 +1,4 @@
-# Copy this file to deployment.tfvars in the private pilot directory.
-# Use the public Ubuntu 24.04 amd64 image ID from the selected OVHcloud region.
-image_id       = "REPLACE_WITH_REGION_IMAGE_UUID"
+# Copy this file to infra/.deploy/deployment.tfvars with mode 0600.
 ssh_public_key = "REPLACE_WITH_OPENSSH_PUBLIC_KEY"
 ssh_admin_cidr = "198.51.100.10/32"
 # flavor_name  = "d2-2"

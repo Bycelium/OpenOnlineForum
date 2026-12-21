@@ -3,17 +3,6 @@ provider "openstack" {
   domain_name = "default"
 }
 
-variable "image_id" {
-  description = "Region-specific ID of OVHcloud's Ubuntu 24.04 amd64 image."
-  type        = string
-  nullable    = false
-
-  validation {
-    condition     = can(regex("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$", var.image_id))
-    error_message = "Use the Ubuntu 24.04 amd64 image UUID from the selected region."
-  }
-}
-
 variable "flavor_name" {
   description = "Discovery instance size."
   type        = string
@@ -48,47 +37,48 @@ variable "ssh_admin_cidr" {
   }
 }
 
+data "openstack_images_image_v2" "ubuntu" {
+  name        = "Ubuntu 24.04"
+  visibility  = "public"
+  most_recent = true
+}
+
+locals {
+  pilot_firewall = templatefile("${path.module}/firewall.nft.tftpl", {
+    ssh_admin_cidr = var.ssh_admin_cidr
+  })
+
+  pilot_firewall_init = <<-SH
+    printf '%s' "$1" > /etc/nftables.conf
+    # Disable the stock stop command that flushes other services' tables.
+    install -d /etc/systemd/system/nftables.service.d
+    printf '%s\n' '[Service]' 'ExecStop=' > /etc/systemd/system/nftables.service.d/preserve-rules.conf
+    nft -f /etc/nftables.conf
+    systemctl enable --now nftables.service
+  SH
+}
+
 resource "openstack_compute_keypair_v2" "pilot" {
   name       = "open-online-forums-pilot"
   public_key = trimspace(var.ssh_public_key)
 }
 
-resource "openstack_networking_secgroup_v2" "pilot" {
-  name = "open-online-forums-pilot"
-}
-
-resource "openstack_networking_secgroup_rule_v2" "ingress" {
-  for_each = {
-    ssh   = { port = 22, cidr = var.ssh_admin_cidr }
-    http  = { port = 80, cidr = "0.0.0.0/0" }
-    https = { port = 443, cidr = "0.0.0.0/0" }
-  }
-
-  direction         = "ingress"
-  ethertype         = "IPv4"
-  protocol          = "tcp"
-  port_range_min    = each.value.port
-  port_range_max    = each.value.port
-  remote_ip_prefix  = each.value.cidr
-  security_group_id = openstack_networking_secgroup_v2.pilot.id
-}
-
 resource "openstack_compute_instance_v2" "pilot" {
-  name            = "open-online-forums-pilot"
-  flavor_name     = var.flavor_name
-  key_pair        = openstack_compute_keypair_v2.pilot.name
-  security_groups = [openstack_networking_secgroup_v2.pilot.name]
+  name        = "open-online-forums-pilot"
+  flavor_name = var.flavor_name
+  image_id    = data.openstack_images_image_v2.ubuntu.id
+  key_pair    = openstack_compute_keypair_v2.pilot.name
+
+  user_data = "#cloud-config\n${yamlencode({
+    ssh_pwauth = false
+    bootcmd = [[
+      "cloud-init-per", "once", "oof-firewall", "sh", "-ec",
+      local.pilot_firewall_init, "oof-firewall", local.pilot_firewall
+    ]]
+  })}"
 
   metadata = {
     "ovh-monthly-instance" = "1"
-  }
-
-  block_device {
-    boot_index            = 0
-    uuid                  = var.image_id
-    source_type           = "image"
-    destination_type      = "local"
-    delete_on_termination = true
   }
 
   network {
@@ -97,6 +87,7 @@ resource "openstack_compute_instance_v2" "pilot" {
 
   lifecycle {
     prevent_destroy = true
+    ignore_changes  = [image_id, user_data]
   }
 }
 

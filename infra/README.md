@@ -1,93 +1,112 @@
-# Host Open Online Forums
+# Hosted infrastructure
 
-This guide provisions the first hosted release at `openonlineforums.org` using OVHcloud Public Cloud and deploys releases from [Bycelium/OpenOnlineForum](https://github.com/Bycelium/OpenOnlineForum). The first publication creates real public records. Every verified ATproto account can publish and anyone can read.
+`openonlineforums.org` runs on one OVHcloud Ubuntu 24.04 amd64 VM. Docker Compose runs the app and Caddy. The dedicated `@openonlineforums.org` account stores public forums and talks in its ATproto PDS. [Resources](main.tf) · [Compose](compose.yaml)
 
-## Prepare GitHub
+| Change | Entry point |
+| --- | --- |
+| VM or cloud SSH key pair | Run OpenTofu from the workstation. [OpenTofu reference](#opentofu) |
+| Firewall on the running VM | Edit the Ubuntu host rules. [Host firewall](#host-firewall) |
+| Compose, Caddy, installer or deployment units | Run `infra/setup.sh <ssh-target>` from the trusted checkout with key-based SSH and `sudo`. It transfers committed files from `HEAD` and enables the systemd timer. [Installer](setup.sh) |
+| Application image | CI signs and publishes to GHCR after checks pass on protected `main` in the public repository. The VM checks the branch tip every five minutes and verifies the digest’s signature against the publishing workflow and commit. [CI](../.github/workflows/ci.yml) · [Timer](open-online-forums-deploy.timer) |
 
-1. Review the repository, its history, and security settings before changing its visibility to public. Enable private vulnerability reporting.
-2. Protect `main` and require pull requests to pass **Application**, **HTTP and UI**, **ATproto**, and **Infrastructure**. The publish job runs only for the public repository on protected `main` after these checks pass. Pull requests, private repositories, and unprotected branches do not publish.
-3. Make the GHCR `openonlineforum` package public. If the package does not exist yet, run the CI workflow manually on protected `main` with **Actions**, **CI**, and **Run workflow**, then set its package visibility to public. Future pushes to protected `main` publish signed images after the checks pass.
+## OpenTofu
 
-## Provision the host
+Use the locked OpenStack provider and the `default` workspace. The local backend stores encrypted state in `infra/.deploy/terraform.tfstate`. The PBKDF2 `pilot` key provider reads `infra/.deploy/state-passphrase` and trims surrounding whitespace. [Provider and encryption](versions.tf)
 
-Create an OVHcloud Public Cloud project. Select an available France `GRA` region and find the region-specific UUID of the Ubuntu 24.04 amd64 image in the OVH OpenStack dashboard. The configuration provisions a monthly billed d2-2 instance with a public IPv4 address. Download the OpenRC for the same project and region and keep it private. Keep credentials and logs private and never paste them into chat.
+### Prepare the target and inputs
 
-From a trusted checkout with Nix installed, enter the infrastructure shell. Create a private directory on encrypted storage outside the checkout and give it mode 700. The example below uses a directory under your home directory. Ensure that location is encrypted.
+You need Nix with flakes enabled, an SSH key pair, DNS access, the dedicated ATproto account, and an active OVHcloud project. The OpenStack user needs access to instances, key pairs, and images. [OpenStack access](https://docs.ovhcloud.com/en/guides/public-cloud/cross-functional/create-and-delete-a-user)
 
-```sh
-nix develop .#infra
-PILOT_DIR="$HOME/.local/state/open-online-forums-pilot"
-install -d -m 700 "$PILOT_DIR"
-cp infra/deployment.tfvars.example "$PILOT_DIR/deployment.tfvars"
-chmod 600 "$PILOT_DIR/deployment.tfvars"
-$EDITOR "$PILOT_DIR/deployment.tfvars"
-```
+Choose an OpenStack compute region enabled for your project where `d2-2` is available and Horizon lists public Ubuntu 24.04 under **Compute → Images**. `GRA` is the Gravelines site label. Use the exact enabled region code, such as `GRA11` if it is available to your project. Download the matching OpenRC from the user’s menu under **Project Management → Users**. [Region availability](https://www.ovhcloud.com/fr/public-cloud/regions-availability/) · [Regional OpenRC](https://docs.ovhcloud.com/en/guides/public-cloud/cross-functional/compute-set-openstack-environment-variables)
 
-Edit `deployment.tfvars` with the image UUID, your existing SSH public key line, and your current public IPv4 address followed by `/32` as `ssh_admin_cidr`. The included `d2-2` default selects the instance size. Create `openstack-target` containing the 32-character hexadecimal OVH OpenStack project ID and the exact region code from `OS_REGION_NAME` in the OpenRC on one line, separated by a space. Use a private editor and set its permissions to 600. Generate the encryption passphrase once and preserve it with the state.
+From the repository root, enter `nix develop .#infra`, then run these commands. The variables template copy preserves an existing file. Mode `0700` limits directory access to the owner, and `0600` limits file read and write access to the owner. [Toolchain](../flake.nix)
 
 ```sh
-(umask 077; $EDITOR "$PILOT_DIR/openstack-target")
-chmod 600 "$PILOT_DIR/openstack-target"
-(umask 077; set -o noclobber; openssl rand -hex 32 > "$PILOT_DIR/state-passphrase")
+cd infra
+umask 077
+install -d -m 0700 .deploy
+cp -n deployment.tfvars.example .deploy/deployment.tfvars
 ```
 
-Source the OpenRC for the pinned project and region, then inspect and apply the plan. The apply command creates a fresh plan, asks for `apply`, and requires the infrastructure checkout to be clean. Review the displayed plan before confirming.
+If you already have a passphrase, skip its creation. If state or a backup exists and the passphrase is missing, restore the original. Generate a passphrase once from `infra/` for fresh state.
 
 ```sh
-source /absolute/path/to/private-openrc.sh
-infra/provision.sh plan "$PILOT_DIR"
-infra/provision.sh apply "$PILOT_DIR"
+set -C
+openssl rand -hex 32 > .deploy/state-passphrase
+set +C
 ```
 
-Record the public IPv4 shown by the apply. The confirmed apply logs its UTC timestamps, checkout commit, OpenStack project and region, planned resource addresses and actions, and outcome in `$PILOT_DIR/infrastructure.log`. Back up the encrypted state and its passphrase separately from the VM, along with the private directory needed to manage the instance. Never share credentials, state, or logs.
+Before planning, edit `.deploy/deployment.tfvars`. Set `ssh_public_key` to the full line from your SSH `.pub` file and `ssh_admin_cidr` to the public IPv4 address you connect from with `/32`, replacing the example address. `flavor_name` is optional and defaults to `d2-2`. [Example inputs](deployment.tfvars.example)
 
-## Set up the host and DNS
+Save the downloaded OpenRC as `infra/.deploy/openrc.sh`. Once all three files exist, set their permissions from `infra/` and source the OpenRC. Enter the OpenStack password at the prompt and verify `OS_PROJECT_ID` (or `OS_TENANT_ID`) and `OS_REGION_NAME` against the intended OVHcloud project and region.
 
-Point the root `A` record for `openonlineforums.org` to the instance IPv4 address. Leave the `_atproto` TXT and `www` records unchanged. Do not add an `AAAA` record. Confirm DNS returns the instance address and verify SSH key access as `ubuntu` before setup. Install `dig` separately if your machine lacks it.
+```bash
+chmod 0600 .deploy/{deployment.tfvars,state-passphrase,openrc.sh}
+source .deploy/openrc.sh
+echo "$OS_REGION_NAME"
+```
+
+### Plan and apply
+
+Initialize and plan from `infra/`. A fresh plan adds two resources, the `open-online-forums-pilot` SSH key pair and the VM with cloud-init. The project’s default OpenStack security group must allow public TCP `80` and `443` and TCP `22` from `ssh_admin_cidr`. The provider selects the latest public Ubuntu 24.04 image for creation. Existing VMs keep their boot disks when newer images appear. [Resource configuration](main.tf)
 
 ```sh
-dig +short A openonlineforums.org
-ssh ubuntu@VPS_IPV4 true
+tofu init -lockfile=readonly
+tofu plan -var-file=.deploy/deployment.tfvars
 ```
 
-Run the following command from the trusted local checkout. It transfers the required files from committed `HEAD`, so commit those files and keep them clean before running it. It opens an SSH terminal for sudo and asks privately for the dedicated account’s PDS app password on first setup. The installer configures key-only SSH.
+To resume a partial apply that created only the key pair, keep the encrypted state and passphrase and confirm the OpenRC region is the same. Run `tofu state list` from `infra/` and verify it includes `openstack_compute_keypair_v2.pilot`. The next plan should add only the VM and show zero destroys.
+
+After planning succeeds, use `tofu apply -var-file=.deploy/deployment.tfvars` from `infra/`. Review the fresh plan before approving. On an existing deployment, stop and verify the project, region, and state if the plan shows unexpected creations or replacements. Confirming creation starts billing for the VM.
+
+If `infra/.deploy/` is lost, restore the inputs and encrypted state with the separately backed-up passphrase. If state is unavailable, import existing resources before applying changes.
+
+## Host and credentials
+
+After apply, view the VM address with `tofu output -raw public_ipv4` from `infra/`. Point the apex `A` record at that address, remove any apex `AAAA` pointing elsewhere, and preserve `_atproto` TXT for the handle. Verify public DNS with `dig +short A openonlineforums.org` if `dig` is installed separately. Check the SSH host fingerprint against the OVHcloud console before accepting it.
+
+Create an app password for `@openonlineforums.org`. Once DNS resolves to the VM, run these commands from `infra/` in the same shell. Setup waits for cloud-init and checks the host firewall before requesting the app password or installing Docker. [App passwords](https://bsky.app/settings/app-passwords) · [Installer](setup.sh)
+
+```bash
+VM_IPV4=$(tofu output -raw public_ipv4)
+cd ..
+infra/setup.sh "ubuntu@$VM_IPV4"
+```
+
+The installer creates `/etc/open-online-forums/pilot.env` once. Preserve the PDS account DID and collection namespace across releases. The cloud key pair supplies the launch key. Existing SSH access is controlled by `~ubuntu/.ssh/authorized_keys`. [Host defaults](setup.sh)
+
+Run setup with `--rotate` to replace the PDS app password. Setup reads it from a hidden SSH prompt and stores it in cleartext at `/etc/open-online-forums/pds-app-password`, owned by UID `1000` with mode `0400` inside the root-owned `0700` directory. Compose mounts it read-only for the app alone. Verify a PDS write before revoking the old password. [Installer](setup.sh) · [App password mount](compose.yaml)
+
+## Host firewall
+
+OpenTofu renders `infra/firewall.nft.tftpl` with `ssh_admin_cidr`. On first boot, cloud-init writes the rules to `/etc/nftables.conf` and enables `nftables.service` to load them at boot. Once loaded, the `inet oof` table filters incoming packets in `ingress` before Docker DNAT. It limits SSH on TCP `22` to `ssh_admin_cidr` and allows public TCP `80` and `443` and required networking traffic. OpenTofu ignores `user_data` updates on existing VMs to avoid replacement. [Resource configuration](main.tf) · [Ubuntu nftables](https://documentation.ubuntu.com/security/security-features/network/firewall/nftables/)
+
+On the VM, confirm cloud-init has finished and inspect the active chain. If the firewall fails to load at boot, SSH and Docker can still start. Recheck the rules with the same `nft` command after a reboot.
 
 ```sh
-infra/setup.sh ubuntu@VPS_IPV4
+sudo cloud-init status --wait
+sudo nft list chain inet oof ingress
 ```
 
-The public account is `@openonlineforums.org`, with DID `did:plc:cwzlyxctdcmvn6lim5eq7gr5` and PDS `https://scalycap.us-west.host.bsky.network`. The account owns records under `org.openonlineforums`. Preserve its DID and collection namespace across releases and any future PDS migration. To replace the app password, run `infra/setup.sh ubuntu@VPS_IPV4 --rotate` and enter the replacement privately.
+When the SSH source address changes, update `ssh_admin_cidr` in `.deploy/deployment.tfvars` for future VMs. On the running VM, keep the current SSH session open and add the new CIDR with `sudoedit /etc/nftables.conf`. Run `sudo nft -c -f /etc/nftables.conf` to validate and `sudo systemctl reload nftables` to apply. Verify a second SSH connection from the new address before removing the old CIDR and repeating validation and reload. Use OVHcloud rescue mode to repair the file if SSH is unavailable. [Ubuntu nftables](https://documentation.ubuntu.com/security/security-features/network/firewall/nftables/) · [OVHcloud rescue mode](https://docs.ovhcloud.com/en/guides/public-cloud/compute/put-an-instance-in-rescue-mode)
 
-With a deployed release, setup runs `deploy.sh refresh` automatically after a password rotation or a change to `compose.yaml`, `Caddyfile`, or `pilot.env`. Once setup has recorded the configuration, rerunning it with the same configuration skips the refresh and leaves a healthy release running. On the host, read `/var/lib/open-online-forums/setup` with `sudo` for setup outcomes, UTC timestamps, and checkout commits. Keep the log private.
+## Release operations
 
-## Verify and operate
+Setup configures Cosign under the deployment service’s `HOME` (`/var/lib/open-online-forums`) to use `https://sigstore.github.io/root-signing` because the production CDN can return HTTP 403 on OVH. Sigstore publishes signed TUF metadata to this GitHub-hosted repository before the CDN, and Cosign verifies it with its embedded trust root before checking release signatures. [Sigstore publishing](https://github.com/sigstore/root-signing#operation) · [Installer](setup.sh)
 
-The `open-online-forums-deploy.timer` checks protected `main` every five minutes and starts `open-online-forums-deploy.service` to deploy its signed image after verifying it. Setup queues the first check. It checks HTTPS health and `/api/forums` before accepting a release. Check the site from your machine.
+The `open-online-forums-deploy.service` journal records `outcome=deployed` after HTTPS `/api/healthz` and `/api/forums` pass. These probes exercise public reads. On activation failure, the deployer attempts to restore the last accepted release or remove the failed app container if no release exists. Polls skip the commit recorded in `/var/lib/open-online-forums/rejected`. A `signature_unverified` outcome is retried on the next poll without creating a rejection marker. [Deployer](deploy.sh)
+
+Verify public access from the workstation. Expect `{"ok":true}` and a JSON array, respectively.
 
 ```sh
-curl --fail --silent --show-error https://openonlineforums.org/api/healthz
-curl --fail --silent --show-error https://openonlineforums.org/api/forums
+curl -fsS https://openonlineforums.org/api/healthz
+curl -fsS https://openonlineforums.org/api/forums
 ```
 
-Expect `{"ok":true}` from the health endpoint and an array from the forums endpoint. Open the public directory while signed out. Separately sign in with a verified ATproto account, create a forum, publish a talk, and open its public link in another browser. The application account owns the records and credits the creator's DID and handle.
+On the VM, `sudo /opt/open-online-forums/deploy.sh refresh` recreates the current accepted release. `sudo /opt/open-online-forums/deploy.sh rollback` requires a previous accepted image and holds the replaced commit as rejected. Both use the current host configuration, app password, and PDS records.
 
-On the host, use the deploy script to restore the previous release or manually recreate the current release with the host configuration.
+### Retry a rejected first activation
 
-```sh
-sudo /opt/open-online-forums/deploy.sh rollback
-sudo /opt/open-online-forums/deploy.sh refresh
-```
+On the VM, stop the timer with `sudo systemctl stop open-online-forums-deploy.timer`. Check `systemctl status open-online-forums-deploy.service` and let any active service job finish. Check the journal with `sudo journalctl -u open-online-forums-deploy.service`, resolve the cause, and compare the rejected SHA from `sudo cat /var/lib/open-online-forums/rejected` with the current SHA from `git ls-remote https://github.com/Bycelium/OpenOnlineForum.git refs/heads/main`.
 
-Rollback retains public records written by either release. Inspect deployment logs with `sudo journalctl -u open-online-forums-deploy.service`. They record UTC timestamps, commit SHAs, image digests, and outcomes. Keep logs private.
-
-If the first deployment fails because DNS or TLS was not ready, fix DNS and inspect the service log and rejected marker before retrying. The marker contains the rejected commit and digest. Stop the timer, compare the commit with the current `main` commit, and remove the marker only after resolving the failure. Start the service and re-enable the timer.
-
-```sh
-sudo systemctl stop open-online-forums-deploy.timer
-sudo journalctl -u open-online-forums-deploy.service
-sudo cat /var/lib/open-online-forums/rejected
-git ls-remote https://github.com/Bycelium/OpenOnlineForum.git refs/heads/main
-sudo rm /var/lib/open-online-forums/rejected
-sudo systemctl start open-online-forums-deploy.service
-sudo systemctl start open-online-forums-deploy.timer
-```
+Run `sudo rm /var/lib/open-online-forums/rejected` only once you confirm the marker names the current `main` commit you intend to retry. Start the service with `sudo systemctl start open-online-forums-deploy.service`. Resume the timer with `sudo systemctl start open-online-forums-deploy.timer` even if the retry fails. If `main` has moved, keep the marker and resume the timer to pick up the new commit.

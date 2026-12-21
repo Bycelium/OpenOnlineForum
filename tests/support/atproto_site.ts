@@ -2,7 +2,7 @@ import type { APIRequestContext } from '@playwright/test'
 import { createServer, type PluginOption } from 'vite'
 import { createForumApi } from '../../demo/forum_api.ts'
 import type { AtprotoAuthentication } from '../../src/adapters/authentication/atproto/index.ts'
-import { demoClientEntry } from '../../vite.config.ts'
+import { demoClientEntry, demoServerFileSystem } from '../../vite.config.ts'
 
 export async function startAuthenticationSite(plugin?: PluginOption) {
   const starts: string[] = []
@@ -33,7 +33,7 @@ export async function startAuthenticationSite(plugin?: PluginOption) {
   const server = await createServer({
     configFile: false,
     logLevel: 'silent',
-    server: { host: '127.0.0.1', port: 0, cors: false, hmr: false },
+    server: { host: '127.0.0.1', port: 0, cors: false, hmr: false, fs: demoServerFileSystem },
     plugins: [demoClientEntry(), plugin, {
       name: 'test-atproto-authentication',
       configureServer(vite) {

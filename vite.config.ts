@@ -5,6 +5,19 @@ import { createAtprotoAuthentication } from './src/adapters/authentication/atpro
 const localServer = { host: '127.0.0.1', strictPort: true, cors: false } as const
 type ForumStorage = Pick<Parameters<typeof createForumApi>[0], 'persistence' | 'accounts' | 'seed'>
 
+export const demoServerFileSystem = {
+  // Vite replaces its default deny list when a config supplies one.
+  deny: [
+    '.env',
+    '.env.*',
+    '*.{crt,pem,key,p12,pfx,cer,der}',
+    '.npmrc',
+    '.yarnrc.yml',
+    '**/.git/**',
+    '**/infra/.deploy/**',
+  ],
+}
+
 export function demoClientEntry(): Plugin {
   return {
     name: 'forum-demo-client',
@@ -47,7 +60,7 @@ export function demoViteConfig(mode: string, storage: ForumStorage = {}): UserCo
       configurePreviewServer: server => registerForumApi(server, server.config.preview),
     }],
     build: { outDir: 'dist-demo' },
-    server: { ...localServer, port: 5173 },
+    server: { ...localServer, port: 5173, fs: demoServerFileSystem },
     preview: { ...localServer, port: 4173 },
   }
 }
