@@ -114,7 +114,7 @@ export async function createHostedHandler({ assetsDirectory, ...api }: HostedHan
   return (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff')
     response.setHeader('Referrer-Policy', 'no-referrer')
-    response.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'")
+    response.setHeader('Content-Security-Policy', "default-src 'self'; connect-src 'self' https://public.api.bsky.app; img-src 'self' data: https://cdn.bsky.app; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'")
     response.setHeader('Strict-Transport-Security', 'max-age=31536000')
 
     const target = requestPath(request.url)

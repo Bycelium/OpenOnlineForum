@@ -38,6 +38,30 @@ A visitor wants to sign in to create a forum or publish a session. The hosted pi
 - **When** she enters an existing ATproto handle in **ATProto handle**, with or without a leading `@`, selects **Sign in with ATProto**, and authenticates with the provider
 - **Then** the app signs her in to that existing [Account](../domain/account.md) using only the `atproto` scope. Any valid ATproto handle is accepted regardless of provider. It creates no ATproto account and writes no records to an ATproto repository.
 
+## Find and preview a public account
+
+- **Given** Alice is viewing the sign-in page
+- **When** she enters at least two handle characters, with an optional leading `@`, and pauses typing for 250 milliseconds
+- **Then** the browser sends the typed prefix to `public.api.bsky.app` and shows up to five public matches, with their full handles and avatars and display names where available. An exact typed match shows its profile preview after the same pause. Typing and hovering do not start sign-in.
+
+## Start sign-in from a public account match
+
+- **Given** the sign-in page shows a public account match
+- **When** Alice clicks or taps the match, or highlights it with the keyboard and presses **Enter**
+- **Then** the page fills the full handle, shows its public profile preview, and starts the existing provider sign-in flow. If starting sign-in fails, the preview remains on the sign-in page. If it starts, Alice completes authentication with the provider and returns to the page or form she requested.
+
+## Edit a handle or dismiss matches
+
+- **Given** Alice has typed a handle or selected a public account match
+- **When** she edits the handle or presses **Escape** while matches are open
+- **Then** editing updates the handle and its matches or preview, and **Escape** dismisses the open matches. Neither action starts sign-in.
+
+## Continue with a typed handle
+
+- **Given** Alice is entering a handle and either public account lookup is unavailable or no match is highlighted
+- **When** she presses **Enter** or chooses **Sign in with ATProto**
+- **Then** the page starts the existing provider sign-in flow with her current typed handle. Public profile data is optional and advisory, and lookup availability does not restrict providers or prevent manual sign-in.
+
 ## Sign in with a predefined demo account
 
 - **Given** Charlie is viewing the local demo sign-in page without provider connectivity
