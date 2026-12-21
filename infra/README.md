@@ -4,15 +4,17 @@
 
 | Change | Entry point |
 | --- | --- |
-| VM, cloud SSH key pair or firewall | OpenTofu from the workstation. `nix develop .#infra` provides the CLI. `infra/provision.sh` wraps `plan` and `apply` and records confirmed applies in `<private-dir>/infrastructure.log`. [Toolchain](../flake.nix) · [Provisioner](provision.sh) |
+| VM, cloud SSH key pair or firewall | From the checkout root, run `infra/provision.sh plan` to preview or `infra/provision.sh apply` to approve changes. `nix develop .#infra` provides OpenTofu. Confirmed applies are recorded in `infra/.deploy/infrastructure.log`. [Toolchain](../flake.nix) · [Provisioner](provision.sh) |
 | Compose, Caddy, installer or deployment units | Run `infra/setup.sh <ssh-target>` from the trusted checkout with key-based SSH and `sudo`. It transfers committed files from `HEAD` and enables the systemd timer. [Installer](setup.sh) |
 | Application image | CI signs and publishes to GHCR after checks pass on protected `main` in the public repository. The VM checks the branch tip every five minutes and verifies the digest’s signature against the publishing workflow and commit. [CI](../.github/workflows/ci.yml) · [Timer](open-online-forums-deploy.timer) |
 
 ## OpenTofu
 
-Use the locked `terraform-provider-openstack/openstack` provider in `infra/` and the `default` workspace. Set the local backend `path` to `terraform.tfstate` in an owned `0700` directory outside the checkout. Set `TF_DATA_DIR` to its `tofu` subdirectory. Source the regional OpenRC in the workstation’s provisioning shell. `TF_ENCRYPTION` supplies the PBKDF2 `pilot` key provider for encrypted state and saved plans. Back up the state and retain the passphrase separately. [Provider and encryption](versions.tf)
+The operator owns the Git-ignored `infra/.deploy/` directory with mode `0700`. Source the regional OpenRC on the workstation. Use the locked `terraform-provider-openstack/openstack` provider and `default` workspace. With native `tofu -chdir=infra`, use `-var-file=.deploy/deployment.tfvars` and absolute paths for the backend `path` (`infra/.deploy/terraform.tfstate`) and `TF_DATA_DIR` (`infra/.deploy/tofu/`). `TF_ENCRYPTION` supplies the PBKDF2 `pilot` key provider for encrypted state and saved plans. [Provider and encryption](versions.tf)
 
-Pass `deployment.tfvars` to native OpenTofu with `-var-file`. It defines `image_id`, `ssh_public_key`, `ssh_admin_cidr`, and optional `flavor_name` (default `d2-2`). The wrapper also requires `state-passphrase` with 64 hex digits and `openstack-target` with a 32-digit hexadecimal project ID, a space, and the region matching OpenRC on one newline-terminated line. The wrapper requires mode `0600` on all three files. [Example inputs](deployment.tfvars.example) · [Provisioner](provision.sh)
+`deployment.tfvars` defines `image_id`, `ssh_public_key`, `ssh_admin_cidr`, and optional `flavor_name` (default `d2-2`). The wrapper also requires `state-passphrase` with 64 hex digits and `openstack-target` with a 32-digit hexadecimal project ID, a space, and the region matching OpenRC on one newline-terminated line. Keep all three inputs in `infra/.deploy/`, owned by the operator with mode `0600`. [Example inputs](deployment.tfvars.example) · [Provisioner](provision.sh)
+
+If `infra/.deploy/` is lost, restore the inputs and encrypted state with the separately backed-up passphrase. If state is unavailable, import existing resources before applying changes.
 
 ## Host and credentials
 

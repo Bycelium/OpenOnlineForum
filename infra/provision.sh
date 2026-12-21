@@ -7,22 +7,27 @@ fail() {
   exit 1
 }
 
-if [[ $# != 2 || ( $1 != plan && $1 != apply ) || $2 != /* ]]; then
-  fail "Usage: $0 plan|apply /absolute/path/to/private-pilot-directory"
+if [[ $# != 1 || ( $1 != plan && $1 != apply ) ]]; then
+  fail "Usage: $0 plan|apply"
 fi
 
 operation=$1
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-private_dir=$(cd -- "$2" && pwd -P)
-[[ $private_dir != "$repo" && $private_dir != "$repo/"* ]] ||
-  fail "Keep the pilot directory outside the repository."
+private_dir="$repo/infra/.deploy"
+[[ ! -L $private_dir ]] || fail "infra/.deploy must be a real directory."
+[[ -d $private_dir ]] || fail "Create infra/.deploy with mode 0700 and add the private provisioning inputs."
 [[ -O $private_dir && $(stat -c '%a' "$private_dir") == 700 ]] ||
-  fail "Set the pilot directory to mode 700 and run as its owner."
+  fail "Set infra/.deploy to mode 0700 and run as its owner."
+
+tracked_private_files=$(git -C "$repo" ls-files -- infra/.deploy)
+[[ -z $tracked_private_files ]] || fail "Git tracks files at infra/.deploy."
+git -C "$repo" check-ignore -q -- infra/.deploy/ ||
+  fail "Git must ignore the entire infra/.deploy directory."
 
 for filename in deployment.tfvars openstack-target state-passphrase; do
   file="$private_dir/$filename"
   [[ -f $file && ! -L $file && -O $file && $(stat -c '%a' "$file") == 600 ]] ||
-    fail "Create $filename as an owned, mode 600 file in the pilot directory."
+    fail "Create infra/.deploy/$filename as an owned, mode 0600 file."
 done
 
 # The target file pins the intended project and region independently of the current shell.
