@@ -18,6 +18,12 @@ A reader wants updates from a forum. **Subscribe by email** is available to anyo
 - **When** he selects **Close forum updates** (×), presses Escape, or clicks outside the popover
 - **Then** the popover closes. His session stays open, **Sessions** stays in place, and he can reopen the popover with **Subscribe by email**.
 
+## Reopen the forum updates popover
+
+- **Given** Charlie has entered an address or completed a signup in **Forum updates**
+- **When** he closes the popover and immediately selects **Subscribe by email** again
+- **Then** the popover opens with a fresh **Email address** field, empty and focused.
+
 ## Subscribe before the first session
 
 - **Given** Charlie is signed out and opens the public forum link to **Rethink Scientific Incentives**, which [has no published sessions yet](browse_sessions.md#find-no-sessions-in-a-forum)

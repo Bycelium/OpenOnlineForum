@@ -1,15 +1,11 @@
 import { expect } from '@playwright/test'
 import { closePage } from './coverage/fixtures.ts'
 import { signIn } from './forum_updates_fixtures.ts'
-import { test as base } from './isolated_demo.ts'
+import { test } from './isolated_demo.ts'
 import {
   clarifyWhatASharedSessionWillCover, editingExample, preparePublishedTalk, revisedEstimatedDurationMinutes,
   revisedPresentationLanguage, revisedTitle, signOutAlice,
 } from './walkthrough/clarify_what_a_shared_session_will_cover.ts'
-
-const test = base.extend({
-  baseURL: async ({ demoOrigin }, use) => use(demoOrigin),
-})
 
 test('Alice corrects her session and Charlie can read the changes at its original link', {
   tag: '@walkthrough',

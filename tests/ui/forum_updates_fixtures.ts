@@ -1,6 +1,5 @@
 import { expect, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 import type { ForumView } from '../../src/ports/queries/forum_queries.ts'
-import { demoApiRequest } from '../support/demo_api_request.ts'
 import { closePage } from './coverage/fixtures.ts'
 import { test as base } from './isolated_demo.ts'
 
@@ -59,10 +58,9 @@ export async function publish(page: Page, talk: {
 export const bobSessionPath = '/rethink-scientific-incentives/rewarding-shared-research-data'
 
 export const test = base.extend<{ emptyForumLink: string }>({
-  async emptyForumLink({ playwright, demoOrigin }, use) {
-    const request = await demoApiRequest(playwright.request, demoOrigin)
-    const forum = await seedForum(request, forumName).finally(() => request.dispose())
-    await use(new URL(`/${forum.slug}`, demoOrigin).href)
+  async emptyForumLink({ request, baseURL }, use) {
+    const forum = await seedForum(request, forumName)
+    await use(new URL(`/${forum.slug}`, baseURL).href)
   },
 })
 

@@ -1,8 +1,8 @@
 import { createServer } from 'vite'
 import { test as base } from './coverage/fixtures.ts'
 
-export const test = base.extend<{ demoOrigin: string }>({
-  async demoOrigin({}, use, testInfo) {
+export const test = base.extend({
+  async baseURL({}, use, testInfo) {
     const server = await createServer({
       configFile: testInfo.config.metadata.coverageConfig,
       mode: 'walkthrough',
