@@ -6,7 +6,7 @@ A researcher wants to publish a talk in an existing forum.
 
 - **Given** Alice is signed in and has opened **Rethink Scientific Incentives**, a forum with no editions
 - **When** she selects **Add a session**, enters **Who gets credit for replication?** as the title, enters a plain-text abstract describing how she will compare the ways journals and funders recognize replication work, enters **15** in **Estimated duration**, enters **English** in **Presentation language**, and selects **Publish session**
-- **Then** the session [opens in the forum’s list](read_session.md) at `/rethink-scientific-incentives/who-gets-credit-for-replication`. Alice sees a **Talk** label, her handle, the abstract, both the 15-minute estimate and **English** presentation language below the abstract, the publication date, and a [public link to share](share_session.md). In the demo, the application [announces the saved session to the newsletter service](notify_forum_subscribers.md). The saved session can appear in [the planned forum digest](notify_forum_subscribers.md#make-a-saved-session-eligible-for-the-forum-digest).
+- **Then** the session [opens in the forum’s list](read_session.md) at `/rethink-scientific-incentives/who-gets-credit-for-replication`. Alice sees a **Talk** label, her handle, the abstract, both the 15-minute estimate and **English** presentation language below the abstract, the publication date, and a [public link to share](share_session.md). The saved session can appear in the next [forum digest](send_forum_digest.md) for readers whose subscriptions were active at publication. Pending or failed email delivery leaves the published session available.
 
 ## Start a draft while signed out
 

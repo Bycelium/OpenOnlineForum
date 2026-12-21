@@ -1,10 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { parseSessionApiPath, parseSessionsApiPath } from '../client/api_paths.ts'
 import { atprotoCallbackPath, type AtprotoAuthentication } from '../src/adapters/authentication/atproto/index.ts'
+import { forumOneClickApiPath } from '../src/app/forum_email_paths.ts'
 import type { Account } from '../src/domain/account.ts'
 import { invalidEstimatedDurationMessage } from '../src/domain/estimated_duration.ts'
 import { invalidPresentationLanguageMessage, type TalkInput } from '../src/domain/talk.ts'
-import type { ForumNewsletter } from '../src/ports/forum_newsletter.ts'
 import { AppViewUnavailable, type Persistence } from '../src/ports/persistence.ts'
 import { browseForums } from '../src/use_cases/browse_forums/browse_forums.ts'
 import { browseSessions } from '../src/use_cases/browse_sessions/browse_sessions.ts'
@@ -13,6 +13,7 @@ import { editRequiresSignIn, editTalk } from '../src/use_cases/edit_talk/edit_ta
 import { publishTalk } from '../src/use_cases/publish_talk/publish_talk.ts'
 import { readSession } from '../src/use_cases/read_session/read_session.ts'
 import { browserAuthentication } from './browser_authentication.ts'
+import { createForumEmailRoutes, type ForumEmailRoutesOptions } from './forum_email_api.ts'
 import { assertExpectedAccount, readJsonObject, readOptionalString, readString, RequestError, sendCreation, sendJson, sendResult } from './http.ts'
 
 interface ExtraRoute {
@@ -29,7 +30,7 @@ export interface ForumApiOptions {
   persistence: Persistence
   now?: () => Date
   sessionNow?: () => number
-  newsletter?: Pick<ForumNewsletter, 'publishSession'>
+  mail?: ForumEmailRoutesOptions
   ready?: Promise<void>
   extraRoute?: (route: ExtraRoute) => Promise<boolean>
 }
@@ -38,9 +39,6 @@ export type ForumApi = (request: IncomingMessage, response: ServerResponse, next
 
 const apiPrefix = '/api'
 const maxRequestTargetLength = 8192
-const newsletterDisabled: Pick<ForumNewsletter, 'publishSession'> = {
-  async publishSession() {},
-}
 
 function readTalkFields(input: Record<string, unknown>): TalkInput {
   const { estimatedDurationMinutes, presentationLanguage } = input
@@ -56,7 +54,7 @@ function readTalkFields(input: Record<string, unknown>): TalkInput {
 
 export function createForumApi({
   origin, atproto, persistence: { forums, sessions, forumQueries, sessionQueries },
-  now = () => new Date(), sessionNow = Date.now, newsletter = newsletterDisabled, ready, extraRoute,
+  now = () => new Date(), sessionNow = Date.now, mail, ready, extraRoute,
 }: ForumApiOptions): ForumApi {
   const site = new URL(origin)
   const secure = site.protocol === 'https:'
@@ -65,14 +63,16 @@ export function createForumApi({
   }
   const forRequest = browserAuthentication(atproto, secure, sessionNow)
   const readyToServe = ready?.then(() => true, () => false)
+  const emailRoute = mail && createForumEmailRoutes(mail, forums, now)
 
   async function respond(
     request: IncomingMessage, response: ServerResponse, path: string, query: string,
     sessionRoute: ReturnType<typeof parseSessionApiPath>,
   ) {
     if (readyToServe && !await readyToServe) throw new Error('Forum storage setup failed.')
-    const authentication = forRequest(request, response)
     const params = new URLSearchParams(query)
+    if (await emailRoute?.(request, response, path, params)) return
+    const authentication = forRequest(request, response)
     const sessionForumId = parseSessionsApiPath(path)
 
     if (request.method === 'GET') {
@@ -141,11 +141,7 @@ export function createForumApi({
         const fields = readTalkFields(input)
         const format = readString(input, 'format')
         if (account && format !== 'talk') throw new RequestError(400, 'The session format must be talk.')
-        const result = await publishTalk({ forums, sessions }, newsletter, account, sessionForumId, fields, now)
-        if (result.ok && result.newsletter === 'failed') {
-          console.error('The newsletter service could not accept session %s.', result.value.id)
-        }
-        return sendCreation(response, result)
+        return sendCreation(response, await publishTalk({ forums, sessions }, account, sessionForumId, fields, now))
       }
     }
 
@@ -164,7 +160,9 @@ export function createForumApi({
     const sessionRoute = parseSessionApiPath(path)
     const method = request.method
     const sessionEdit = sessionRoute !== null && method === 'PATCH'
-    if (request.headers.host !== site.host || ((method === 'POST' || sessionEdit) && request.headers.origin !== site.origin)) {
+    const oneClick = emailRoute !== undefined && pathname === forumOneClickApiPath
+    const requiresOrigin = (method === 'POST' && !oneClick) || sessionEdit
+    if (request.headers.host !== site.host || (requiresOrigin && request.headers.origin !== site.origin)) {
       request.resume()
       return sendJson(response, 403, { message: 'Open the site at its configured address and try again.' })
     }
@@ -172,9 +170,9 @@ export function createForumApi({
       request.resume()
       return sendJson(response, 414, { message: 'The request address is too long.' })
     }
-    if (method !== 'GET' && (sessionRoute ? !sessionEdit : method !== 'POST')) {
+    if (oneClick ? method !== 'POST' : method !== 'GET' && (sessionRoute ? !sessionEdit : method !== 'POST')) {
       request.resume()
-      response.setHeader('Allow', sessionRoute ? 'GET, PATCH' : 'GET, POST')
+      response.setHeader('Allow', oneClick ? 'POST' : sessionRoute ? 'GET, PATCH' : 'GET, POST')
       return sendJson(response, 405, { message: 'This request method is unavailable.' })
     }
 

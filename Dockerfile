@@ -13,8 +13,6 @@ RUN mkdir /runtime && find client lexicons production server src -type f \
     \( -name '*.ts' -o -name '*.json' \) \
     ! -path client/forum_client.ts \
     ! -path 'src/adapters/persistence/in_memory/*' \
-    ! -path 'src/use_cases/subscribe_to_forum_emails/*' \
-    ! -path src/domain/delivery_email.ts \
     -exec cp --parents -t /runtime/ '{}' +
 
 FROM pnpm AS production-dependencies

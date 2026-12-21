@@ -1,22 +1,22 @@
 # Forum digest
 
-A forum digest is a private scheduled email with eligible updates from one subscribed [forum](forum.md). This behavior is planned.
+A forum digest is a private scheduled email listing new sessions in one subscribed [forum](forum.md).
 
 ## Lifecycle
 
-A digest is an entity identified by its normalized recipient email address, forum, and scheduled delivery period. Open Online Forums prepares a digest for each active subscription with eligible updates. Two subscribed forums can each produce their own email on the same day.
+A digest is an entity identified by an internal ID. The service prepares it for an active subscription and a scheduled delivery period when that forum has eligible sessions. The daily schedule starts at 16:00 UTC. The local demo can run the same delivery logic on demand and captures the resulting message.
 
-The schedule is open. Open Online Forums limits delivery to one provider-accepted digest per normalized address and forum per day, including across retries and new subscriptions to the same forum. Once the provider accepts a digest, omitted updates carry forward to the next scheduled period if they still qualify.
+The application transactionally stores the prepared message and its delivery state in its private SQLite outbox. Each message freezes the recipient, rendered content, and provider idempotency key at preparation. The service records provider acceptance and the included sessions together. An eligible session can carry forward until included in an accepted digest.
 
-Open Online Forums holds an uncertain handoff for reconciliation and retries only after confirming the provider declined it. A retry keeps the same digest identity. Before each attempt, the application rechecks eligibility and skips the handoff if the address is suppressed or the forum has no eligible updates for that recipient.
+A temporary rejection retries with backoff. An absent response can be retried using the same key and frozen message within 24 hours of the first attempt. An explicitly unknown provider outcome or uncertainty beyond that window is held for reconciliation. A held digest blocks later digests for the same normalized address and forum until the outcome is resolved, because its acceptance date is uncertain. Quota rejections defer delivery without consuming the retry or accepted-digest counters.
 
 ## Rules
 
-- The first digest version includes new sessions from the forum. As categories become available, the forum's digest lists newly announced future event dates first, private scheduling notices for bookmarked sessions second, and new sessions last. Private scheduling notices require separate explicit opt-in.
-- Event date announcements and sessions qualify when the same [forum subscription](forum_subscription.md) is active both at the time of the update and before sending. The application uses delivery history to skip updates already included in an accepted digest for that address and forum.
-- The footer link and the email app's one-click action both stop only the original subscription for that digest. Later signups and subscriptions to other forums remain active.
-- Open Online Forums owns the update records, eligibility, composition, deduplication, and delivery history. An external email sender delivers the prepared message and reports delivery outcomes, including bounces and complaints, back to the application.
-- Open Online Forums keeps recipient addresses, personal scheduling notices, and delivery history in its private application records. How a reader authorizes delivery of private notices from their account to an address remains open.
+- Include sessions published while the same [forum subscription](forum_subscription.md) was active. Exclude sessions that already appeared in an accepted digest for that forum and address. Skip delivery periods with no eligible sessions.
+- Render the current session title at preparation and link to its permanent public address. Editing a session creates no new digest entry.
+- Before every handoff, recheck that the subscription is active, its address is unsuppressed, and the daily limit permits the handoff. The limit is one provider-accepted digest per UTC date for a normalized address and forum, including across subscription renewals. Separate forums have independent limits.
+- Send each recipient an individual message. Include why the recipient received the digest, a reply contact, a postal address, and a footer unsubscribe link. The email app’s one-click action uses the RFC 8058 headers. Both unsubscribe actions apply to the original subscription.
+- Open Online Forums owns the private subscription, eligibility, suppression, and delivery records. The provider receives a prepared message and opaque correlation ID, and returns delivery events. The service verifies event signatures and processes each event ID once. Hard bounces and complaints suppress the recipient address across forums. Test and sandbox events leave subscription and delivery records unchanged.
 
 ## Related actions and rules
 

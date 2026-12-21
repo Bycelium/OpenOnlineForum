@@ -11,17 +11,17 @@ import { alice, bob, forumPublicationFixture, methodsTalk } from '../support/for
 import { openSessionLink } from '../support/public_links.ts'
 
 function givenAnEmptySite() {
-  const { persistence, newsletter, announcements, givenForum } = forumPublicationFixture()
+  const { persistence, givenForum } = forumPublicationFixture()
 
   return {
     givenForum,
     whenPublishingTalk(author: Account | null, forumId: string, input: TalkInput) {
-      return publishTalk(persistence, newsletter, author, forumId, input)
+      return publishTalk(persistence, author, forumId, input)
     },
     whenPublishingTalksConcurrently(forum: Forum, first: TalkInput, second: TalkInput) {
       return Promise.all([
-        publishTalk(persistence, newsletter, alice, forum.id, first),
-        publishTalk(persistence, newsletter, bob, forum.id, second),
+        publishTalk(persistence, alice, forum.id, first),
+        publishTalk(persistence, bob, forum.id, second),
       ])
     },
     async thenTheTalksHaveSeparatePublicSlugsAndAuthors(
@@ -43,7 +43,6 @@ function givenAnEmptySite() {
     thenPublicationIsRejected(result: Result<Talk>, reason: 'sign_in_required' | 'invalid_input' | 'not_found') {
       assert.ok(!result.ok)
       assert.equal(result.error, reason)
-      assert.deepEqual(announcements, [])
     },
     thenTheSavedTalkUsesDetails(result: Result<Talk>, expected: TalkInput) {
       assert.ok(result.ok)

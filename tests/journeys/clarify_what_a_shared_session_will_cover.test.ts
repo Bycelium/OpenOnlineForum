@@ -7,7 +7,7 @@ import { alice, forumPublicationFixture } from '../support/forum_publication.ts'
 import { openSessionLink } from '../support/public_links.ts'
 
 test('Charlie learns the session focuses on sensor calibration from the link Alice already shared', async () => {
-  const { persistence, announcements, givenForum, givenTalk } = forumPublicationFixture()
+  const { persistence, givenForum, givenTalk } = forumPublicationFixture()
   const forum = await givenForum({ name: 'Field Methods Exchange' })
   const original = await givenTalk(forum, {
     title: 'Comparing calibration across field sites',
@@ -37,7 +37,4 @@ test('Charlie learns the session focuses on sensor calibration from the link Ali
     { id: newer.id, title: newer.title, publishedAt: newer.publishedAt },
     { id: original.id, title: revised.title, publishedAt: original.publishedAt },
   ])
-  assert.equal(announcements.length, 2)
-  assert.equal(announcements[0].sessionTitle, original.title)
-  assert.equal(announcements[0].sessionPath, originalLink)
 })

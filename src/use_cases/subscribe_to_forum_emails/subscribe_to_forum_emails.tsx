@@ -47,7 +47,7 @@ export function SubscribeToForumEmails({ forum, subscribe, signupNotice }: {
   const [openPresentation, setOpenPresentation] = useState<number | null>(null)
   const open = openPresentation !== null
   const [email, setEmail] = useState('')
-  const [subscribed, setSubscribed] = useState('')
+  const [submitted, setSubmitted] = useState(false)
   const [pending, setPending] = useState(false)
   const [problem, setProblem] = useState('')
   const [invalid, setInvalid] = useState(false)
@@ -78,16 +78,16 @@ export function SubscribeToForumEmails({ forum, subscribe, signupNotice }: {
 
   useLayoutEffect(() => {
     if (openPresentation === null || !popover.current?.matches(':popover-open')) return
-    if (subscribed) heading.current?.focus({ preventScroll: true })
+    if (submitted) heading.current?.focus({ preventScroll: true })
     else field.current?.focus({ preventScroll: true })
-  }, [openPresentation, subscribed])
+  }, [openPresentation, submitted])
 
   function beforeToggle(event: ToggleEvent<HTMLDivElement>) {
     if (event.newState !== 'closed') return
     // A close and reopen can share one toggle event. Reset at the actual close.
     presentation.current += 1
     setEmail('')
-    setSubscribed('')
+    setSubmitted(false)
     setProblem('')
     setInvalid(false)
   }
@@ -112,13 +112,15 @@ export function SubscribeToForumEmails({ forum, subscribe, signupNotice }: {
     setPending(true)
     try {
       await subscribe(forum.id, address)
-      if (presentation.current === requestPresentation) setSubscribed(address)
+      if (presentation.current === requestPresentation) setSubmitted(true)
     } catch (error) {
       if (presentation.current !== requestPresentation) return
       if (error instanceof Error && error.cause === 400) {
         setProblem('Enter a valid email address.')
         setInvalid(true)
         if (form.contains(document.activeElement)) field.current?.focus({ preventScroll: true })
+      } else if (error instanceof Error && error.cause === 429) {
+        setProblem('Too many email requests. Try again later.')
       } else {
         setProblem('We could not save your subscription. Try again.')
       }
@@ -178,19 +180,19 @@ export function SubscribeToForumEmails({ forum, subscribe, signupNotice }: {
               </button>
             </header>
             <p className="forum-subscription-success" role="status">
-              {open && subscribed && (
+              {open && submitted && (
                 <>
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="9" />
                     <path d="m8.5 12 2.5 2.5 4.5-5" />
                   </svg>
-                  <span><strong>{subscribed}</strong> is subscribed to <strong>{forum.name}</strong>.</span>
+                  <span>Email request received for <strong>{forum.name}</strong>. If you need to confirm, check your email.</span>
                 </>
               )}
             </p>
-            {open && !subscribed && (
+            {open && !submitted && (
               <form className="forum-subscription-form" aria-label="Subscribe by email" onSubmit={submit} noValidate>
-                <p id={detailsId}>Get one email for each new session published in <strong>{forum.name}</strong>.</p>
+                <p id={detailsId}>Get a daily email when there are new sessions in <strong>{forum.name}</strong>.</p>
                 <label className="form-field">
                   Email address
                   <input

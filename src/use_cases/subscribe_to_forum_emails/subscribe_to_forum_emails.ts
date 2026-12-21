@@ -1,14 +1,15 @@
 import { normalizeDeliveryEmail } from '../../domain/delivery_email.ts'
-import type { ForumNewsletter } from '../../ports/forum_newsletter.ts'
+import type { ForumEmailSignup } from '../../domain/forum_email.ts'
 import type { ForumRepository } from '../../ports/repositories/forum_repository.ts'
 import type { Result } from '../result.ts'
 
 export async function subscribeToForumEmails(
   forums: Pick<ForumRepository, 'loadForum'>,
-  newsletter: Pick<ForumNewsletter, 'subscribe'>,
+  emails: { subscribe(signup: ForumEmailSignup): Promise<void> },
   forumId: string,
   email: string,
   now: () => Date = () => new Date(),
+  options: { readonly wordingVersion?: string } = {},
 ): Promise<Result<null>> {
   const forum = await forums.loadForum(forumId)
   if (!forum) {
@@ -17,12 +18,12 @@ export async function subscribeToForumEmails(
   const address = normalizeDeliveryEmail(email)
   if (!address) return { ok: false, error: 'invalid_input', message: 'Enter a valid email address.' }
 
-  await newsletter.subscribe({
+  await emails.subscribe({
     forumId: forum.id,
     forumName: forum.name,
     email: address,
     submittedAt: now().toISOString(),
-    wordingVersion: 'forum-sessions-v3',
+    wordingVersion: options.wordingVersion ?? 'forum-digests-v1',
   })
   return { ok: true, value: null }
 }
