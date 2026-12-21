@@ -7,8 +7,9 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: .375rem 1rem;
+  min-block-size: 1.9375rem;
   margin-bottom: .625rem;
 }
 
@@ -29,6 +30,7 @@
   background: transparent;
   font-size: .875rem;
   font-weight: 620;
+  line-height: 1.35;
   text-align: start;
   cursor: pointer;
 }
@@ -184,6 +186,24 @@
 
 .session-details dt { font-weight: 620; }
 .session-details dd { margin: 0; overflow-wrap: anywhere; }
+
+.session-details-skeleton .session-abstract .skeleton-bar {
+  inline-size: 92%;
+  block-size: .9375rem;
+}
+
+.session-details-skeleton .session-abstract .skeleton-bar + .skeleton-bar {
+  inline-size: 68%;
+  margin-top: .5rem;
+}
+
+.session-details-skeleton .session-details .skeleton-bar {
+  inline-size: min(100%, 11rem);
+}
+
+.session-details-skeleton .session-details .skeleton-bar + .skeleton-bar {
+  inline-size: min(100%, 14rem);
+}
 
 .session-status {
   margin-bottom: 0;

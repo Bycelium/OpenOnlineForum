@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { parseSessionPath } from '../../app/paths.ts'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { isPlainLinkClick } from '../../app/link_click.ts'
 import { AddListRow } from '../../components/add_list_row.tsx'
+import { useDelayedLoading } from '../../components/public_loading.tsx'
 import type { TalkInput } from '../../domain/talk.ts'
 import type { ForumView } from '../../ports/queries/forum_queries.ts'
 import type { SessionDetails, SessionSummary } from '../../ports/queries/session_queries.ts'
@@ -18,13 +19,12 @@ interface AuthorEditor {
 interface ReadSessionPageProps {
   forum: ForumView
   sessions: readonly LinkedSession[]
-  initialSessionSlug?: string
+  sessionSlug?: string
   loadSession: (sessionId: string) => Promise<SessionDetails>
   authorEditor?: AuthorEditor
   addSessionHref: string
   forumHref: string
-  forumHeader: ReactNode
-  onSessionPathChange: (pathname: string) => void
+  onNavigate: (event: MouseEvent<HTMLAnchorElement>, href: string) => void
 }
 
 type SessionLoadState = { state: 'loading' | 'failed' } | { state: 'ready'; session: SessionDetails }
@@ -41,9 +41,24 @@ function TalkLabel() {
   return <span className="session-format">Talk</span>
 }
 
+function SessionDetailsSkeleton() {
+  return (
+    <div className="loading-skeleton session-details-skeleton" aria-hidden="true">
+      <div className="session-abstract">
+        <span className="skeleton-bar" />
+        <span className="skeleton-bar" />
+      </div>
+      <div className="session-details">
+        <span className="skeleton-bar" />
+        <span className="skeleton-bar" />
+      </div>
+    </div>
+  )
+}
+
 function CollapsedSession({ summary, open }: {
   summary: LinkedSession
-  open: (event: MouseEvent<HTMLAnchorElement>, sessionSlug: string) => void
+  open: ReadSessionPageProps['onNavigate']
 }) {
   const id = `session-summary-${summary.id}`
   const titleId = `${id}-title`
@@ -56,7 +71,7 @@ function CollapsedSession({ summary, open }: {
       href={summary.href}
       aria-labelledby={titleId}
       aria-describedby={metadataId}
-      onClick={event => open(event, summary.slug)}
+      onClick={event => open(event, summary.href)}
     >
       <span className="session-summary-title" id={titleId}>{summary.title}</span>
       <span className="session-summary-meta" id={metadataId}>
@@ -84,6 +99,8 @@ function ExpandedSession({ summary, loadSession, authorEditor, updateSummary, fo
   const [details, setDetails] = useState<SessionLoadState>({ state: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [editing, setEditing] = useState(false)
+  const loading = details.state === 'loading'
+  const showSkeleton = useDelayedLoading(loading, attempt)
 
   useEffect(() => {
     let active = true
@@ -211,28 +228,31 @@ function ExpandedSession({ summary, loadSession, authorEditor, updateSummary, fo
             </div>
             {byline}
           </header>
-          {details.state === 'loading' && <p className="session-status" role="status">Opening the session…</p>}
+          {loading && <p className="visually-hidden" role="status">Loading session details…</p>}
           {details.state === 'failed' && (
             <div className="session-load-error">
               <p className="session-status" role="alert">This session could not be opened.</p>
               <button className="button button-primary" type="button" onClick={retry}>Try again</button>
             </div>
           )}
-          {published && (
-            <>
-              <p className="session-abstract">{published.abstract}</p>
-              <dl className="session-details">
-                <div>
-                  <dt>Estimated duration</dt>
-                  <dd>{published.estimatedDurationMinutes} {published.estimatedDurationMinutes === 1 ? 'minute' : 'minutes'}</dd>
-                </div>
-                <div>
-                  <dt>Presentation language</dt>
-                  <dd>{published.presentationLanguage}</dd>
-                </div>
-              </dl>
-            </>
-          )}
+          <div aria-busy={loading}>
+            {showSkeleton && <SessionDetailsSkeleton />}
+            {published && (
+              <>
+                <p className="session-abstract">{published.abstract}</p>
+                <dl className="session-details">
+                  <div>
+                    <dt>Estimated duration</dt>
+                    <dd>{published.estimatedDurationMinutes} {published.estimatedDurationMinutes === 1 ? 'minute' : 'minutes'}</dd>
+                  </div>
+                  <div>
+                    <dt>Presentation language</dt>
+                    <dd>{published.presentationLanguage}</dd>
+                  </div>
+                </dl>
+              </>
+            )}
+          </div>
         </>
       )}
     </article>
@@ -240,10 +260,9 @@ function ExpandedSession({ summary, loadSession, authorEditor, updateSummary, fo
 }
 
 export function ReadSessionPage({
-  forum, sessions: initialSessions, initialSessionSlug, loadSession, authorEditor,
-  addSessionHref, forumHref, forumHeader, onSessionPathChange,
+  forum, sessions: initialSessions, sessionSlug: openSlug, loadSession, authorEditor,
+  addSessionHref, forumHref, onNavigate,
 }: ReadSessionPageProps) {
-  const [openSlug, setOpenSlug] = useState(initialSessionSlug)
   const [sessions, setSessions] = useState(initialSessions)
   const [oldestFirst, setOldestFirst] = useState(false)
   const collapseTarget = useRef<{ sessionId: string; top: number } | null>(null)
@@ -255,25 +274,6 @@ export function ReadSessionPage({
   useEffect(() => {
     document.title = `${pageTitle} | Open Online Forums`
   }, [pageTitle])
-
-  useLayoutEffect(() => {
-    const history = window.history
-    const previousRestoration = history.scrollRestoration
-    history.scrollRestoration = 'manual'
-
-    function readHistory() {
-      const pathname = window.location.pathname
-      const path = parseSessionPath(pathname)
-      setOpenSlug(path?.forumSlug === forum.slug ? path.sessionSlug : undefined)
-      onSessionPathChange(pathname)
-    }
-
-    window.addEventListener('popstate', readHistory)
-    return () => {
-      history.scrollRestoration = previousRestoration
-      window.removeEventListener('popstate', readHistory)
-    }
-  }, [forum.slug, onSessionPathChange])
 
   useLayoutEffect(() => {
     const target = collapseTarget.current
@@ -290,18 +290,15 @@ export function ReadSessionPage({
     window.scrollBy(0, top - visibleTop)
   }, [openSlug])
 
-  function navigate(event: MouseEvent<HTMLAnchorElement>, sessionSlug?: string) {
-    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  function collapse(event: MouseEvent<HTMLAnchorElement>) {
+    if (!isPlainLinkClick(event)) return
 
-    event.preventDefault()
-    if (!sessionSlug && openSession) {
+    if (openSession) {
       const row = event.currentTarget.closest('li')
       if (row) collapseTarget.current = { sessionId: openSession.id, top: row.getBoundingClientRect().top }
     }
 
-    window.history.pushState(null, '', event.currentTarget.href)
-    setOpenSlug(sessionSlug)
-    onSessionPathChange(window.location.pathname)
+    onNavigate(event, event.currentTarget.href)
   }
 
   const orderedSessions = oldestFirst ? sessions.toReversed() : sessions
@@ -316,48 +313,45 @@ export function ReadSessionPage({
   }, [])
 
   return (
-    <main id="main-content">
-      {forumHeader}
-      <div className="shell session-content">
-        {unavailable && (
-          <div className="session-unavailable">
-            <h1>Session unavailable</h1>
-            <p role="alert">This session could not be opened. If you received this link, ask the sender to share it again.</p>
-          </div>
-        )}
-        <section aria-labelledby="forum-sessions-title">
-          <header className="session-list-heading">
-            <ListHeading id="forum-sessions-title">Sessions</ListHeading>
-            {sessions.length > 1 && (
-              <button
-                type="button"
-                className="session-date-sort"
-                aria-label={`Date, ${oldestFirst ? 'oldest' : 'newest'} first`}
-                onClick={() => setOldestFirst(current => !current)}
-              >
-                Date <span aria-hidden="true">{oldestFirst ? '↑' : '↓'}</span>
-              </button>
-            )}
-          </header>
-          <ul className="session-list" role="list">
-            {orderedSessions.map(summary => (
-              <li key={summary.id}>
-                {openSlug === summary.slug
-                  ? <ExpandedSession
-                      summary={summary}
-                      loadSession={loadSession}
-                      authorEditor={authorEditor}
-                      updateSummary={updateSummary}
-                      forumHref={forumHref}
-                      collapse={navigate}
-                    />
-                  : <CollapsedSession summary={summary} open={navigate} />}
-              </li>
-            ))}
-            <AddListRow href={addSessionHref} label="Add a session" />
-          </ul>
-        </section>
-      </div>
-    </main>
+    <div className="shell session-content">
+      {unavailable && (
+        <div className="session-unavailable">
+          <h1>Session unavailable</h1>
+          <p role="alert">This session could not be opened. If you received this link, ask the sender to share it again.</p>
+        </div>
+      )}
+      <section aria-labelledby="forum-sessions-title">
+        <header className="session-list-heading">
+          <ListHeading id="forum-sessions-title">Sessions</ListHeading>
+          {sessions.length > 1 && (
+            <button
+              type="button"
+              className="session-date-sort"
+              aria-label={`Date, ${oldestFirst ? 'oldest' : 'newest'} first`}
+              onClick={() => setOldestFirst(current => !current)}
+            >
+              Date <span aria-hidden="true">{oldestFirst ? '↑' : '↓'}</span>
+            </button>
+          )}
+        </header>
+        <ul className="session-list" role="list">
+          {orderedSessions.map(summary => (
+            <li key={summary.id}>
+              {openSlug === summary.slug
+                ? <ExpandedSession
+                    summary={summary}
+                    loadSession={loadSession}
+                    authorEditor={authorEditor}
+                    updateSummary={updateSummary}
+                    forumHref={forumHref}
+                    collapse={collapse}
+                  />
+                : <CollapsedSession summary={summary} open={onNavigate} />}
+            </li>
+          ))}
+          <AddListRow href={addSessionHref} label="Add a session" />
+        </ul>
+      </section>
+    </div>
   )
 }

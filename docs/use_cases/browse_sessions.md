@@ -20,6 +20,24 @@ A visitor wants to scan and read sessions in a forum.
 - **When** he selects anywhere in the **Who gets credit for replication?** row
 - **Then** it opens in place and scrolls into view as needed. The forum and other summary stay on screen throughout. The address bar shows the opened session’s public link.
 
+## Wait for a session list
+
+- **Given** Charlie opened a forum from the directory and its sessions have not arrived
+- **When** the request remains pending for 200 milliseconds
+- **Then** the forum banner and **Sessions** heading remain visible, the loading status is accessible, and session-shaped placeholders appear until the list arrives.
+
+## Open a direct forum link while loading
+
+- **Given** Charlie opens a forum address directly and its information is slow to arrive
+- **When** loading continues for 200 milliseconds
+- **Then** the site header stays visible, an accessible loading status is available, and placeholders reserve space for the forum banner and sessions until the information arrives.
+
+## Retry a session list
+
+- **Given** Charlie opens a forum from the directory and its session list cannot be loaded
+- **When** he selects **Try again** after the error appears
+- **Then** the forum remains visible while the list is requested again, and the sessions appear when the retry succeeds.
+
 ## Switch the open session
 
 - **Given** **Who gets credit for replication?** is open and **Rewarding shared research data** is collapsed
