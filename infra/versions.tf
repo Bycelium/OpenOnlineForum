@@ -8,9 +8,16 @@ terraform {
     }
   }
 
-  backend "local" {}
+  backend "local" {
+    path = ".deploy/terraform.tfstate"
+  }
 
   encryption {
+    key_provider "pbkdf2" "pilot" {
+      # OpenTofu 1.13 panics on file errors here. PBKDF2 rejects an empty passphrase.
+      passphrase = try(trimspace(file(".deploy/state-passphrase")), "")
+    }
+
     method "aes_gcm" "pilot" {
       keys = key_provider.pbkdf2.pilot
     }

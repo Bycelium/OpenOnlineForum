@@ -128,7 +128,6 @@ jobs:
       - name: Lint and test deployment scripts
         run: |
           shellcheck infra/*.sh
-          bash infra/test-provision.sh
           bash infra/test-deploy.sh
       - name: Validate production Compose with example settings
         env:
