@@ -20,6 +20,18 @@ A reader wants to open an exact session from its public link.
 - **When** he opens the same link while signed out
 - **Then** the session opens at that address with the revised title, abstract, estimate, and presentation language. The publication date and last edit date are visible alongside the original byline.
 
+## Read during a storage interruption
+
+- **Given** the hosted service has a complete snapshot containing Alice’s talk and the PDS is temporarily unavailable, including after an application restart
+- **When** Charlie opens the talk’s public link
+- **Then** he can read its details from the last complete snapshot.
+
+## Open a session before the first snapshot
+
+- **Given** the hosted service has no complete public-record snapshot and cannot reach the PDS
+- **When** Charlie opens Alice’s talk link
+- **Then** the page offers a retry and the data request returns HTTP 503.
+
 ## Related documents
 
 - [Session](../domain/session.md)

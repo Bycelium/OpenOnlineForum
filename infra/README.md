@@ -75,6 +75,8 @@ infra/setup.sh "ubuntu@$VM_IPV4"
 
 The installer creates `/etc/open-online-forums/pilot.env` once. Preserve the PDS account DID and collection namespace across releases. The cloud key pair supplies the launch key. Existing SSH access is controlled by `~ubuntu/.ssh/authorized_keys`. [Host defaults](setup.sh)
 
+Before releasing an image that uses the AppView, run the installer from a committed checkout containing the updated Compose file. It creates `/var/lib/open-online-forums/appview` owned by UID and GID 1000 and mounts it writable into the otherwise read-only app container. The existing accepted image can use this Compose configuration during rollback. Preserve the directory across container recreation and releases.
+
 Run setup with `--rotate` to replace the PDS app password. Setup reads it from a hidden SSH prompt and stores it in cleartext at `/etc/open-online-forums/pds-app-password`, owned by UID `1000` with mode `0400` inside the root-owned `0700` directory. Compose mounts it read-only for the app alone. Verify a PDS write before revoking the old password. [Installer](setup.sh) · [App password mount](compose.yaml)
 
 ## Host firewall
@@ -104,6 +106,12 @@ curl -fsS https://openonlineforums.org/api/forums
 ```
 
 On the VM, `sudo /opt/open-online-forums/deploy.sh refresh` recreates the current accepted release. `sudo /opt/open-online-forums/deploy.sh rollback` requires a previous accepted image and holds the replaced commit as rejected. Both use the current host configuration, app password, and PDS records.
+
+The AppView is a versioned, rebuildable SQLite projection of the application PDS records. A complete snapshot stays available across restarts while the PDS is unreachable. Before the first complete snapshot, public data requests return 503 and the `/api/forums` activation probe waits for recovery until its deadline, then activation fails. Failed synchronization retries with backoff. Restart the app with `sudo /opt/open-online-forums/deploy.sh refresh` to request a fresh synchronization. A schema version change rebuilds the projection, and rollback to an older image must preserve the older version's usable data or rebuild it from the PDS. Keep the PDS available when rebuilding or rolling back to an image without a compatible saved snapshot.
+
+On startup the app checks the repository head and downloads a fresh export when it differs from the saved snapshot. Confirmed site writes update the view immediately. The app does not routinely poll for external edits. After changes made outside the site, run `sudo /opt/open-online-forums/deploy.sh refresh` to check and reconcile the view.
+
+To rebuild a suspect index even when the PDS commit has not changed, first stop the deployment timer and wait for any active deployment service job as described in [Retry a rejected first activation](#retry-a-rejected-first-activation). Confirm the PDS is reachable. Stop the app container, move the entire `/var/lib/open-online-forums/appview` directory to a new unused backup name, and create a fresh directory at the original path owned by `1000:1000` with mode `0700`. Moving the directory preserves the SQLite database and its sidecar files together. Run `sudo /opt/open-online-forums/deploy.sh refresh`, verify that `/api/forums` returns a valid array and expected records, then resume the timer. Keep the backup until the rebuilt view has been verified. If rebuilding fails, stop the app and restore the saved directory before restarting it.
 
 ### Retry a rejected first activation
 

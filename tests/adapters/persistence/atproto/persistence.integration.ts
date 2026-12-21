@@ -1,12 +1,100 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { readHostedConfig } from '../../../../production/config.ts'
 import { createAtprotoPersistence } from '../../../../src/adapters/persistence/atproto/index.ts'
+import { AppViewUnavailable } from '../../../../src/ports/persistence.ts'
 import { startTestPds, type TestPds } from './fixtures/index.ts'
 
 const forumCollection = 'org.example.openonlineforums.forum'
 const talkCollection = 'org.example.openonlineforums.talk'
 const publishedAt = '2026-12-20T12:00:00.000Z'
+
+test('first snapshot becomes available after a temporary PDS outage', { timeout: 60_000 }, async context => {
+  const pds = await startTestPds()
+  context.after(pds.close)
+  let offline = true
+  const view = await createAtprotoPersistence({
+    ...pds,
+    fetch: (input, init) => offline ? Promise.reject(new Error('PDS unavailable')) : fetch(input, init),
+  })
+  context.after(() => view.close())
+  await assert.rejects(view.forumQueries.listForums(), AppViewUnavailable)
+  offline = false
+  const deadline = Date.now() + 20_000
+  while (true) {
+    try {
+      assert.deepEqual(await view.forumQueries.listForums(), [])
+      break
+    } catch (error) {
+      if (!(error instanceof AppViewUnavailable) || Date.now() >= deadline) throw error
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+  }
+})
+
+test('public queries use a durable snapshot and recover external changes after restart', { timeout: 60_000 }, async context => {
+  const pds = await startTestPds()
+  context.after(pds.close)
+  const directory = await mkdtemp(join(tmpdir(), 'forum-appview-integration-'))
+  context.after(() => rm(directory, { recursive: true, force: true }))
+  const appViewPath = join(directory, 'appview.sqlite')
+  const calls: string[] = []
+  let offline = false
+  const observedFetch: typeof fetch = (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input)
+    calls.push(url.pathname)
+    if (offline) return Promise.reject(new Error('PDS unavailable'))
+    return fetch(input, init)
+  }
+  let view = await createAtprotoPersistence({ ...pds, appViewPath, fetch: observedFetch })
+  context.after(() => view.close())
+  assert.ok(calls.some(path => path.endsWith('/com.atproto.sync.getRepo')))
+  const result = await view.forums.addForum({ id: crypto.randomUUID(), name: 'Replication', createdBy: pds.accounts.alice })
+  assert.ok(result.ok)
+  const forum = result.value
+  const session = await view.sessions.addSession({
+    id: crypto.randomUUID(), forumId: forum.id, title: 'Credit', abstract: 'Credit replication.',
+    estimatedDurationMinutes: 15, presentationLanguage: 'English', format: 'talk',
+    author: pds.accounts.alice, publishedAt,
+  })
+  calls.length = 0
+  assert.deepEqual(await view.forumQueries.listForums(), [forum])
+  assert.deepEqual(await view.forumQueries.findForumBySlug(forum.slug), forum)
+  assert.deepEqual(await view.forumQueries.findForumByName(forum.name), forum)
+  assert.deepEqual((await view.sessionQueries.listSessions(forum.id))?.map(item => item.id), [session.id])
+  assert.deepEqual(await view.sessionQueries.readSession(forum.id, session.id), { forum, session })
+  assert.deepEqual(calls, [])
+  const firstEdit = { title: 'Credit for replication', abstract: session.abstract, estimatedDurationMinutes: 15,
+    presentationLanguage: 'English', editedAt: '2026-12-20T13:00:00.000Z' }
+  const edited = await view.sessions.updateSession(session, firstEdit)
+  assert.deepEqual(edited, { ...session, ...firstEdit })
+  calls.length = 0
+  assert.deepEqual(await view.sessionQueries.readSession(forum.id, session.id), { forum, session: edited })
+  assert.deepEqual(calls, [])
+  view.close()
+
+  offline = true
+  view = await createAtprotoPersistence({ ...pds, appViewPath, fetch: observedFetch })
+  assert.deepEqual(await view.sessionQueries.readSession(forum.id, session.id), { forum, session: edited })
+  view.close()
+
+  const writer = await createAtprotoPersistence(pds)
+  const changes = { title: 'Shared credit', abstract: session.abstract, estimatedDurationMinutes: 15,
+    presentationLanguage: 'English', editedAt: '2026-12-21T12:00:00.000Z' }
+  assert.ok(edited)
+  assert.deepEqual(await writer.sessions.updateSession(edited, changes), { ...edited, ...changes })
+  writer.close()
+  offline = false
+  view = await createAtprotoPersistence({ ...pds, appViewPath, fetch: observedFetch })
+  const deadline = Date.now() + 10_000
+  while ((await view.sessionQueries.readSession(forum.id, session.id))?.session.title !== changes.title && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 50))
+  }
+  assert.deepEqual(await view.sessionQueries.readSession(forum.id, session.id), { forum, session: { ...session, ...changes } })
+})
 
 async function readRecord(pds: TestPds, collection: string, rkey: string) {
   const url = new URL('/xrpc/com.atproto.repo.getRecord', pds.service)
@@ -30,7 +118,9 @@ test('hosted configuration writes and reopens public records in its own Lexicon 
   const options = { ...config.pds, service: pds.service }
   const forumCollection = 'org.openonlineforums.forum'
   const talkCollection = 'org.openonlineforums.talk'
-  const { forums, sessions } = await createAtprotoPersistence(options)
+  const persistence = await createAtprotoPersistence(options)
+  context.after(() => persistence.close())
+  const { forums, sessions } = persistence
 
   const created = await forums.addForum({
     id: crypto.randomUUID(),
@@ -77,10 +167,12 @@ test('hosted configuration writes and reopens public records in its own Lexicon 
   })
 
   const fresh = await createAtprotoPersistence(options)
+  context.after(() => fresh.close())
   assert.deepEqual(await fresh.forums.loadForum(forum.id), forum)
   assert.deepEqual(await fresh.forumQueries.findForumBySlug(forum.slug), forum)
   assert.deepEqual(await fresh.sessionQueries.readSession(forum.id, session.id), { forum, session })
   const defaultNamespace = await createAtprotoPersistence(pds)
+  context.after(() => defaultNamespace.close())
   assert.deepEqual(await defaultNamespace.forumQueries.listForums(), [])
 
   const changes = {
@@ -100,21 +192,25 @@ test('hosted configuration writes and reopens public records in its own Lexicon 
       return fetch(input, init)
     },
   })
+  context.after(() => otherWriter.close())
   assert.equal(await otherWriter.sessions.updateSession(session, changes), null)
   const editedRecord = await readRecord(pds, talkCollection, session.id)
   assert.equal(editedRecord.uri, talkRecord.uri)
   assert.deepEqual(editedRecord.value, { ...talkRecord.value, ...changes })
-  assert.deepEqual(await fresh.sessionQueries.readSession(forum.id, session.id), {
+  const afterEdit = await createAtprotoPersistence(options)
+  context.after(() => afterEdit.close())
+  assert.deepEqual(await afterEdit.sessionQueries.readSession(forum.id, session.id), {
     forum, session: { ...session, ...changes },
   })
 })
 
-test('concurrent writers keep unique names and slugs and paged reads retain publication order', { timeout: 60_000 }, async context => {
+test('concurrent writers keep unique names and slugs and snapshots retain publication order', { timeout: 60_000 }, async context => {
   const pds = await startTestPds()
   context.after(pds.close)
   const { alice, bob } = pds.accounts
   const first = await createAtprotoPersistence(pds)
   const second = await createAtprotoPersistence(pds)
+  context.after(() => { first.close(); second.close() })
 
   const matching = await Promise.all([
     first.forums.addForum({ id: crypto.randomUUID(), name: 'Field Ecology', createdBy: alice }),
@@ -153,20 +249,18 @@ test('concurrent writers keep unique names and slugs and paged reads retain publ
   assert.equal((await readRecord(pds, talkCollection, older.id)).value.publicationOrder, 1)
   assert.equal((await readRecord(pds, talkCollection, newer.id)).value.publicationOrder, 2)
 
-  const continued = new Set<string>()
-  const pageWithOneRecord: typeof fetch = (input, init) => {
+  const methods: string[] = []
+  const observeSnapshot: typeof fetch = (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input)
-    if (url.pathname.endsWith('/com.atproto.repo.listRecords')) {
-      url.searchParams.set('limit', '1')
-      if (url.searchParams.has('cursor')) continued.add(url.searchParams.get('collection')!)
-      return fetch(url, init)
-    }
+    methods.push(url.pathname)
     return fetch(input, init)
   }
-  const fresh = await createAtprotoPersistence({ ...pds, fetch: pageWithOneRecord })
+  const fresh = await createAtprotoPersistence({ ...pds, fetch: observeSnapshot })
+  context.after(() => fresh.close())
+  assert.ok(methods.some(method => method.endsWith('/com.atproto.sync.getRepo')))
+  assert.ok(!methods.some(method => method.endsWith('/com.atproto.repo.listRecords')))
   const allForums = await fresh.forumQueries.listForums()
   assert.deepEqual(allForums.map(item => item.slug).sort(), ['field-ecology', 'field-ecology-2', 'field-ecology-3'])
   const talks = await fresh.sessionQueries.listSessions(forum.id)
   assert.deepEqual(talks?.map(item => item.id), [newer.id, older.id])
-  assert.deepEqual(continued, new Set([forumCollection, talkCollection]))
 })

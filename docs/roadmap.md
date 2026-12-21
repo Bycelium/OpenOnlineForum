@@ -5,6 +5,7 @@ For current behavior, see the [journeys](journeys/README.md), [use cases](use_ca
 ## First hosted pilot
 
 - On the live site, follow [Share a talk idea with other researchers](journeys/share_a_talk_idea_with_other_researchers/README.md) with a verified ATproto account. Sign in, create a forum, publish a talk, and open the shared link while signed out. After an application restart, check that the forum and talk are still available at the same URLs. [Hosted pilot operations](../infra/README.md#release-operations)
+- During a planned pilot check, verify that the hosted directory and existing sessions remain readable from a completed AppView snapshot across an application restart while the PDS is unavailable, then verify synchronization resumes when it returns. [Recovery operations](../infra/README.md#release-operations)
 - Consider adding automated checks for secrets and known vulnerabilities in the built image before publication. [CI workflow](../.github/workflows/ci.yml)
 
 ## Candidate journeys
@@ -24,5 +25,5 @@ Adding a way to mark interest from an email comes after **Bookmark a session**.
   - **ATproto compatibility.** Build the private 15-minute calendar and organizer totals around how participants answer for specific dates. Reuse parts of the [ATproto scheduling draft](https://discourse.atmosphere.community/t/proposal-scheduling-in-the-calendar-namespace-calendar-availability-and-calendar-booking/1430) where they fit. Once the calendar works, use examples such as a participant marking one Tuesday’s slots unavailable and leaving the next Tuesday unanswered to decide whether to contribute changes to the draft.
 - **Organize recurring editions.** One volunteer organizes each edition from ongoing sessions and publishes it with a venue link. Authors opt in by claiming a slot or indicating that none of the offered times work. Each forum can have one confirmed or live edition at a time. The edition opens automatically at its scheduled start and its schedule freezes. Later slot planning can group short talks and leave transition time between talks.
 - **Meet in virtual rooms.** Future editions can include a virtual venue link that supports informal conversations between talks and parallel sessions. Add rooms as needed so physical room capacity does not limit who can present.
-- **Explore personal storage.** Consider personal storage for bookmarks and private availability.
-- **Extend ATproto public records.** Add indexing and synchronization for public discovery.
+- **Explore personal storage.** Consider how participants could write bookmarks and availability in their own storage. Availability remains private and opt-in, with only aggregate availability shown to organizers. A future design should decide how private answers are shared without assuming they appear in public records.
+- **Extend ATproto public records.** Explore discovery of public participant interests across participant DIDs and PDSs. Account for external updates and deletions, with separate synchronization progress and recovery for each repository.

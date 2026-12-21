@@ -10,6 +10,7 @@ pilot.env
 /playwright-report/
 /test-results/
 /coverage/
+/appview.sqlite*
 
 # Operator credentials and deployment files
 /infra/.deploy/

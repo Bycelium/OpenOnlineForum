@@ -34,7 +34,7 @@ The command builds the demo into `dist-demo/`, then starts a preview with in-mem
 
 Run `pnpm dev:pds` to try real ATproto repository writes. Open the printed app URL and sign in as **Alice** or **Bob**. A single local PDS hosts distinct repositories for Alice, Bob, and the application account `openonlineforums.example.org`. All forum and talk record URIs use the application DID. The forum's `createdBy.did` and the talk's `author.did` credit the person who created them.
 
-The [forum Lexicon](lexicons/org/example/openonlineforums/forum.json) and [talk Lexicon](lexicons/org/example/openonlineforums/talk.json) use the provisional `org.example.openonlineforums` namespace. The [persistence adapter](src/adapters/persistence/atproto/index.ts) reads records by key and scans collections directly on the PDS.
+The [forum Lexicon](lexicons/org/example/openonlineforums/forum.json) and [talk Lexicon](lexicons/org/example/openonlineforums/talk.json) use the provisional `org.example.openonlineforums` namespace. The [persistence adapter](src/adapters/persistence/atproto/index.ts) keeps public query data in an in-process SQLite AppView synchronized from the PDS. This demo uses an in-memory database and discards it on shutdown.
 
 Replace `12345` with the port printed next to **Local ATproto PDS**. This public request needs no credentials. In each record, `uri` identifies the talk and `value.forum` gives the AT URI of its forum.
 
@@ -59,7 +59,7 @@ The inbox endpoint is for local tooling and walkthroughs. Its simulated messages
 
 ## Build the hosted pilot
 
-Run `pnpm build` to type-check and build the hosted browser client into `dist/`. After configuring the hosted server, run `pnpm start` to serve it. The hosted pilot uses ATproto sign-in and persistent public records. See the [deployment guide](infra/README.md) for infrastructure setup and release operations.
+Run `pnpm build` to type-check and build the hosted browser client into `dist/`. After configuring the hosted server, run `pnpm start` to serve it. The hosted pilot uses ATproto sign-in and persistent public records. `APPVIEW_PATH` selects the writable SQLite file and defaults to `./appview.sqlite`. See the [deployment guide](infra/README.md) for infrastructure setup and release operations.
 
 ## Make a change
 

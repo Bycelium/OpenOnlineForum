@@ -67,7 +67,9 @@ export function createRecordCodecs(namespace = 'org.example.openonlineforums') {
 
   function validateRecord(collection: Collection, value: unknown) {
     try {
-      return lexicons.assertValidRecord(collection, value)
+      const record = lexicons.assertValidRecord(collection, value) as ForumRecord | TalkRecord
+      if (record.$type !== collection) throw new Error('Unexpected record type.')
+      return record
     } catch {
       throw new Error(`Invalid record for ${collection}.`)
     }

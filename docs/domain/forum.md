@@ -13,6 +13,7 @@ A forum is an entity. Creation assigns its stable internal ID and its permanent 
 - The public forum address uses its saved slug as the first path segment.
 - Any signed-in person can create a forum. Creating it grants no organizer authority.
 - Open Online Forums owns the ATproto forum record. The record credits the [creator’s account](account.md) with its DID and the handle used at creation. The forum keeps its name, founding description, and address if the creator leaves.
+- The hosted public views derive from the application-owned PDS records. A successful creation is visible in the directory immediately. A complete saved snapshot remains readable during PDS interruptions.
 
 ## Example
 

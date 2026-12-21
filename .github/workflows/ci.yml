@@ -54,6 +54,9 @@ jobs:
           docker build --platform linux/amd64 --tag "hosted-ci:$GITHUB_SHA" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+      - name: Verify SQLite survives read-only container recreation
+        if: matrix.suite == 'Application'
+        run: bash infra/test-appview-container.sh "hosted-ci:$GITHUB_SHA"
       - name: Save the release image
         id: release-archive
         if: >-

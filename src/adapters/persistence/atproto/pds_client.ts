@@ -37,16 +37,15 @@ interface RequestOptions {
 }
 
 export function createPdsClient({ service, repoDid, password, fetch = globalThis.fetch }: PdsOptions) {
-  async function request(method: string, options: RequestOptions): Promise<Record<string, unknown>> {
+  async function send(method: string, options: RequestOptions): Promise<Response> {
     const url = new URL(`/xrpc/${method}`, service)
     const headers = new Headers()
     if (options.query) url.search = new URLSearchParams(options.query).toString()
     if (options.token) headers.set('Authorization', `Bearer ${options.token}`)
     if (options.body) headers.set('Content-Type', 'application/json')
 
-    let response: Response
     try {
-      response = await fetch(url, {
+      return await fetch(url, {
         method: options.method,
         headers,
         redirect: 'error',
@@ -56,7 +55,10 @@ export function createPdsClient({ service, repoDid, password, fetch = globalThis
     } catch {
       throw new Error(`PDS request could not be completed: ${method}.`)
     }
+  }
 
+  async function request(method: string, options: RequestOptions): Promise<Record<string, unknown>> {
+    const response = await send(method, options)
     const data: unknown = await response.json().catch(() => null)
     if (!response.ok) throw new PdsError(method, response.status, (data as Record<string, unknown> | null)?.error)
     if (data === null || typeof data !== 'object' || Array.isArray(data)) {
@@ -83,7 +85,6 @@ export function createPdsClient({ service, repoDid, password, fetch = globalThis
   }
 
   let session: Session | undefined
-  let authenticating: Promise<Session> | undefined
 
   async function refresh(expired: Session): Promise<Session> {
     return readSession(await request('com.atproto.server.refreshSession', {
@@ -91,27 +92,25 @@ export function createPdsClient({ service, repoDid, password, fetch = globalThis
     }))
   }
 
-  async function getSession(expired?: Session): Promise<Session> {
-    if (session && session !== expired) return session
-    authenticating ??= (expired ? refresh(expired) : signIn())
-      .then(newSession => { session = newSession; return newSession })
-      .finally(() => { authenticating = undefined })
-    return authenticating
-  }
-
   return {
     get(method: string, query: Record<string, string>) {
       return request(method, { method: 'GET', query })
     },
+    async getRepo(): Promise<Uint8Array> {
+      const method = 'com.atproto.sync.getRepo'
+      const response = await send(method, { method: 'GET', query: { did: repoDid } })
+      if (!response.ok) throw new PdsError(method, response.status, undefined)
+      return new Uint8Array(await response.arrayBuffer())
+    },
     async write(method: 'com.atproto.repo.createRecord' | 'com.atproto.repo.applyWrites', body: object) {
-      const used = await getSession()
+      session ??= await signIn()
       try {
-        return await request(method, { method: 'POST', body, token: used.accessJwt })
+        return await request(method, { method: 'POST', body, token: session.accessJwt })
       } catch (error) {
         if (!isPdsError(error, 'ExpiredToken')) throw error
       }
-      const renewed = await getSession(used)
-      return request(method, { method: 'POST', body, token: renewed.accessJwt })
+      session = await refresh(session)
+      return request(method, { method: 'POST', body, token: session.accessJwt })
     },
   }
 }
