@@ -93,7 +93,7 @@ The HTTP integration suite uses Playwright requests with in-memory persistence. 
 
 ## Update walkthrough screenshots
 
-Use `pnpm docs:screenshots` to refresh the walkthrough images. Keep the stable filenames and matching Markdown image references described in the [agent guide](docs/agents/README.md#illustrate-implemented-journeys).
+Use `pnpm docs:screenshots` to refresh the walkthrough images. Keep the stable filenames and matching Markdown image references described in the [walkthrough guide](docs/agents/walkthroughs.md).
 
 ## Enable the local Git hooks
 

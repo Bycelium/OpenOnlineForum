@@ -2,7 +2,7 @@
 
 Copy the block to `docs/journeys/verb_object/README.md` and name one goal in the title. Tell one complete path to that goal with one steps table, one walkthrough, and one success statement. Give each action its own row. Place the steps table before the walkthrough. Link each step number to the heading that describes the action. Headings can be shared when actions belong in the same scene. Link every row to its canonical use case and every relevant domain document. Reuse those links when an action repeats. Put variations, failures, and recovery paths in canonical Given / When / Then use cases. Put future ideas in the roadmap.
 
-For an implemented journey, illustrate key moments using screenshots from its tagged Playwright journey. Store them under `docs/journeys/verb_object/images/` with stable filenames and describe what each image shows in its alt text. See the [contributor guide](../agents/README.md#illustrate-implemented-journeys) for how to refresh screenshots and add a README thumbnail.
+For an implemented journey, illustrate key moments using screenshots from its tagged Playwright journey. Store them under `docs/journeys/verb_object/images/` with stable filenames and describe what each image shows in its alt text. See the [walkthrough guide](../agents/walkthroughs.md) for how to refresh screenshots and add a README thumbnail.
 
 See the example journey [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md).
 

@@ -1,0 +1,9 @@
+# Walkthroughs and screenshots
+
+Give each journey its own folder under `docs/journeys/`. Tell the story in its `README.md` and keep its screenshots in the adjacent `images/` folder. Use the application’s labels so a reader can follow along.
+
+Author each journey walkthrough once as a Playwright test tagged `@walkthrough` and use the journey folder name in `tests/ui/<journey>.spec.ts`. Reuse that walkthrough in the end-to-end suite under `tests/e2e/` with the local PDS fixture. The UI suite and screenshot capture use in-memory persistence. Capture before, action, or result states when they help readers understand where to find a control or how it is used. Once the page shows a useful state, call `await captureWalkthrough(page, 'read_session', testInfo)`.
+
+Use stable filenames and add a matching inline Markdown image for every capture. Give each image descriptive alt text and use a stable filename such as `read_session.png`. Add image references while writing the journey specification. After a new or changed browser walkthrough passes, use the screenshot command in the [contributor guide](../../CONTRIBUTING.md#update-walkthrough-screenshots), `pnpm docs:screenshots`, to generate the PNGs beside the journey README before reporting the work complete. Inspect each generated image and verify that it matches its reference and depicts the intended state. Remove unused screenshots the generator reports. Commit the generated images with the walkthrough.
+
+In the root README, introduce selected actions with headings that link to their use cases. Follow each heading with a short description of what the reader can do and an inline screenshot reused from the journey. Describe the screen in the alt text. Link to the full walkthrough after the screenshots and keep named people in the walkthrough.
