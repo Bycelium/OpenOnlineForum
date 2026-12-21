@@ -66,6 +66,7 @@ resource "openstack_compute_keypair_v2" "pilot" {
 resource "openstack_compute_instance_v2" "pilot" {
   name        = "open-online-forums-pilot"
   flavor_name = var.flavor_name
+  image_id    = data.openstack_images_image_v2.ubuntu.id
   key_pair    = openstack_compute_keypair_v2.pilot.name
 
   user_data = "#cloud-config\n${yamlencode({
@@ -80,21 +81,13 @@ resource "openstack_compute_instance_v2" "pilot" {
     "ovh-monthly-instance" = "1"
   }
 
-  block_device {
-    boot_index            = 0
-    uuid                  = data.openstack_images_image_v2.ubuntu.id
-    source_type           = "image"
-    destination_type      = "local"
-    delete_on_termination = true
-  }
-
   network {
     name = "Ext-Net"
   }
 
   lifecycle {
     prevent_destroy = true
-    ignore_changes  = [block_device[0].uuid, user_data]
+    ignore_changes  = [image_id, user_data]
   }
 }
 

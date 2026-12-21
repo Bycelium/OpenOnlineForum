@@ -19,9 +19,10 @@ run "plans_a_single_pilot_server" {
       data.openstack_images_image_v2.ubuntu.name == "Ubuntu 24.04" &&
       data.openstack_images_image_v2.ubuntu.visibility == "public" &&
       data.openstack_images_image_v2.ubuntu.most_recent &&
-      openstack_compute_instance_v2.pilot.block_device[0].uuid == "11111111-1111-4111-8111-111111111111"
+      openstack_compute_instance_v2.pilot.image_id == "11111111-1111-4111-8111-111111111111" &&
+      length(openstack_compute_instance_v2.pilot.block_device) == 0
     )
-    error_message = "The pilot should boot from the latest public Ubuntu 24.04 image."
+    error_message = "The pilot should boot directly from the latest public Ubuntu 24.04 image."
   }
 
   assert {
