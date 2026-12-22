@@ -5,14 +5,20 @@ A participant wants to remove a talk from their interests.
 ## Remove a saved interest
 
 - **Given** Bob is signed in and has marked interest in Alice's **What a sonar pass can miss**
-- **When** he selects the filled raised hand, labelled **Remove interest**
-- **Then** the bookmark is removed, the hand returns to its outline, and the public count falls from 2 to 1. Hovering or using keyboard focus shows the current action in a tooltip.
+- **When** he selects the filled raised hand, labelled **I'm not interested anymore**
+- **Then** the bookmark is removed, the hand returns to its outline, and the public count falls from 2 to 1. Before removal, hovering or using keyboard focus shows **I'm not interested anymore** in a tooltip. The button uses the same accessible label in collapsed and expanded sessions. Selecting it on a collapsed session keeps the row closed.
 
 ## Remove a talk from My interests
 
 - **Given** Bob has opened Alice's bookmarked talk from **My interests**
-- **When** he selects **Remove interest**
+- **When** he selects **I'm not interested anymore**
 - **Then** the talk leaves the filtered list and the forum address reflects the filtered list. Focus returns to **My interests**. The remaining sessions retain their publication order and an empty list offers a way back to all sessions.
+
+## Remove a collapsed talk from My interests
+
+- **Given** Bob is browsing **My interests** with one talk open and another bookmarked talk collapsed
+- **When** he selects **I'm not interested anymore** on the collapsed talk
+- **Then** that talk leaves the list and focus returns to **My interests**. The open talk stays open at the same filtered address.
 
 ## Retry a failed removal
 

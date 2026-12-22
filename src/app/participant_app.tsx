@@ -369,12 +369,18 @@ function PublicForumRoute({
       openSignIn(session.href, { forumId, sessionId: session.id })
       return
     }
+    const previousFocus = document.activeElement
     const saved = await interests.change(session.id, interested)
-    if (interested || saved?.interested !== false) return
-    if (window.location.pathname === session.href && new URLSearchParams(window.location.search).get('interests') === 'mine') {
+    if (interested || saved?.interested !== false || new URLSearchParams(window.location.search).get('interests') !== 'mine') return
+
+    const focused = document.activeElement
+    const lostFocusOnRemoval = !previousFocus?.isConnected && focused === document.body
+    if (window.location.pathname === session.href) {
       goTo(myInterestsHref, true)
-      document.getElementById('my-interests')?.focus()
+    } else if (focused !== previousFocus && !lostFocusOnRemoval) {
+      return
     }
+    document.getElementById('my-interests')?.focus()
   }
 
   useLayoutEffect(() => {

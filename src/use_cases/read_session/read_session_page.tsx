@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { isPlainLinkClick } from '../../app/link_click.ts'
 import { AddListRow } from '../../components/add_list_row.tsx'
 import { useDelayedLoading } from '../../components/public_loading.tsx'
@@ -7,7 +7,7 @@ import type { SessionInterest } from '../../ports/queries/interest_queries.ts'
 import type { ForumView } from '../../ports/queries/forum_queries.ts'
 import type { SessionDetails, SessionSummary } from '../../ports/queries/session_queries.ts'
 import { EditTalkForm } from '../edit_talk/edit_talk_form.tsx'
-import { InterestAction, InterestCount, PublicInterestNotice } from '../mark_interest/interest_action.tsx'
+import { InterestAction } from '../mark_interest/interest_action.tsx'
 import type { useForumInterests } from '../mark_interest/use_forum_interests.tsx'
 import { ShareSessionLink } from '../share_session/share_session_link.tsx'
 import './read_session_page.css'
@@ -63,40 +63,12 @@ function SessionDetailsSkeleton() {
   )
 }
 
-function CollapsedSession({ summary, href, open, interest }: {
-  summary: LinkedSession
-  href: string
-  interest?: SessionInterest
-  open: ReadSessionPageProps['onNavigate']
-}) {
-  const id = `session-summary-${summary.id}`
-  const titleId = `${id}-title`
-  const metadataId = `${id}-metadata`
-
-  return (
-    <a
-      className="list-row-link session-summary"
-      id={id}
-      href={href}
-      aria-labelledby={titleId}
-      aria-describedby={metadataId}
-      onClick={event => open(event, href)}
-    >
-      <span className="session-summary-title" id={titleId}>{summary.title}</span>
-      <span className="session-summary-meta" id={metadataId}>
-        <TalkLabel />
-        <span className="session-summary-author">@{summary.author.handle}</span>
-        {interest ? <InterestCount count={interest.count} showIcon selected={interest.interested} /> : <span aria-hidden="true" />}
-        <PublicationDate publishedAt={summary.publishedAt} />
-      </span>
-    </a>
-  )
-}
-
-function ExpandedSession({
-  summary, loadSession, authorEditor, updateSummary, forumHref, collapse, interest, change, toggleInterest,
+function SessionRow({
+  summary, open, href, loadSession, authorEditor, updateSummary, forumHref, navigate, collapse, interest, change, toggleInterest,
 }: {
   summary: LinkedSession
+  open: boolean
+  href: string
   loadSession: ReadSessionPageProps['loadSession']
   authorEditor?: AuthorEditor
   updateSummary: (session: SessionDetails) => void
@@ -104,21 +76,25 @@ function ExpandedSession({
   change?: true | string
   toggleInterest: ReadSessionPageProps['toggleInterest']
   forumHref: string
+  navigate: ReadSessionPageProps['onNavigate']
   collapse: (event: MouseEvent<HTMLAnchorElement>) => void
 }) {
-  const noticeId = useId()
+  const id = `session-summary-${summary.id}`
+  const titleId = `${id}-title`
+  const metadataId = `${id}-metadata`
+  const Title = open ? 'h1' : 'span'
   const post = useRef<HTMLElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
   const editButton = useRef<HTMLButtonElement>(null)
-  const focusAfterEditing = useRef<'heading' | 'edit' | null>(null)
+  const focusAfterEditing = useRef<'session' | 'edit' | null>(null)
   const openingScroll = useRef<number | null>(null)
   const [details, setDetails] = useState<SessionLoadState>({ state: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [editing, setEditing] = useState(false)
-  const loading = details.state === 'loading'
+  const loading = open && details.state === 'loading'
   const showSkeleton = useDelayedLoading(loading, attempt)
 
   useEffect(() => {
+    if (!open) return
     let active = true
     loadSession(summary.id).then(
       session => {
@@ -129,15 +105,21 @@ function ExpandedSession({
       () => { if (active) setDetails({ state: 'failed' }) },
     )
     return () => { active = false }
-  }, [summary.id, loadSession, attempt, updateSummary])
+  }, [open, summary.id, loadSession, attempt, updateSummary])
 
   useLayoutEffect(() => {
     const article = post.current
     if (!article) return
+    if (!open) {
+      openingScroll.current = null
+      setDetails(current => current.state === 'loading' ? current : { state: 'loading' })
+      setEditing(false)
+      return
+    }
 
     const { top, bottom } = article.getBoundingClientRect()
     if (top < 0 || bottom > window.innerHeight) article.scrollIntoView({ block: 'start' })
-    heading.current?.focus({ preventScroll: true })
+    article.focus({ preventScroll: true })
     openingScroll.current = window.scrollY
 
     function clearOpeningScroll() {
@@ -148,30 +130,30 @@ function ExpandedSession({
 
     window.addEventListener('scroll', clearOpeningScroll, { passive: true })
     return () => window.removeEventListener('scroll', clearOpeningScroll)
-  }, [])
+  }, [open])
 
   useLayoutEffect(() => {
     const article = post.current
-    if (details.state === 'loading' || !article || openingScroll.current !== window.scrollY) return
+    if (!open || details.state === 'loading' || !article || openingScroll.current !== window.scrollY) return
 
     openingScroll.current = null
     if (article.getBoundingClientRect().bottom > window.innerHeight) article.scrollIntoView({ block: 'nearest' })
-  }, [details.state])
+  }, [open, details.state])
 
   useLayoutEffect(() => {
     if (editing || !focusAfterEditing.current) return
-    const target = focusAfterEditing.current === 'heading' ? heading : editButton
+    const target = focusAfterEditing.current === 'session' ? post : editButton
     focusAfterEditing.current = null
     target.current?.focus()
   }, [editing])
 
   function retry() {
-    heading.current?.focus({ preventScroll: true })
+    post.current?.focus({ preventScroll: true })
     setDetails({ state: 'loading' })
     setAttempt(count => count + 1)
   }
 
-  const published = details.state === 'ready' ? details.session : undefined
+  const published = open && details.state === 'ready' ? details.session : undefined
   const session = published ?? summary
   const editor = published && authorEditor?.did === published.author.did ? authorEditor : undefined
   const showEditor = published && editor && editing
@@ -179,22 +161,17 @@ function ExpandedSession({
   const pending = change === true
   const problem = typeof change === 'string' ? change : undefined
   const toggle = () => { void toggleInterest(summary, !interest?.interested) }
-  const byline = (
-    <div className="session-byline">
-      <TalkLabel />
-      <div className="session-credit">
-        <p>Published by <strong>@{session.author.handle}</strong></p>
-        <PublicationDate publishedAt={session.publishedAt} />
-        {published?.editedAt && <p>Edited <PublicationDate publishedAt={published.editedAt} /></p>}
-      </div>
-    </div>
+  const editedDate = published?.editedAt && (
+    <p className="session-edited">Edited <PublicationDate publishedAt={published.editedAt} /></p>
   )
 
   return (
     <article
       className="session-post"
+      role={open ? undefined : 'presentation'}
       aria-label={showEditor ? 'Edit session' : undefined}
-      aria-labelledby={showEditor ? undefined : 'session-title'}
+      aria-labelledby={open && !showEditor ? titleId : undefined}
+      tabIndex={open ? -1 : undefined}
       ref={post}
     >
       {showEditor ? (
@@ -204,7 +181,7 @@ function ExpandedSession({
             const updated = await editor.save(published, input)
             setDetails({ state: 'ready', session: updated })
             updateSummary(updated)
-            focusAfterEditing.current = 'heading'
+            focusAfterEditing.current = 'session'
             setEditing(false)
           }}
           cancel={() => {
@@ -212,51 +189,47 @@ function ExpandedSession({
             setEditing(false)
           }}
         >
-          {byline}
+          <div className="session-byline">
+            <TalkLabel />
+            <p>Published by <strong>@{session.author.handle}</strong></p>
+            <PublicationDate publishedAt={session.publishedAt} />
+            {editedDate}
+          </div>
         </EditTalkForm>
       ) : (
         <>
-          <header className="session-header">
-            <h1 className="session-title" id="session-title" ref={heading} tabIndex={-1}>{session.title}</h1>
-            <div className="session-actions">
-              {interest && (
+          <header className="session-row">
+            <a
+              className="list-row-link session-summary"
+              id={id}
+              href={open ? forumHref : href}
+              aria-label={open ? 'Collapse session' : undefined}
+              aria-labelledby={open ? undefined : titleId}
+              aria-describedby={metadataId}
+              aria-expanded={open}
+              onClick={open ? collapse : event => navigate(event, href)}
+            >
+              <Title className="session-summary-title" aria-labelledby={open ? titleId : undefined}>
+                <span id={titleId}>{session.title}</span>
+              </Title>
+              <span className="session-summary-meta" id={metadataId}>
+                <TalkLabel />
+                <span className="session-summary-author">
+                  <span className="visually-hidden">Published by </span><span>@{session.author.handle}</span>
+                </span>
+                <PublicationDate publishedAt={session.publishedAt} />
+              </span>
+            </a>
+            {interest && (
+              <div className="session-row-interest">
                 <InterestAction
                   count={interest.count}
                   selected={interest.interested}
                   pending={pending}
                   onToggle={canBookmark ? toggle : undefined}
-                  noticeId={noticeId}
                 />
-              )}
-              {editor && (
-                <button
-                  className="button session-icon-button session-edit-button"
-                  type="button"
-                  aria-label="Edit session"
-                  title="Edit session"
-                  ref={editButton}
-                  onClick={() => setEditing(true)}
-                >
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="m14.5 5.5 4 4M4 20l4.5-1 11-11a2.83 2.83 0 0 0-4-4l-11 11L4 20Z" />
-                  </svg>
-                </button>
-              )}
-              <ShareSessionLink href={new URL(summary.href, window.location.origin).href} />
-              <a
-                className="button session-icon-button"
-                href={forumHref}
-                aria-label="Collapse session"
-                title="Collapse session"
-                onClick={collapse}
-              >
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="m6 15 6-6 6 6" />
-                </svg>
-              </a>
-            </div>
-            {byline}
-            {interest && canBookmark && <PublicInterestNotice id={noticeId} />}
+              </div>
+            )}
           </header>
           {pending && <p className="visually-hidden" role="status">Saving interest…</p>}
           {problem && (
@@ -265,31 +238,53 @@ function ExpandedSession({
               <button className="button" type="button" onClick={toggle}>Try again</button>
             </div>
           )}
-          {loading && <p className="visually-hidden" role="status">Loading session details…</p>}
-          {details.state === 'failed' && (
-            <div className="session-load-error">
-              <p className="session-status" role="alert">This session could not be opened.</p>
-              <button className="button button-primary" type="button" onClick={retry}>Try again</button>
+          {open && (
+            <div className="session-panel">
+              {loading && <p className="visually-hidden" role="status">Loading session details…</p>}
+              <div className="session-actions">
+                {editor && (
+                  <button
+                    className="button session-icon-button"
+                    type="button"
+                    aria-label="Edit session"
+                    title="Edit session"
+                    ref={editButton}
+                    onClick={() => setEditing(true)}
+                  >
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="m14.5 5.5 4 4M4 20l4.5-1 11-11a2.83 2.83 0 0 0-4-4l-11 11L4 20Z" />
+                    </svg>
+                  </button>
+                )}
+                <ShareSessionLink href={new URL(summary.href, window.location.origin).href} />
+              </div>
+              <div className="session-panel-body" aria-busy={loading}>
+                {details.state === 'failed' && (
+                  <div className="session-load-error">
+                    <p className="session-status" role="alert">This session could not be opened.</p>
+                    <button className="button button-primary" type="button" onClick={retry}>Try again</button>
+                  </div>
+                )}
+                {showSkeleton && <SessionDetailsSkeleton />}
+                {published && (
+                  <>
+                    <p className="session-abstract">{published.abstract}</p>
+                    <dl className="session-details">
+                      <div>
+                        <dt>Estimated duration</dt>
+                        <dd>{published.estimatedDurationMinutes} {published.estimatedDurationMinutes === 1 ? 'minute' : 'minutes'}</dd>
+                      </div>
+                      <div>
+                        <dt>Presentation language</dt>
+                        <dd>{published.presentationLanguage}</dd>
+                      </div>
+                    </dl>
+                    {editedDate}
+                  </>
+                )}
+              </div>
             </div>
           )}
-          <div aria-busy={loading}>
-            {showSkeleton && <SessionDetailsSkeleton />}
-            {published && (
-              <>
-                <p className="session-abstract">{published.abstract}</p>
-                <dl className="session-details">
-                  <div>
-                    <dt>Estimated duration</dt>
-                    <dd>{published.estimatedDurationMinutes} {published.estimatedDurationMinutes === 1 ? 'minute' : 'minutes'}</dd>
-                  </div>
-                  <div>
-                    <dt>Presentation language</dt>
-                    <dd>{published.presentationLanguage}</dd>
-                  </div>
-                </dl>
-              </>
-            )}
-          </div>
         </>
       )}
     </article>
@@ -408,24 +403,20 @@ export function ReadSessionPage({
         <ul className="session-list" role="list">
           {orderedSessions.map(summary => (
             <li key={summary.id}>
-              {openSlug === summary.slug
-                ? <ExpandedSession
-                    summary={summary}
-                    loadSession={loadSession}
-                    authorEditor={authorEditor}
-                    updateSummary={updateSummary}
-                    forumHref={listHref}
-                    collapse={collapse}
-                    interest={interests.values?.get(summary.id)}
-                    change={interests.changes.get(summary.id)}
-                    toggleInterest={toggleInterest}
-                  />
-                : <CollapsedSession
-                    summary={summary}
-                    href={interestsOnly ? withInterests(summary.href) : summary.href}
-                    interest={interests.values?.get(summary.id)}
-                    open={onNavigate}
-                  />}
+              <SessionRow
+                summary={summary}
+                open={openSlug === summary.slug}
+                href={interestsOnly ? withInterests(summary.href) : summary.href}
+                loadSession={loadSession}
+                authorEditor={authorEditor}
+                updateSummary={updateSummary}
+                forumHref={listHref}
+                navigate={onNavigate}
+                collapse={collapse}
+                interest={interests.values?.get(summary.id)}
+                change={interests.changes.get(summary.id)}
+                toggleInterest={toggleInterest}
+              />
             </li>
           ))}
           <AddListRow href={addSessionHref} label="Add a session" />

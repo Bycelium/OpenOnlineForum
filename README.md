@@ -73,13 +73,13 @@ Browse [published sessions](docs/use_cases/browse_sessions.md) and select **Add 
 
 Authors can [edit a talk](docs/use_cases/edit_talk.md) at the same public link.
 
-![The expanded session shows the Edit session pencil immediately left of Share in the right-hand icon group.](docs/journeys/clarify_what_a_shared_session_will_cover/images/open_session_to_edit.png)
+![The expanded session shows the Edit session pencil immediately left of Share below the session row.](docs/journeys/clarify_what_a_shared_session_will_cover/images/open_session_to_edit.png)
 
 [Follow the walkthrough for clarifying what a shared session will cover](docs/journeys/clarify_what_a_shared_session_will_cover/README.md)
 
 ### 3. [Mark interest in a session](docs/use_cases/mark_interest.md)
 
-Select the raised hand to mark interest publicly. Choose **My interests** to see the talks you bookmarked and the ones you published in that forum. Each author counts once toward interest in their own talk.
+Select the outlined raised hand labelled **I'm interested** to mark interest publicly. Select the filled hand to remove your interest. Choose **My interests** to see the talks you bookmarked and the ones you published in that forum. Each author counts once toward interest in their own talk.
 
 ![The My interests filter shows an expanded bookmarked talk with a filled hand and a public interest count of two.](docs/journeys/find_the_sessions_i_want_to_attend/images/my_interests.png)
 

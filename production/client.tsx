@@ -15,7 +15,7 @@ createRoot(document.getElementById('root')!).render(
       renderSignIn={(_onSignIn, returnTo, standalone, bookmark) => (
         <SignInPanel
           standalone={standalone}
-          showInterestNotice={!!bookmark}
+          showInterestNotice
           start={handle => forumClient.startAtprotoSignIn(handle, returnTo, bookmark)}
           searchProfiles={searchProfiles}
         />

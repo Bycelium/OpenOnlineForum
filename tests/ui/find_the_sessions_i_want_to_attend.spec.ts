@@ -2,21 +2,45 @@ import { expect } from '@playwright/test'
 import { signIn } from './forum_updates_fixtures.ts'
 import { test } from './isolated_demo.ts'
 import { preparePublishedTalk, signOutAlice } from './walkthrough/clarify_what_a_shared_session_will_cover.ts'
-import { bobTitle, findTheSessionsIWantToAttend, oceanForumPath, sonarTalkPath, sonarTitle } from './walkthrough/find_the_sessions_i_want_to_attend.ts'
+import {
+  bobTitle, expectConsistentSessionTitles, expectSameSessionRowPositions, findTheSessionsIWantToAttend,
+  markInterestLabel, oceanForumPath, publicInterestNotice, removeInterestLabel, sonarRowPositions, sonarTalkPath, sonarTitle,
+} from './walkthrough/find_the_sessions_i_want_to_attend.ts'
 
 test('Bob marks interest, finds his talks, and removes his bookmark', {
   tag: '@walkthrough',
 }, ({ page }, testInfo) => findTheSessionsIWantToAttend(page, testInfo))
 
 test('a direct filtered link and history respect the active account', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 })
+  await page.setViewportSize({ width: 320, height: 740 })
   await page.goto(sonarTalkPath)
   await signIn(page, 'alice')
   const talk = page.getByRole('article', { name: sonarTitle, exact: true })
   await expect(talk.getByLabel('1 interested', { exact: true })).toBeVisible()
-  await expect(talk.getByRole('button', { name: 'Mark interest' })).toHaveCount(0)
+  await expect(talk.getByRole('button', { name: markInterestLabel, exact: true })).toHaveCount(0)
+  await expect(talk.getByRole('button', { name: removeInterestLabel, exact: true })).toHaveCount(0)
   await expect(talk.getByRole('button', { name: 'Edit session' })).toBeVisible()
   const sessions = page.getByRole('region', { name: 'Sessions', exact: true })
+  const heading = talk.getByRole('heading', { name: sonarTitle, exact: true })
+  const collapsedTitle = sessions.getByRole('link', { name: bobTitle, exact: true }).getByText(bobTitle, { exact: true })
+  await expectConsistentSessionTitles(heading, collapsedTitle, 18)
+  const expandedPositions = await sonarRowPositions(talk)
+  await talk.getByRole('link', { name: 'Collapse session', exact: true }).press('Enter')
+  await expect(page).toHaveURL(oceanForumPath)
+  const collapsedLink = sessions.getByRole('link', { name: sonarTitle, exact: true })
+  await expect(collapsedLink).toBeFocused()
+  const collapsedRow = collapsedLink.locator('xpath=ancestor::li[1]')
+  expectSameSessionRowPositions(expandedPositions, await sonarRowPositions(collapsedRow))
+  await expect(collapsedRow.getByRole('button', { name: 'Edit session', exact: true })).toHaveCount(0)
+  await collapsedLink.press('Enter')
+  await expect(talk).toBeVisible()
+  const listHeader = sessions.locator('header').filter({
+    has: page.getByRole('heading', { name: 'Sessions', exact: true }),
+  })
+  const plainRow = sessions.getByRole('link', { name: bobTitle, exact: true })
+  const rowBackground = await plainRow.evaluate(row => getComputedStyle(row).backgroundColor)
+  await expect(listHeader).not.toHaveCSS('background-color', rowBackground)
+  await expect(listHeader).toHaveCSS('border-bottom-style', 'solid')
   const rows = sessions.getByRole('listitem')
   const latestAliceTitle = 'Comparing multibeam surveys when two ships map the same stretch of seafloor'
   const allTitles = [sonarTitle, bobTitle, latestAliceTitle, 'Add a session']
@@ -42,21 +66,41 @@ test('a direct filtered link and history respect the active account', async ({ p
   await page.reload()
   await expect(myInterests).toHaveAttribute('aria-current', 'true')
   await expect(talk).toBeVisible()
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  const share = talk.getByRole('button', { name: 'Share', exact: true })
+  const shareIcon = share.locator('svg')
+  await expect(shareIcon).toBeVisible()
+  await expect(shareIcon.locator('path').first()).not.toHaveCSS('fill', 'none')
+  await expect.poll(() => shareIcon.evaluate(icon => {
+    const { width, height } = icon.getBoundingClientRect()
+    return Math.min(width, height)
+  })).toBeGreaterThanOrEqual(26)
+  await share.click()
+  const copy = talk.getByRole('button', { name: 'Copy link', exact: true })
+  await expect(copy).toBeFocused()
+  await copy.click()
+  const publicLink = new URL(sonarTalkPath, page.url()).href
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(publicLink)
+  await copy.press('Escape')
+  await expect(share).toBeFocused()
+  await expect(copy).toBeHidden()
+
   await page.getByRole('button', { name: 'Profile for @alice.example.org' }).click()
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page).toHaveURL(sonarTalkPath)
   await expect(myInterests).toHaveCount(0)
-  await expect(talk.getByRole('button', { name: 'Mark interest' })).toBeVisible()
-  await expect(talk.getByText('Your interest is public on ATproto')).toBeVisible()
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+  await expect(talk.getByRole('button', { name: markInterestLabel, exact: true })).toBeVisible()
+  await expect(talk.getByText(publicInterestNotice, { exact: true })).toBeHidden()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
 
 test('failed and pending writes preserve the last confirmed interest', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
   await page.goto(sonarTalkPath)
   await signIn(page, 'bob')
   const talk = page.getByRole('article', { name: sonarTitle, exact: true })
-  const mark = talk.getByRole('button', { name: 'Mark interest', exact: true })
-  const remove = talk.getByRole('button', { name: 'Remove interest', exact: true })
+  const mark = talk.getByRole('button', { name: markInterestLabel, exact: true })
+  const remove = talk.getByRole('button', { name: removeInterestLabel, exact: true })
   let responded!: () => void
   const pending = new Promise<void>(resolve => { responded = resolve })
   await page.route('**/api/forums/*/sessions/*/bookmark', async route => {
@@ -71,22 +115,54 @@ test('failed and pending writes preserve the last confirmed interest', async ({ 
   await talk.getByRole('button', { name: 'Try again', exact: true }).click()
   await expect(remove).toBeVisible()
   await expect(talk.getByLabel('2 interested', { exact: true })).toBeVisible()
+  await remove.hover()
+  const tooltip = talk.getByRole('tooltip')
+  await expect(tooltip).toHaveText(removeInterestLabel)
+  expect(await tooltip.evaluate(node => {
+    const { left, right } = node.getBoundingClientRect()
+    return left >= 0 && right <= document.documentElement.clientWidth
+  })).toBe(true)
   await page.goto(`${oceanForumPath}?interests=mine`)
-  await expect(page.getByRole('link', { name: sonarTitle, exact: true })).toBeVisible()
+  const myInterests = page.getByRole('link', { name: 'My interests', exact: true })
+  await page.getByRole('link', { name: bobTitle, exact: true }).click()
+  const openTalk = page.getByRole('article', { name: bobTitle, exact: true })
+  await expect(openTalk).toBeVisible()
+  const filteredTalkUrl = page.url()
+  const collapsedLink = page.getByRole('link', { name: sonarTitle, exact: true })
+  const collapsedRow = collapsedLink.locator('xpath=ancestor::li[1]')
+
+  const removeCollapsed = collapsedRow.getByRole('button', { name: removeInterestLabel, exact: true })
+  await collapsedLink.focus()
+  await page.keyboard.press('Tab')
+  await expect(removeCollapsed).toBeFocused()
+  await removeCollapsed.press('Enter')
+  await expect(collapsedLink).toHaveCount(0)
+  await expect(myInterests).toBeFocused()
+  await expect(page).toHaveURL(filteredTalkUrl)
+  await expect(openTalk).toBeVisible()
+  await expect(talk).toHaveCount(0)
+
+  await myInterests.click()
+  await expect(collapsedRow.getByLabel('1 interested', { exact: true })).toBeVisible()
+  await collapsedRow.getByRole('button', { name: markInterestLabel, exact: true }).click()
+  await expect(collapsedRow.getByLabel('2 interested', { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(new URL(filteredTalkUrl).pathname)
+  await expect(openTalk).toBeVisible()
+  await expect(talk).toHaveCount(0)
 })
 
 test('Back and Forward leave an abandoned mark action inactive', async ({ page }) => {
   await page.goto(sonarTalkPath)
   const talk = page.getByRole('article', { name: sonarTitle, exact: true })
-  await talk.getByRole('button', { name: 'Mark interest', exact: true }).click()
-  await expect(page.getByText('Your interest is public on ATproto')).toBeVisible()
+  await talk.getByRole('button', { name: markInterestLabel, exact: true }).click()
+  await expect(page.getByText(publicInterestNotice, { exact: true })).toBeVisible()
   await page.goBack()
-  await expect(talk.getByRole('button', { name: 'Mark interest', exact: true })).toBeVisible()
+  await expect(talk.getByRole('button', { name: markInterestLabel, exact: true })).toBeVisible()
   await page.goForward()
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
-  await expect(page.getByText('Your interest is public on ATproto')).toHaveCount(0)
+  await expect(page.getByText(publicInterestNotice, { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Bob @bob.example.org', exact: true }).click()
-  await expect(talk.getByRole('button', { name: 'Mark interest', exact: true })).toBeVisible()
+  await expect(talk.getByRole('button', { name: markInterestLabel, exact: true })).toBeVisible()
   await expect(talk.getByLabel('1 interested', { exact: true })).toBeVisible()
 })
 

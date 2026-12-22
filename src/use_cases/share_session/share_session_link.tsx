@@ -76,8 +76,9 @@ export function ShareSessionLink({ href }: { href: string }) {
         ref={trigger}
         onClick={toggleShare}
       >
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M12 15V3m-4 4 4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true">
+          <path d="M2 19.4C1.45 12.55 5.9 7.85 11.95 7.85V5.3c0-.55.5-.85.95-.55l8.75 5.35
+            c.45.28.45.87 0 1.15l-8.75 5.33c-.45.3-.95 0-.95-.53V13.4C6.8 13.35 3.55 14.2 2 19.4Z" />
         </svg>
       </button>
       <div className="share-link-popover" id={popoverId} hidden={!open}>

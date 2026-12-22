@@ -5,14 +5,14 @@ An author wants to revise a published talk's title, abstract, estimated duration
 ## Open the editor in place
 
 - **Given** Alice is signed in and has opened her talk
-- **When** she selects the **Edit session** pencil immediately to the left of **Share** in the right-hand icon group
-- **Then** the title, abstract, **Estimated duration**, and **Presentation language** become editable in their original positions, and the **Published by** credit stays visible. Focus moves to the title. **Save changes** is left-aligned below all four fields, followed immediately by quiet **Cancel**.
+- **When** she selects the **Edit session** pencil immediately to the left of **Share** with the session details
+- **Then** the title, abstract, **Estimated duration**, and **Presentation language** become editable in their original positions, and the author’s handle stays visible. Focus moves to the title. **Save changes** is left-aligned below all four fields, followed immediately by quiet **Cancel**.
 
 ## Save a correction
 
 - **Given** Alice is signed in and has opened her published talk **Comparing calibration across field sites**, estimated at 10 minutes and presented in English, in **Field Methods Exchange**
 - **When** she selects **Edit session**, changes **Session title** to **Comparing sensor calibration across field sites**, updates the **Abstract**, changes **Estimated duration** from **10** to **12**, changes **Presentation language** to **English and French**, and selects **Save changes**
-- **Then** the expanded session shows the revised title and abstract at its original public address, with the 12-minute estimate and **English and French** presentation language below the abstract. It shows when the last edit was made alongside **Published by**, the original author credit, and publication date. The forum still sorts it by publication date. Readers with the existing link see the revised details. The update produces no new session announcement.
+- **Then** the expanded session shows the revised title and abstract at its original public address, with the 12-minute estimate and **English and French** presentation language below the abstract. It shows when the last edit was made below the session row. The row still shows the author’s handle and original publication date. The forum still sorts it by publication date. Readers with the existing link see the revised details. The update produces no new session announcement.
 
 ## Save the same details
 
@@ -60,7 +60,7 @@ An author wants to revise a published talk's title, abstract, estimated duration
 
 - **Given** Bob is signed in, or Charlie is signed out, and has Alice’s talk link
 - **When** he opens the link
-- **Then** he can read and share the session. Bob and Charlie do not see the **Edit session** pencil. It appears immediately to the left of **Share** in the right-hand icon group for Alice’s account.
+- **Then** he can read and share the session. Bob and Charlie do not see the **Edit session** pencil. It appears immediately to the left of **Share** with the session details for Alice’s account.
 
 ## Recover from a failed save
 

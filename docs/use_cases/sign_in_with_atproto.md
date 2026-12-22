@@ -5,14 +5,14 @@ A visitor wants to sign in to create a forum or publish a session. The hosted pi
 ## Sign in on the hosted pilot
 
 - **Given** Alice is signed out and has an existing ATproto account
-- **When** she opens **Sign in** from the hosted pilot header or selects an action that requires an account, enters her handle in **ATProto handle**, selects **Sign in with ATProto**, and completes sign-in at her provider
+- **When** she opens **Sign in** from the hosted pilot header or selects an action that requires an account, reads **Your interest is public on ATproto**, enters her handle in **ATProto handle**, selects **Sign in with ATProto**, and completes sign-in at her provider
 - **Then** she returns to the page or form she requested and stays signed in for 12 hours. She can create forums, publish sessions, and mark interest in talks. Anyone can browse public forums and sessions while signed out.
 
 ## Use the combined sign-in page in the local demo
 
 - **Given** Alice is signed out and starts the app with `pnpm dev` at `http://127.0.0.1:5173/` or opens the local `pnpm preview`
 - **When** she opens **Sign in** from the header or selects an action that requires an account
-- **Then** the sign-in page shows the **ATProto handle** field and a full-width **Sign in with ATProto** button first, followed by the predefined **Alice** and **Bob** demo account choices.
+- **Then** the sign-in page shows the **ATProto handle** field and a full-width **Sign in with ATProto** button first, followed by the predefined **Alice** and **Bob** demo account choices. The local sign-in page shows **Your interest is public on ATproto** when sign-in follows an interest action.
 
 ## Rotate example handles in the empty field
 
@@ -34,8 +34,8 @@ A visitor wants to sign in to create a forum or publish a session. The hosted pi
 
 ## Sign in after marking interest
 
-- **Given** Bob is signed out and chooses **Mark interest** on an exact talk
-- **When** he completes sign-in in the same browser
+- **Given** Bob is signed out and chooses **I'm interested** on a talk
+- **When** the sign-in page shows **Your interest is public on ATproto** and he completes sign-in in the same browser
 - **Then** the app saves his interest in that talk once using the account he signed in with. A cancelled or failed sign-in allows him to retry in the same browser before the sign-in attempt expires.
 
 ## Sign in with an existing ATproto account

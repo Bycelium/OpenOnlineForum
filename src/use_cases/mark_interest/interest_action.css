@@ -1,31 +1,30 @@
-.interest-action,
-.interest-count {
+.interest-action {
+  position: relative;
   display: inline-flex;
   align-items: center;
+  gap: .125rem;
+  color: var(--oxford-blue);
 }
 
-.interest-action {
-  gap: .125rem;
-  padding-inline-end: .375rem;
-  margin-inline-end: .125rem;
-  border-inline-end: 1px solid var(--border);
+.interest-symbol {
+  display: grid;
+  place-items: center;
+  inline-size: var(--session-icon-button-size);
+  block-size: var(--session-icon-button-size);
+}
+
+.interest-action svg {
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
 }
 
 .interest-count {
-  gap: .25rem;
-  color: var(--text-muted);
-  font-size: .875rem;
+  font-size: 1rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.interest-count svg { flex: none; }
-
-.interest-count[data-selected='true'],
-.interest-action .interest-count { color: var(--oxford-blue); }
-.interest-action .interest-count:has(svg) { padding-inline: .375rem; }
-
-.interest-trigger { position: relative; }
 .interest-trigger [aria-disabled='true'] { cursor: progress; }
 
 .interest-tooltip {
@@ -33,13 +32,15 @@
   z-index: 2;
   inset-block-end: calc(100% + .25rem);
   inset-inline-end: 0;
+  inline-size: max-content;
+  max-inline-size: calc(100vi - 2 * var(--page-gutter) - var(--session-date-column) - .75rem);
   padding: .25rem .5rem;
   border-radius: var(--radius-control);
   background: var(--oxford-dark);
   color: white;
   visibility: hidden;
   font-size: .8125rem;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   pointer-events: none;
 }
 
