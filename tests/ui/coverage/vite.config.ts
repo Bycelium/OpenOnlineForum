@@ -26,6 +26,6 @@ export function instrumentUi(): Plugin {
   }
 }
 
-export default defineConfig(env => mergeConfig(demo(env), {
+export default defineConfig(async env => mergeConfig(await demo(env), {
   plugins: [instrumentUi()],
 }))

@@ -1,6 +1,6 @@
 # Send a forum digest
 
-Charlie wants summaries of new sessions from a forum he subscribes to. Open Online Forums selects the sessions, prepares individual messages, and manages delivery and opt-outs. The daily schedule starts at 16:00 UTC. The local demo runs the same delivery on demand and captures messages for tooling.
+Charlie wants summaries of new sessions from a forum he subscribes to. Open Online Forums selects the sessions, prepares individual messages, and manages delivery and opt-outs. The daily schedule starts at 16:00 UTC. The local demo runs the same delivery on demand according to its [local delivery rules](../domain/forum_subscription.md#local-demo).
 
 ## Read a forum digest
 

@@ -8,13 +8,13 @@ import { subscribeToForum } from './forum_client.ts'
 
 const root = createRoot(document.getElementById('root')!)
 const { pathname, search } = window.location
-const simulated = !document.querySelector('meta[name="demo-email-delivery"]')
-const signupNotice = simulated
-  ? 'Use an example email address. This demo does not send email.'
-  : 'Use the configured test inbox. Sending is controlled from the terminal.'
+const lettermintAddress = document.querySelector<HTMLMetaElement>('meta[name="demo-email-delivery"]')?.content
+const signupNotice = lettermintAddress
+  ? `Use ${lettermintAddress} for a Lettermint preview. Messages for other addresses stay in this browser's demo inbox.`
+  : 'Use an example email address. This demo does not send email.'
 
 root.render(
-  forumEmailPage(pathname, search, { signupNotice, simulated }) ?? (
+  forumEmailPage(pathname, search, { signupNotice, simulated: true }) ?? (
     <ParticipantApp
       api={forumClient}
       renderForumHeader={forum => <SubscribeToForumEmails forum={forum} subscribe={subscribeToForum} signupNotice={signupNotice} />}

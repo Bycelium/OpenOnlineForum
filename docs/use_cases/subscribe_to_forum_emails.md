@@ -74,6 +74,20 @@ A reader wants updates from a forum. **Subscribe by email** is available to anyo
 - **When** his browser submits the address in a signup request for that forum
 - **Then** the service reports that the requested forum could not be opened and creates no subscription.
 
+## Try delivery in local development
+
+- **Given** the local mail token and required sender and route settings are complete
+- **When** a reader subscribes `ok@lettermint.dev`, a session is published, and the developer advances to the next delivery day
+- **Then** the digest is sent to Lettermint preview. After unsubscribe and resubscription, the rejoin message is sent immediately. Other addresses remain in their subscribing browser profile’s captured inbox.
+
+- **Given** the local token is absent or blank
+- **When** the developer starts the demo
+- **Then** mail remains captured offline. Preview, CI, and the local PDS demo remain offline.
+
+- **Given** a nonblank local token and incomplete or invalid mail settings
+- **When** the developer starts the demo
+- **Then** the demo explains how to run `pnpm run setup` and continues offline. Provider failures are reported when delivery is enabled.
+
 ## Related documents
 
 - [Forum](../domain/forum.md)

@@ -185,14 +185,11 @@ test('unknown token requests are unavailable and an expired rejoin link cannot s
   expect((await request.post(`/api${rejoinPath}`)).status()).toBe(404)
 })
 
-test('the local delivery override uses only the configured mailbox and keeps the capture inbox empty', async ({ playwright }, testInfo) => {
+test('the configured demo identifies the Lettermint preview and runs the digest at the next cutoff', async ({ playwright }, testInfo) => {
   const deliveries: { to: string; kind: string }[] = []
-  const recipient = 'test-inbox@example.org'
-  let advance: (() => Promise<void>) | undefined
   const config = demoViteConfig('walkthrough', { mail: {
-    recipient, from: 'Open Online Forums <updates@example.org>',
+    from: 'Open Online Forums <updates@example.org>',
     replyTo: 'updates@example.org', postalAddress: '100 Example Avenue',
-    onReady(delivery) { advance = delivery.advanceDeliveryDay },
     sender: { async send(message) {
       deliveries.push(message)
       return { status: 'accepted', providerMessageId: message.key }
@@ -206,22 +203,16 @@ test('the local delivery override uses only the configured mailbox and keeps the
     await server.listen()
     const request = await demoApiRequest(playwright.request, server.resolvedUrls?.local[0])
     try {
+      expect(await (await request.get('/')).text()).toContain('name="demo-email-delivery" content="ok@lettermint.dev"')
       await signIn(request, 'bob')
       const forum = await createForum(request, 'Local delivery override')
       const subscribe = `/api/forums/${forum.id}/subscribe`
-      const denied = await request.post(subscribe, { data: { email: 'someone-else@example.org' } })
-      const allowed = await request.post(subscribe, { data: { email: 'TEST-INBOX@example.org' } })
-      expect(denied.status()).toBe(200)
-      expect(allowed.status()).toBe(200)
-      expect(await denied.json()).toEqual(await allowed.json())
+      await expect(request.post(subscribe, { data: { email: 'OK@LETTERMINT.DEV' } })).resolves.toBeOK()
       await publish(request, forum.id, 'Latest local result')
       expect(deliveries).toEqual([])
-      expect((await request.post(advanceDay)).status()).toBe(404)
-      expect(deliveries).toEqual([])
-      if (!advance) throw new Error('The terminal delivery controls are unavailable.')
-      await advance()
-      expect(deliveries).toEqual([expect.objectContaining({ to: recipient, kind: 'digest' })])
-      expect((await request.get(inbox)).status()).toBe(404)
+      await expect(request.post(advanceDay)).resolves.toBeOK()
+      expect(deliveries).toEqual([expect.objectContaining({ to: 'ok@lettermint.dev', kind: 'digest' })])
+      expect(await (await request.get(inbox)).json()).toEqual([])
     } finally {
       await request.dispose()
     }
