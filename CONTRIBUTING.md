@@ -58,7 +58,7 @@ The PDS commands install their own pinned dependencies with `pnpm setup:pds`. Th
 
 The demo captures email for the browser profile that starts the subscription. Use an example address. Startup guidance appears after the local URL in the terminal.
 
-1. While signed out, open **Urban Bird Ecology**, select **Subscribe by email**, and subscribe with `charlie@example.org`.
+1. While signed out, open **Urban Bird Ecology**, select **Notify me by email**, and subscribe with `charlie@example.org`.
 2. In another browser profile or private window, sign in as Bob, open **Urban Bird Ecology**, and publish its first talk.
 3. Enter `next-day` in the Vite terminal to advance to the next scheduled delivery.
 4. In Charlie’s browser profile, open the local inbox link printed in the terminal. The digest’s `text` and `html` fields contain the talk and unsubscribe links. Open the talk, then visit the footer link and select **Unsubscribe**.

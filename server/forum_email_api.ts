@@ -9,7 +9,6 @@ import { readFormBody, readJsonObject, readString, RequestError, sendJson, sendR
 export interface ForumEmailRoutesOptions {
   emails: Pick<ReturnType<typeof createForumEmails>, 'subscribe' | 'readUnsubscribeInfo' | 'unsubscribe' | 'readRejoinInfo' | 'confirmRejoin'>
   getSignupContext?: (request: IncomingMessage, response: ServerResponse) => string
-  wordingVersion?: string
   allowSignup?: (request: IncomingMessage) => boolean
 }
 
@@ -32,7 +31,7 @@ async function readOneClickForm(request: IncomingMessage) {
 }
 
 export function createForumEmailRoutes(
-  { emails, getSignupContext, wordingVersion, allowSignup }: ForumEmailRoutesOptions,
+  { emails, getSignupContext, allowSignup }: ForumEmailRoutesOptions,
   forums: ForumRepository,
   now: () => Date,
 ) {
@@ -49,7 +48,7 @@ export function createForumEmailRoutes(
         subscribe(signup) {
           return emails.subscribe({ ...signup, deliveryContext: getSignupContext?.(request, response) })
         },
-      }, forumId, email, now, { wordingVersion })
+      }, forumId, email, now)
       sendResult(response, result)
       return true
     }

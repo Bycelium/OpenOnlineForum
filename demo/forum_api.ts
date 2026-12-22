@@ -100,7 +100,6 @@ export function createForumApi({
           void send(false).catch(() => {})
         },
       },
-      wordingVersion: mail ? 'forum-digests-local-mail-v1' : 'forum-digests-demo-v1',
       getSignupContext: (request, response) => {
         const existing = readCookie(request, inboxCookie)
         if (existing && capture.hasBrowser(existing)) return existing

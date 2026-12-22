@@ -1,59 +1,65 @@
 # Subscribe to forum emails
 
-A reader wants updates from a forum. **Subscribe by email** is available to anyone. The local demo captures messages for tooling.
+A reader wants updates from a forum. **Notify me by email** is available to anyone. The local demo captures messages for tooling.
 
 ## Review email details before subscribing
 
 - **Given** Charlie is signed out and has opened the empty forum **Rethink Scientific Incentives**
-- **When** he selects **Subscribe by email**
-- **Then** a compact **Forum updates** popover opens below the button, and **Sessions** stays in place. The popover says **Get a daily email when there are new sessions in Rethink Scientific Incentives.** It includes **Email address**, **Subscribe**, and **Privacy information**, and explains that Charlie can unsubscribe anytime. The local demo asks Charlie to use an example address and explains that delivery is simulated.
+- **When** he selects **Notify me by email**
+- **Then** a compact **Forum updates** popover opens below the button, and **Sessions** stays in place. The popover says “We’ll email you when **Rethink Scientific Incentives** has new sessions, at most once a day.” It includes an empty **Email address** field, **Subscribe**, **Unsubscribe anytime.**, and **Privacy information**.
+
+## Read the email privacy notice
+
+- **Given** Charlie has opened **Forum updates**
+- **When** he selects **Privacy information**
+- **Then** a new tab opens the same privacy notice as the direct privacy page address. The hosted site and local demo show one notice about email handling on openonlineforums.org. It explains the update frequency, Lettermint’s delivery role, address privacy, unsubscribing and rejoining, retained history, and suppression after hard bounces or spam complaints.
 
 ## Dismiss the forum updates popover
 
 - **Given** Charlie opened **Forum updates** while reading Alice’s session
 - **When** he selects **Close forum updates** (×), presses Escape, or clicks outside the popover
-- **Then** the popover closes. His session stays open, **Sessions** stays in place, and he can reopen the popover with **Subscribe by email**.
+- **Then** the popover closes. His session stays open, **Sessions** stays in place, and he can reopen the popover with **Notify me by email**.
 
 ## Reopen the forum updates popover
 
 - **Given** Charlie has entered an address or completed a signup in **Forum updates**
-- **When** he closes the popover and immediately selects **Subscribe by email** again
+- **When** he closes the popover and immediately selects **Notify me by email** again
 - **Then** the popover opens with a fresh **Email address** field, empty and focused.
 
 ## Subscribe before the first session
 
 - **Given** Charlie is signed out and opens the public link to **Rethink Scientific Incentives**, which [has no published sessions yet](browse_sessions.md#find-no-sessions-in-a-forum)
-- **When** he selects **Subscribe by email**, enters his address, and selects **Subscribe**
+- **When** he selects **Notify me by email**, enters his address, and selects **Subscribe**
 - **Then** the form says **Email request received for Rethink Scientific Incentives. If you need to confirm, check your email.** A first subscription activates immediately and qualifies for [digests](send_forum_digest.md) about sessions published after activation.
 
 ## Subscribe while signed in
 
 - **Given** Alice is signed in and has opened **Rethink Scientific Incentives**
-- **When** she selects **Subscribe by email**, enters `reader@example.org` in **Email address**, and selects **Subscribe**
+- **When** she selects **Notify me by email**, enters `reader@example.org` in **Email address**, and selects **Subscribe**
 - **Then** the service activates a first subscription for the submitted address independently of Alice’s account. The form acknowledges the request and reveals no subscription or message history.
 
 ## Subscribe while reading a talk
 
 - **Given** Charlie is signed out and is reading Alice’s **Who gets credit for replication?** in **Rethink Scientific Incentives**
-- **When** he selects **Subscribe by email** in the forum banner, enters his address, and selects **Subscribe**
+- **When** he selects **Notify me by email** in the forum banner, enters his address, and selects **Subscribe**
 - **Then** the form acknowledges the request and Alice’s session stays open. A first subscription immediately qualifies for future digests from the whole forum.
 
 ## Subscribe to multiple forums with the same address
 
 - **Given** Charlie subscribes to **Rethink Scientific Incentives** and opens **Mapping the Ocean Floor**
-- **When** he selects **Subscribe by email**, enters the same address, and selects **Subscribe**
+- **When** he selects **Notify me by email**, enters the same address, and selects **Subscribe**
 - **Then** the form acknowledges the request and a separate subscription activates. Each forum can send its own digest of eligible sessions published during its subscription.
 
 ## Request the same subscription again
 
 - **Given** an address already has an active subscription to **Rethink Scientific Incentives**
-- **When** a reader selects **Subscribe by email**, enters that address with different capitalization or surrounding whitespace, and selects **Subscribe**
+- **When** a reader selects **Notify me by email**, enters that address with different capitalization or surrounding whitespace, and selects **Subscribe**
 - **Then** the form gives the same acknowledgment as a first signup. The original activation time stays in place, and the response exposes no status or message history.
 
 ## Request to rejoin after unsubscribing
 
 - **Given** Charlie stopped **Rethink Scientific Incentives** emails
-- **When** a reader selects **Subscribe by email**, enters Charlie’s address, and selects **Subscribe**
+- **When** a reader selects **Notify me by email**, enters Charlie’s address, and selects **Subscribe**
 - **Then** the form gives the same acknowledgment as a first signup. Charlie receives a [rejoin confirmation](confirm_forum_email_rejoin.md) with the sender’s postal address. Delivery stays stopped until he confirms.
 
 ## Correct an invalid email address

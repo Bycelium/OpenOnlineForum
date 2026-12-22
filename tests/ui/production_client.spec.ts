@@ -10,6 +10,7 @@ import { createInMemoryPersistence } from '../../src/adapters/persistence/in_mem
 import type { ForumEmailMessage } from '../../src/ports/forum_email_delivery.ts'
 import { createForumEmails } from '../../src/use_cases/forum_emails/forum_emails.ts'
 import { markInterestLabel, publicInterestNotice, removeInterestLabel } from './walkthrough/find_the_sessions_i_want_to_attend.ts'
+import { expectEmailPrivacy, expectSignupCopy, openSubscription } from './walkthrough/subscribe_to_forum_emails.ts'
 
 const site = new URL('https://pilot.example.test')
 const callbackState = 'pilot-authorization-state'
@@ -203,9 +204,17 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
       const published = await persistence.sessionQueries.listSessions(forum!.id)
       expect(published?.find(session => session.title === title)?.author).toEqual(alice)
       await expect(reader.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
-      await reader.getByRole('button', { name: 'Subscribe by email' }).click()
-      const signup = reader.getByRole('form', { name: 'Subscribe by email' })
-      await expect(signup).toContainText('Get a daily email when there are new sessions in Research Credit.')
+      const signup = await openSubscription(reader)
+      await expectSignupCopy(signup, 'Research Credit')
+      const [privacyTab] = await Promise.all([
+        reader.waitForEvent('popup'),
+        signup.getByRole('link', { name: 'Privacy information' }).click(),
+      ])
+      try {
+        await expectEmailPrivacy(privacyTab)
+      } finally {
+        await privacyTab.close()
+      }
       await signup.getByRole('textbox', { name: 'Email address' }).fill('reader@example.org')
       await signup.getByRole('button', { name: 'Subscribe', exact: true }).click()
       await expect(reader.getByRole('status')).toHaveText('Email request received for Research Credit. If you need to confirm, check your email.')
@@ -290,9 +299,7 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
 
       const privacy = await reader.goto(new URL('/privacy/email/notifications', site).href)
       expect(privacy?.status()).toBe(200)
-      await expect(reader.getByRole('heading', { name: 'Forum emails' })).toBeVisible()
-      await expect(reader.getByText(/Lettermint processes your email address/)).toBeVisible()
-      await expect(reader.getByText(/keep subscription and opt-out history/)).toBeVisible()
+      await expectEmailPrivacy(reader)
 
       const unsubscribeLink = delivered[0].html.match(/https:[^"<]+\/email\/forum\/unsubscribe\?token=[^"<]+/)?.[0]
       expect(unsubscribeLink).toBeDefined()
@@ -302,7 +309,7 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
       await expect(reader.getByRole('status')).toHaveText('You are unsubscribed from Research Credit.')
 
       await reader.goto(new URL('/research-credit', site).href)
-      await reader.getByRole('button', { name: 'Subscribe by email' }).click()
+      await reader.getByRole('button', { name: 'Notify me by email' }).click()
       await signup.getByRole('textbox', { name: 'Email address' }).fill('reader@example.org')
       await signup.getByRole('button', { name: 'Subscribe', exact: true }).click()
       await expect(reader.getByRole('status')).toHaveText('Email request received for Research Credit. If you need to confirm, check your email.')

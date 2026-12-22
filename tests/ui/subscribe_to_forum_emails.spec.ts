@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { closePage } from './coverage/fixtures.ts'
 import { aliceTitle, forumDescription, publish, seedForum, signIn, test } from './forum_updates_fixtures.ts'
-import { advanceDemoDay, deliveredMessages, documentTop, openSubscription, signupStatus, subscribeToForumEmails, subscriptionPanel, subscriptionTrigger } from './walkthrough/subscribe_to_forum_emails.ts'
+import { advanceDemoDay, deliveredMessages, documentTop, expectEmailPrivacy, expectSignupCopy, openSubscription, signupStatus, subscribeToForumEmails, subscriptionPanel, subscriptionTrigger } from './walkthrough/subscribe_to_forum_emails.ts'
 
 test('Charlie subscribes to an empty forum, reads the first session from a digest, unsubscribes, and rejoins', {
   tag: '@walkthrough',
@@ -28,7 +28,7 @@ test('a signed-in reader can open, dismiss and submit forum signup while keeping
 
   const signup = await openSubscription(page)
   await expectTalkAndSessionsInPlace()
-  await expect(signup).toContainText(`Get a daily email when there are new sessions in ${forum.name}.`)
+  await expectSignupCopy(signup, forum.name)
   const email = signup.getByRole('textbox', { name: 'Email address' })
   await expect(email).toBeFocused()
   await expect(email).toHaveValue('')
@@ -98,7 +98,7 @@ test('a mobile reader can subscribe before the first session and retry with the 
   await trigger.focus()
   await expect(trigger).toHaveCSS('outline-style', 'solid')
   await trigger.press('Enter')
-  const form = page.getByRole('form', { name: 'Subscribe by email' })
+  const form = page.getByRole('form', { name: 'Forum updates' })
   const email = form.getByRole('textbox', { name: 'Email address' })
   await expect(email).toBeFocused()
   expect(await documentTop(sessions)).toBeCloseTo(sessionsTop, 0)
@@ -126,10 +126,10 @@ test('a mobile reader can subscribe before the first session and retry with the 
     page.waitForEvent('popup'),
     form.getByRole('link', { name: 'Privacy information' }).click(),
   ])
-  await expect(privacyPage.getByRole('heading', { name: 'Privacy information' })).toBeVisible()
-  await expect(privacyPage.getByRole('heading', { name: 'Forum emails' })).toBeVisible()
-  await expect(privacyPage.getByText('Use an example email address. This demo does not send email.')).toBeVisible()
-  await expect(privacyPage.getByRole('link', { name: 'Demo inbox' })).toHaveCount(0)
+  await expectEmailPrivacy(privacyPage)
+  const directNotice = await privacyPage.goto(new URL('/privacy/email/notifications', page.url()).href)
+  expect(directNotice?.status()).toBe(200)
+  await expectEmailPrivacy(privacyPage)
   await closePage(privacyPage)
   await email.fill('invalid-address')
   await email.press('Enter')

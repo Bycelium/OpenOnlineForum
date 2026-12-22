@@ -29,15 +29,13 @@ function positionPopover(panel: HTMLDivElement, trigger: HTMLButtonElement) {
   panel.style.top = `${Math.max(minTop, Math.min(anchor.bottom + gap, maxTop))}px`
 }
 
-export function SubscribeToForumEmails({ forum, subscribe, signupNotice }: {
+export function SubscribeToForumEmails({ forum, subscribe }: {
   forum: ForumView
   subscribe: (forumId: string, email: string) => Promise<void>
-  signupNotice?: string
 }) {
   const panelId = useId()
   const titleId = useId()
   const detailsId = useId()
-  const noticeId = useId()
   const errorId = useId()
   const action = useRef<HTMLButtonElement>(null)
   const popover = useRef<HTMLDivElement>(null)
@@ -129,7 +127,7 @@ export function SubscribeToForumEmails({ forum, subscribe, signupNotice }: {
     }
   }
 
-  const fieldDescription = [detailsId, signupNotice && noticeId, problem && errorId].filter(Boolean).join(' ')
+  const fieldDescription = [detailsId, problem && errorId].filter(Boolean).join(' ')
 
   return (
     <ForumBanner
@@ -153,7 +151,7 @@ export function SubscribeToForumEmails({ forum, subscribe, signupNotice }: {
               <rect x="3" y="5" width="18" height="14" rx="2" />
               <path d="m4 7 8 6 8-6" />
             </svg>
-            Subscribe by email
+            Notify me by email
           </button>
           <div
             className="forum-subscription"
@@ -191,8 +189,8 @@ export function SubscribeToForumEmails({ forum, subscribe, signupNotice }: {
               )}
             </p>
             {open && !submitted && (
-              <form className="forum-subscription-form" aria-label="Subscribe by email" onSubmit={submit} noValidate>
-                <p id={detailsId}>Get a daily email when there are new sessions in <strong>{forum.name}</strong>.</p>
+              <form className="forum-subscription-form" aria-labelledby={titleId} onSubmit={submit} noValidate>
+                <p id={detailsId}>We’ll email you when <strong>{forum.name}</strong> has new sessions, at most once a day.</p>
                 <label className="form-field">
                   Email address
                   <input
@@ -200,7 +198,6 @@ export function SubscribeToForumEmails({ forum, subscribe, signupNotice }: {
                     name="email"
                     type="email"
                     autoComplete="email"
-                    placeholder="charlie@example.org"
                     aria-describedby={fieldDescription}
                     aria-invalid={invalid || undefined}
                     maxLength={254}
@@ -210,7 +207,6 @@ export function SubscribeToForumEmails({ forum, subscribe, signupNotice }: {
                     onChange={event => setEmail(event.target.value)}
                   />
                 </label>
-                {signupNotice && <p className="form-hint" id={noticeId}>{signupNotice}</p>}
                 {problem && <p className="form-problem" id={errorId} role="alert">{problem}</p>}
                 <button className="button button-primary" type="submit" aria-disabled={pending}>
                   {pending ? 'Subscribing…' : 'Subscribe'}
