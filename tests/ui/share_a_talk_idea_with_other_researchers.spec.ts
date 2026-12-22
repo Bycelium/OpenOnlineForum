@@ -1,9 +1,10 @@
-import { expect, type APIRequestContext, type Page, type Request } from '@playwright/test'
+import { expect, type APIRequestContext, type Locator, type Page, type Request } from '@playwright/test'
 import { closePage, test } from './coverage/fixtures.ts'
 import type { ForumView } from '../../src/ports/queries/forum_queries.ts'
 import type { SessionDetails } from '../../src/ports/queries/session_queries.ts'
 
-import { forumDescription } from './forum_updates_fixtures.ts'
+import { forumDescription, signIn } from './forum_updates_fixtures.ts'
+import { authorInterestLabel, bobTitle, markInterestLabel, oceanForumPath, sonarTalkPath, sonarTitle } from './walkthrough/find_the_sessions_i_want_to_attend.ts'
 import { abstract, abstractOpening, aliceAccountName, bobAccountName, demoAccounts, shareATalkIdeaWithOtherResearchers, title } from './walkthrough/share_a_talk_idea_with_other_researchers.ts'
 
 async function signInFromDirectory(page: Page) {
@@ -342,6 +343,66 @@ async function seedForum(
   }
   return { forum, forumPath, sessions }
 }
+
+async function expectFocusAfter(key: string, target: Locator) {
+  await target.page().keyboard.press(key)
+  await expect(target).toBeFocused()
+}
+
+test('session arrows follow date order while collapsed and switch the open talk from its actions', async ({ page }) => {
+  await page.goto(oceanForumPath)
+  await page.getByRole('button', { name: 'Date, newest first' }).click()
+  const sonar = page.getByRole('link', { name: sonarTitle })
+  const map = page.getByRole('link', { name: bobTitle })
+  const hand = page.getByRole('listitem').filter({ has: sonar }).getByRole('button', { name: markInterestLabel })
+  await expect(hand).toBeVisible()
+  await sonar.focus()
+  await expectFocusAfter('ArrowUp', sonar)
+  await expectFocusAfter('ArrowRight', hand)
+  await expectFocusAfter('ArrowRight', hand)
+  await expectFocusAfter('ArrowLeft', sonar)
+  await expectFocusAfter('Tab', hand)
+  await expectFocusAfter('ArrowDown', map)
+  await expect(page).toHaveURL(oceanForumPath)
+  const opened = page.getByRole('article', { name: bobTitle })
+  const share = opened.getByRole('button', { name: 'Share' })
+  await expectFocusAfter('Enter', opened.getByRole('link', { name: 'Collapse session' }))
+  await expectFocusAfter('ArrowRight', opened.getByRole('button', { name: markInterestLabel }))
+  await expectFocusAfter('ArrowRight', share)
+  await expect(share).toHaveAttribute('aria-expanded', 'false')
+  const copy = opened.getByRole('button', { name: 'Copy link' })
+  await expectFocusAfter('Enter', copy)
+  await expectFocusAfter('ArrowUp', copy)
+  await expectFocusAfter('Escape', share)
+  await expectFocusAfter('ArrowUp', page.getByRole('article', { name: sonarTitle }).getByRole('link', { name: 'Collapse session' }))
+  await expect(page).toHaveURL(sonarTalkPath)
+  await expectFocusAfter('ArrowDown', opened.getByRole('link', { name: 'Collapse session' }))
+})
+
+test('session arrows follow My interests from a direct link and leave editing keys alone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.goto(oceanForumPath)
+  await signIn(page, 'alice')
+  await page.goto(`${sonarTalkPath}?interests=mine`)
+  const sonar = page.getByRole('article', { name: sonarTitle })
+  await expect(sonar).toBeFocused()
+  await expectFocusAfter('ArrowDown', sonar)
+  await expectFocusAfter('Shift+ArrowUp', sonar)
+  const survey = page.getByRole('article', { name: /^Comparing multibeam surveys/ })
+  const link = survey.getByRole('link', { name: 'Collapse session' })
+  const edit = survey.getByRole('button', { name: 'Edit session' })
+  await expectFocusAfter('ArrowUp', link)
+  await expect(page).toHaveURL(/\/comparing-multibeam-surveys-.*\?interests=mine$/)
+  await expect(edit).toBeVisible()
+  await expectFocusAfter('ArrowLeft', link)
+  await expectFocusAfter('ArrowRight', survey.getByRole('button', { name: authorInterestLabel, exact: true }))
+  await expectFocusAfter('ArrowRight', edit)
+  await expectFocusAfter('ArrowRight', survey.getByRole('button', { name: 'Share' }))
+  await expectFocusAfter('ArrowLeft', edit)
+  const title = page.getByRole('textbox', { name: 'Session title' })
+  await expectFocusAfter('Enter', title)
+  await expectFocusAfter('ArrowDown', title)
+})
 
 test('Charlie sorts public talks, reads them inline, and keeps his place when collapsing a linked talk', async ({ page, request }) => {
   const otherAbstract = 'Discuss how to recognize the people who curate and maintain shared datasets.'

@@ -15,9 +15,9 @@ Alice has shared **Comparing calibration across field sites** with Charlie. He a
 
 ### Alice corrects the session
 
-Alice opens her published talk in **Field Methods Exchange**. It is estimated at **10 minutes** and has **English** as its presentation language. She finds the **Edit session** pencil immediately to the left of **Share** in the right-hand icon group.
+Alice opens her published talk in **Field Methods Exchange**. It is estimated at **10 minutes** and has **English** as its presentation language. She finds the **Edit session** pencil immediately to the left of **Share** below the session row.
 
-![Alice’s published session is expanded with the Edit session pencil immediately left of Share in the right-hand icon group.](images/open_session_to_edit.png)
+![Alice’s published session is expanded with the Edit session pencil immediately left of Share below the session row.](images/open_session_to_edit.png)
 
 Alice selects the pencil. The title, abstract, **Estimated duration**, and **Presentation language** become editable in place, and the author and date stay visible. She changes the title to **Comparing sensor calibration across field sites**, explains in the abstract how the team tested every sensor against the same reference instrument, changes the estimate to **12** minutes, and enters **English and French** as the presentation language.
 

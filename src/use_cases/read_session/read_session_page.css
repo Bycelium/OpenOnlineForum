@@ -1,5 +1,6 @@
 .session-content {
   --session-date-column: 6rem;
+  --session-icon-button-size: 2.75rem;
   padding-block: 1.125rem 3rem;
 }
 
@@ -9,17 +10,67 @@
   justify-content: space-between;
   align-items: center;
   gap: .375rem 1rem;
-  min-block-size: 1.9375rem;
-  margin-bottom: .625rem;
+  min-block-size: 2.875rem;
+  padding-block: .375rem;
+  padding-inline-start: .625rem;
+  border-block-end: 1px solid var(--border-control);
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  background: var(--surface-blue);
 }
 
 .session-list-heading :is(h1, h2) {
   margin: 0;
   color: var(--oxford-dark);
   font-size: 1.125rem;
+  font-weight: 700;
   line-height: 1.35;
   letter-spacing: -.02em;
 }
+
+.session-list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: end;
+  gap: .375rem;
+  margin-inline-start: auto;
+}
+
+.session-interest-filter {
+  padding: .375rem .625rem;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-control);
+  color: var(--oxford-blue);
+  background: #fff;
+  font-size: .875rem;
+  font-weight: 620;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.session-interest-filter:hover { border-color: var(--oxford-blue); }
+
+.session-interest-filter[aria-current='true'] {
+  border-color: var(--oxford-blue);
+  color: #fff;
+  background: var(--oxford-blue);
+}
+
+.session-empty-interests {
+  padding: .75rem .5rem;
+  color: var(--text-muted);
+  font-size: .9375rem;
+}
+
+.interest-error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
+  margin-block: .5rem .75rem;
+}
+
+.interest-error p { margin: 0; }
 
 .session-date-sort {
   inline-size: var(--session-date-column);
@@ -35,7 +86,7 @@
   cursor: pointer;
 }
 
-.session-date-sort:hover { background: var(--surface-blue); }
+.session-date-sort:hover { background: #fff; }
 
 .session-list {
   margin: 0;
@@ -44,26 +95,35 @@
   list-style: none;
 }
 
-.session-list > li { border-top: 1px solid var(--border); }
+.session-list > li + li { border-top: 1px solid var(--border); }
 
 .session-summary {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(18rem, 31%);
+  grid-template-columns: minmax(0, 1fr) minmax(21rem, 36%);
   align-items: baseline;
   gap: .375rem 1rem;
   padding-block: .75rem;
 }
 
+.session-summary-title,
+.session-title {
+  min-width: 0;
+  color: var(--oxford-dark);
+  font-size: 1.25rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+}
+
 .session-summary-title {
   justify-self: start;
-  font-weight: 620;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
+  margin: 0;
 }
 
 .session-summary-meta {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) var(--session-date-column);
+  grid-template-columns: auto minmax(0, 1fr) minmax(2.25rem, max-content) var(--session-date-column);
   align-items: baseline;
   gap: .25rem .75rem;
 }
@@ -80,38 +140,83 @@
 .session-date { white-space: nowrap; }
 .session-summary-meta .session-date { padding-inline-start: .5rem; }
 
-.session-post {
-  padding-block: 1.125rem;
-  scroll-margin-block-start: 1rem;
+.session-post { scroll-margin-block-start: 1rem; }
+
+.session-post:focus,
+.session-summary:focus { outline: none; }
+
+.session-summary:focus-visible .session-summary-title {
+  text-decoration: underline;
+  text-underline-offset: .15em;
 }
 
-.session-header {
+.session-row {
+  --session-summary-padding: .375rem;
+  --session-interest-column-min: 3.5rem;
   display: grid;
-  grid-template-areas: "title actions" "byline byline";
+  grid-template-columns: minmax(0, 1fr) auto minmax(9rem, 15%) minmax(var(--session-interest-column-min), max-content) var(--session-date-column);
+  column-gap: .75rem;
+}
+
+.session-row .session-summary {
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  align-items: center;
+  gap: inherit;
+  min-block-size: 3.25rem;
+  padding-block: var(--session-summary-padding);
+}
+
+.session-row .session-summary-meta {
+  grid-template-columns: subgrid;
+  grid-column: 2 / -1;
+  align-items: center;
+  column-gap: inherit;
+}
+
+.session-row .session-summary-meta .session-date { grid-column: 4; }
+
+.session-row-interest {
+  grid-column: 4;
+  grid-row: 1;
+  z-index: 1;
+  align-self: center;
+  justify-self: start;
+}
+
+.session-panel {
+  display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "body actions";
   align-items: start;
-  gap: .625rem 1rem;
-  margin-bottom: .875rem;
+  gap: .375rem 1rem;
+  padding-block: .5rem 1.125rem;
 }
 
-.session-title {
-  min-width: 0;
-  font-size: clamp(1.625rem, 3vw, 2.375rem);
-  font-weight: 650;
-  letter-spacing: -.04em;
-  line-height: 1.14;
+.session-actions {
+  grid-area: actions;
+  display: flex;
+  gap: .25rem;
+  justify-self: end;
 }
 
-.session-header .session-title {
-  grid-area: title;
-  margin: 0;
+.session-panel-body {
+  grid-area: body;
+  padding-block-start: .375rem;
 }
 
-.session-actions { grid-area: actions; display: flex; gap: .25rem; }
+.session-panel .session-edited {
+  margin: .875rem 0 0;
+  color: var(--text-muted);
+  font-size: .875rem;
+}
+
+.session-post:has(.edit-talk-title) { padding-block: 1.125rem; }
 
 .button.session-icon-button {
-  width: 2.5rem;
-  min-height: 2.5rem;
+  width: var(--session-icon-button-size);
+  min-height: var(--session-icon-button-size);
   padding: 0;
   background: transparent;
   color: var(--oxford-blue);
@@ -126,13 +231,6 @@
   gap: .375rem .75rem;
   margin-bottom: .875rem;
 }
-
-.session-header .session-byline {
-  grid-area: byline;
-  margin-bottom: 0;
-}
-
-.session-credit { display: contents; }
 
 .session-byline p {
   min-width: 0;
@@ -214,29 +312,85 @@
 
 .session-unavailable { margin-block: 1rem 1.5rem; }
 
-@media (max-width: 37.5rem) {
+@media (max-width: 50rem) {
   .session-summary { grid-template-columns: minmax(0, 1fr); }
 
-  .session-header { column-gap: .5rem; }
-
-  .session-header:has(.session-edit-button) {
-    grid-template-areas: "title title" "format actions" "credit credit";
-    align-items: center;
-    row-gap: .375rem;
+  .session-row {
+    grid-template-columns: auto minmax(0, 1fr) minmax(var(--session-interest-column-min), max-content) var(--session-date-column);
+    grid-template-rows: auto auto;
+    gap: .25rem .5rem;
   }
 
-  .session-header:has(.session-edit-button) .session-byline { display: contents; }
-
-  .session-header:has(.session-edit-button) .session-format {
-    grid-area: format;
-    justify-self: start;
+  .session-row .session-summary {
+    grid-template-rows: subgrid;
+    grid-row: 1 / -1;
   }
 
-  .session-header:has(.session-edit-button) .session-credit {
-    grid-area: credit;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: .375rem .75rem;
+  .session-row .session-summary-title { grid-column: 1 / -1; }
+
+  .session-row .session-summary-meta {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
+
+  .session-row-interest {
+    grid-column: 3;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 37.5rem) {
+  .session-summary-title, .session-title { font-size: 1.125rem; }
+
+  .session-row { --session-interest-column-min: var(--session-icon-button-size); }
+
+  .session-row-interest {
+    position: relative;
+    /* The summary link pads the bottom edge of its metadata subgrid. */
+    inset-block-end: calc(var(--session-summary-padding) / 2);
+  }
+
+  .session-panel { display: flow-root; }
+
+  .session-actions {
+    float: inline-end;
+    margin-inline-start: .75rem;
+  }
+
+  .session-panel :is(.session-details, .session-details-skeleton, .session-load-error) {
+    clear: inline-end;
+  }
+}
+
+@media (max-width: 23rem) {
+  .session-date-sort {
+    inline-size: auto;
+    text-align: end;
+  }
+
+  .session-summary-meta {
+    grid-template-columns: auto 1fr auto;
+    justify-items: start;
+  }
+
+  .session-summary-author {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .session-summary-meta .session-date {
+    justify-self: end;
+    padding-inline-start: 0;
+  }
+
+  .session-row { grid-template-rows: auto auto auto; }
+
+  .session-row .session-summary-meta {
+    grid-template-rows: subgrid;
+    grid-row: 2 / -1;
+  }
+
+  .session-row .session-summary-author { grid-row: 1; }
+  .session-row .session-summary-meta :is(.session-format, .session-date) { grid-row: 2; }
+  .session-row-interest { grid-row: 3; }
 }

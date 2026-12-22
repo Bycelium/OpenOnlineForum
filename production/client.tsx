@@ -12,10 +12,11 @@ createRoot(document.getElementById('root')!).render(
     <ParticipantApp
       api={forumClient}
       renderForumHeader={forum => <SubscribeToForumEmails forum={forum} subscribe={subscribeToForum} />}
-      renderSignIn={(_onSignIn, returnTo, standalone) => (
+      renderSignIn={(_onSignIn, returnTo, standalone, bookmark) => (
         <SignInPanel
           standalone={standalone}
-          start={handle => forumClient.startAtprotoSignIn(handle, returnTo)}
+          showInterestNotice
+          start={handle => forumClient.startAtprotoSignIn(handle, returnTo, bookmark)}
           searchProfiles={searchProfiles}
         />
       )}

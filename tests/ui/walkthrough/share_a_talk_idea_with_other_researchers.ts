@@ -133,7 +133,6 @@ export async function shareATalkIdeaWithOtherResearchers(
     const post = pageContent.getByRole('article', { name: title })
     await expect(post.getByRole('heading', { name: title })).toBeVisible()
     await expect(post.getByText('Talk', { exact: true })).toBeVisible()
-    await expect(post.getByText(/^Published by /)).toBeVisible()
     await expect(post.getByText('@alice.example.org', { exact: true })).toBeVisible()
     await expect(post.locator('time')).toBeVisible()
     await expect(post.getByText(abstractOpening, { exact: false })).toBeVisible()

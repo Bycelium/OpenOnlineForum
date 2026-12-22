@@ -9,6 +9,7 @@ import { createForumEmailStore } from '../../src/adapters/persistence/forum_emai
 import { createInMemoryPersistence } from '../../src/adapters/persistence/in_memory/index.ts'
 import type { ForumEmailMessage } from '../../src/ports/forum_email_delivery.ts'
 import { createForumEmails } from '../../src/use_cases/forum_emails/forum_emails.ts'
+import { markInterestLabel, publicInterestNotice, removeInterestLabel } from './walkthrough/find_the_sessions_i_want_to_attend.ts'
 
 const site = new URL('https://pilot.example.test')
 const callbackState = 'pilot-authorization-state'
@@ -106,6 +107,7 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
     })
     server.on('request', await createHostedHandler({
       origin: site.origin,
+      lexiconNamespace: 'org.openonlineforums',
       assetsDirectory,
       persistence,
       now,
@@ -120,7 +122,10 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
             async complete(params) {
               expect(params.get('state')).toBe(callbackState)
               expect(params.get('code')).toBe('approved')
-              return account
+              return {
+                account,
+                async bookmarkFetch() { throw new Error('This hosted test uses in-memory persistence.') },
+              }
             },
           }
         },
@@ -130,6 +135,7 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
     await connectToHostedServer(page.context(), backend)
     await page.goto(createForumUrl)
     await expect(page.getByRole('heading', { name: 'Sign in to create a forum' })).toBeVisible()
+    await expect(page.getByText(publicInterestNotice, { exact: true })).toBeVisible()
     await expect(page.getByText('Demo accounts')).toHaveCount(0)
     await signIn(page, alice.handle, 'suggestion')
     await expect(page).toHaveURL(createForumUrl)
@@ -166,6 +172,39 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
       await signup.getByRole('button', { name: 'Subscribe', exact: true }).click()
       await expect(reader.getByRole('status')).toHaveText('Email request received for Research Credit. If you need to confirm, check your email.')
       await reader.getByRole('button', { name: 'Close forum updates' }).click()
+
+      const interestWrites: string[] = []
+      reader.on('request', request => {
+        if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/bookmark')) {
+          interestWrites.push(request.url())
+        }
+      })
+      const markInterest = talk.getByRole('button', { name: markInterestLabel, exact: true })
+      await expect(markInterest).toHaveAccessibleDescription(publicInterestNotice)
+      await expect(talk.getByText(publicInterestNotice, { exact: true })).toBeHidden()
+      await markInterest.click()
+      await expect(reader.getByText(publicInterestNotice, { exact: true })).toBeVisible()
+      const cancel = new URL(`/api/auth/callback?state=${callbackState}&error=access_denied`, site)
+      await reader.route(authorizationUrl.href, route => route.fulfill({
+        contentType: 'text/html',
+        body: `<a href="${cancel.href.replaceAll('&', '&amp;')}">Cancel approval</a>`,
+      }), { times: 1 })
+      await reader.getByLabel('ATProto handle').fill(bob.handle)
+      await reader.getByRole('button', { name: 'Sign in with ATProto' }).click()
+      await reader.getByRole('link', { name: 'Cancel approval' }).click()
+      await expect(reader.getByText(publicInterestNotice, { exact: true })).toBeVisible()
+      expect(interestWrites).toEqual([])
+      await signIn(reader, bob.handle, 'manual')
+      await expect(reader).toHaveURL(publicLink)
+      await expect(talk.getByRole('button', { name: removeInterestLabel, exact: true })).toBeVisible()
+      await expect(talk.getByLabel('2 interested', { exact: true })).toBeVisible()
+      await reader.reload()
+      await expect(talk.getByRole('button', { name: removeInterestLabel, exact: true })).toBeVisible()
+      expect(interestWrites).toHaveLength(1)
+      await reader.getByRole('button', { name: `Profile for @${bob.handle}` }).click()
+      await reader.getByRole('button', { name: 'Sign out', exact: true }).click()
+      await expect(talk.getByRole('button', { name: markInterestLabel, exact: true })).toBeVisible()
+      await expect(talk.getByLabel('2 interested', { exact: true })).toBeVisible()
 
       await reader.getByRole('link', { name: 'Add a session' }).click()
       await signIn(reader, bob.handle, 'manual')

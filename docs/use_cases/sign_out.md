@@ -6,7 +6,7 @@ A signed-in person wants to end their session in the current browser.
 
 - **Given** Alice is signed in and viewing **Who gets credit for replication?** in **Rethink Scientific Incentives**
 - **When** she opens the profile menu in the site header, sees **Signed in as @alice.example.org**, and selects **Sign out**
-- **Then** her browser session ends and the public session stays open at its address. She can still read the session and copy its link while signed out. **Edit session** is hidden, and any open edit form closes.
+- **Then** her browser session ends and the public session stays open at its address. She can still read the session and copy its link while signed out. **Edit session** is hidden, and any open edit form closes. The public list and count are visible, and **My interests** and the previous account’s selected hand state are cleared.
 
 ## Sign out from an author form
 

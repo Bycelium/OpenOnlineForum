@@ -5,7 +5,7 @@ A reader wants to give someone the public link to a session.
 ## Copy and share the public link
 
 - **Given** Charlie is signed out and has **Who gets credit for replication?** open in **Rethink Scientific Incentives**
-- **When** he opens **Share** beside the title and selects **Copy link**
+- **When** he opens **Share** using the solid right-facing arrow with a curved tail below the session row and selects **Copy link**
 - **Then** the clipboard contains the session’s public address ending in `/rethink-scientific-incentives/who-gets-credit-for-replication`, and the interface confirms the link was copied. Charlie can send it to someone who can [open the same session](read_session.md).
 
 ## Recover when copying fails

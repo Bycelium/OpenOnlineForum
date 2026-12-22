@@ -4,12 +4,14 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createPdsClient } from '../../../../../src/adapters/persistence/atproto/pds_client.ts'
 import type { Account } from '../../../../../src/domain/account.ts'
 
 interface TestPdsDetails {
   readonly service: string
   readonly repoDid: string
   readonly password: string
+  readonly participantPasswords: Readonly<Record<string, string>>
   readonly accounts: {
     readonly alice: Account
     readonly bob: Account
@@ -19,6 +21,12 @@ interface TestPdsDetails {
 
 export interface TestPds extends TestPdsDetails {
   close(): Promise<void>
+}
+
+export function participantClients({ service, participantPasswords }: Pick<TestPds, 'service' | 'participantPasswords'>) {
+  return new Map(Object.entries(participantPasswords).map(([repoDid, password]) =>
+    [repoDid, createPdsClient({ service, repoDid, password })],
+  ))
 }
 
 export async function startTestPds(): Promise<TestPds> {

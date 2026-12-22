@@ -1,6 +1,6 @@
 import { createServer, type ViteDevServer } from 'vite'
 import { createAtprotoPersistence } from '../src/adapters/persistence/atproto/index.ts'
-import type { TestPds } from '../tests/adapters/persistence/atproto/fixtures/index.ts'
+import { participantClients, type TestPds } from '../tests/adapters/persistence/atproto/fixtures/index.ts'
 import { demoViteConfig } from '../vite.config.ts'
 import { seedDemoForums } from './seed_forums.ts'
 
@@ -12,10 +12,13 @@ interface PdsServerOptions {
 }
 
 export async function startPdsServer(
-  { service, repoDid, password, accounts }: Pick<TestPds, 'service' | 'repoDid' | 'password' | 'accounts'>,
+  pds: Omit<TestPds, 'close'>,
   { port, seed, cacheDir, onClose }: PdsServerOptions,
 ): Promise<ViteDevServer> {
-  const persistence = await createAtprotoPersistence({ service, repoDid, password })
+  const { service, repoDid, password, accounts } = pds
+  const persistence = await createAtprotoPersistence({
+    service, repoDid, password, participantClients: participantClients(pds),
+  })
   try {
     if (seed) await seedDemoForums(persistence.forums, persistence.sessions, accounts)
 

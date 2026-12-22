@@ -6,7 +6,19 @@ A reader wants to open an exact session from its public link.
 
 - **Given** Charlie is signed out and has the public link to **Who gets credit for replication?** in **Rethink Scientific Incentives**
 - **When** he opens `/rethink-scientific-incentives/who-gets-credit-for-replication`
-- **Then** the forum banner shows the name and founding description, and the linked session opens in its place in the [session list](browse_sessions.md). Charlie sees its title, **Talk** label, **Published by** credit with the author’s handle, publication date, and plain-text abstract with its line breaks preserved. Below the abstract, he sees the author’s **15-minute** estimate and **English** presentation language. He can [copy the same public link](share_session.md) by opening **Share** beside the title and selecting **Copy link**.
+- **Then** the forum banner shows the name and founding description, and the linked session opens in its place in the [session list](browse_sessions.md). The session row shows its title, **Talk** label, author’s handle, publication date, and public interest count. The plain-text abstract opens below the row with line breaks preserved. Below the abstract, he sees the author’s **15-minute** estimate and **English** presentation language. He can [copy the same public link](share_session.md) by opening **Share** below the session row and selecting **Copy link**.
+
+## Read the expanded session row
+
+- **Given** a reader is browsing a forum with multiple talks
+- **When** they open one talk in the list
+- **Then** the title, **Talk** label, author’s handle, publication date, and hand count keep their positions within the row. The title uses the same typography in both states and becomes a heading when expanded. The hand stays in the session row. **Share** and the author’s **Edit session** action appear with the expanded details beneath it. On narrow screens, longer titles can wrap in both states. At widths of 600 pixels or less, the 18-pixel hand and 14-pixel count sit together at the center of the metadata line. The hand keeps a touch target of at least 44 by 44 pixels. The first lines of the abstract flow beside the actions, and the remaining lines use the full width beneath them.
+
+## See public interest
+
+- **Given** a reader opens a talk with a [bookmark](../domain/bookmark.md)
+- **When** they view it in the list or open its details
+- **Then** the session row shows the public interest count. A reader who can [mark interest](mark_interest.md) sees an outlined raised hand. The author and anyone who has bookmarked the talk see a filled hand. The [remove interest](remove_interest.md) action applies to bookmarks. Authors count automatically.
 
 ## Open an unavailable session
 
@@ -24,7 +36,7 @@ A reader wants to open an exact session from its public link.
 
 - **Given** Charlie has the link to Alice’s talk and Alice has saved an [edit](edit_talk.md)
 - **When** he opens the same link while signed out
-- **Then** the session opens at that address with the revised title, abstract, estimate, and presentation language. The publication date and last edit date are visible alongside the original byline.
+- **Then** the session opens at that address with the revised title, abstract, estimate, and presentation language. The same session row shows the author’s handle and original publication date. The last edit date appears with the details beneath the row.
 
 ## Read during a storage interruption
 

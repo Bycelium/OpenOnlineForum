@@ -2,13 +2,16 @@ import { createSafeFetch } from '@atproto-labs/fetch-node'
 import {
   AtprotoHandleResolverNode,
   buildAtprotoLoopbackClientMetadata,
+  isExpectedSessionError,
   NodeOAuthClient,
   requestLocalLock,
   type Fetch,
   type OAuthClientMetadataInput,
+  type NodeSavedSession,
   type NodeSavedState,
 } from '@atproto/oauth-client-node'
 import type { Account } from '../../../domain/account.ts'
+import { BookmarkPermissionRequired, type BookmarkFetch } from '../../../ports/repositories/bookmark_repository.ts'
 
 export interface AtprotoAuthentication {
   begin(handle: string): Promise<AtprotoAuthenticationAttempt>
@@ -17,17 +20,18 @@ export interface AtprotoAuthentication {
 export interface AtprotoAuthenticationAttempt {
   readonly authorizationUrl: URL
   readonly callbackState: string
-  complete(params: URLSearchParams): Promise<Account>
+  complete(params: URLSearchParams): Promise<AtprotoGrant>
 }
 
-async function discardProviderSession(): Promise<undefined> {
-  return undefined
+export interface AtprotoGrant {
+  readonly account: Account
+  readonly bookmarkFetch?: BookmarkFetch
 }
 
 export const atprotoClientMetadataPath = '/oauth-client-metadata.json'
 export const atprotoCallbackPath = '/api/auth/callback'
 
-export function hostedAtprotoClientMetadata(origin: string) {
+export function hostedAtprotoClientMetadata(origin: string, lexiconNamespace: string) {
   const site = new URL(origin)
   if (site.protocol !== 'https:' || site.port || origin !== site.origin) {
     throw new Error('The hosted ATproto client requires a canonical HTTPS origin without a port.')
@@ -37,26 +41,28 @@ export function hostedAtprotoClientMetadata(origin: string) {
     client_name: 'Open Online Forums',
     client_uri: origin,
     application_type: 'web',
-    grant_types: ['authorization_code'],
+    grant_types: ['authorization_code', 'refresh_token'],
     response_types: ['code'],
     redirect_uris: [`https://${site.host}${atprotoCallbackPath}` as const],
     token_endpoint_auth_method: 'none',
     dpop_bound_access_tokens: true,
-    scope: 'atproto',
+    scope: `atproto repo:${lexiconNamespace}.bookmark?action=create&action=delete`,
   } satisfies OAuthClientMetadataInput
 }
 
 export function createAtprotoAuthentication(
   redirectUri: string,
-  fetch?: Fetch,
+  { lexiconNamespace, fetch }: { lexiconNamespace?: string; fetch?: Fetch } = {},
 ): AtprotoAuthentication {
   const callback = new URL(redirectUri)
   if (redirectUri !== `${callback.origin}${atprotoCallbackPath}`) {
     throw new Error('Use the exact ATproto authentication callback URL.')
   }
-  const clientMetadata = redirectUri.startsWith('http://127.0.0.1:')
+  const loopback = redirectUri.startsWith('http://127.0.0.1:')
+  if (!loopback && !lexiconNamespace) throw new Error('A hosted deployment requires a lexicon namespace.')
+  const clientMetadata = loopback
     ? buildAtprotoLoopbackClientMetadata({ scope: 'atproto', redirect_uris: [redirectUri as `http://127.0.0.1:${string}`] })
-    : hostedAtprotoClientMetadata(callback.origin)
+    : hostedAtprotoClientMetadata(callback.origin, lexiconNamespace!)
   const providerFetch = createSafeFetch({ fetch, allowCustomPort: true, timeout: 15_000 })
   const handleResolver = new AtprotoHandleResolverNode({ fetch })
 
@@ -66,6 +72,8 @@ export function createAtprotoAuthentication(
       if (handle.includes(':')) throw new Error('Enter an ATproto handle.')
 
       const states = new Map<string, NodeSavedState>()
+      // Each attempt owns its SDK store, including when two browsers sign in with the same DID.
+      const grants = new Map<string, NodeSavedSession>()
       const client = new NodeOAuthClient({
         clientMetadata,
         handleResolver,
@@ -80,11 +88,10 @@ export function createAtprotoAuthentication(
           },
           async del(key) { states.delete(key) },
         },
-        // The forum needs the verified account for its own browser session.
         sessionStore: {
-          get: discardProviderSession,
-          set: discardProviderSession,
-          del: discardProviderSession,
+          async get(key) { return grants.get(key) },
+          async set(key, value) { grants.set(key, value) },
+          async del(key) { grants.delete(key) },
         },
       })
 
@@ -110,7 +117,20 @@ export function createAtprotoAuthentication(
           })
           if (account.handle === 'handle.invalid') throw new Error('The ATproto handle could not be verified.')
 
-          return { did: session.did, handle: account.handle }
+          const identity = { did: session.did, handle: account.handle }
+          if (loopback) return { account: identity }
+          const token = await session.getTokenInfo(false)
+          const granted = new Set(token.scope.split(' '))
+          if (!clientMetadata.scope.split(' ').every(scope => granted.has(scope))) return { account: identity }
+          const bookmarkFetch: BookmarkFetch = async (path, init) => {
+            try {
+              return await session.fetchHandler(path, init)
+            } catch (error) {
+              if (isExpectedSessionError(error)) throw new BookmarkPermissionRequired()
+              throw error
+            }
+          }
+          return { account: identity, bookmarkFetch }
         },
       }
     },

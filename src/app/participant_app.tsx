@@ -3,13 +3,16 @@ import { ForumBanner } from '../components/forum_banner.tsx'
 import { ForumSessionsSkeleton, PendingForumBanner, useDelayedLoading } from '../components/public_loading.tsx'
 import type { Account } from '../domain/account.ts'
 import type { TalkInput } from '../domain/talk.ts'
+import type { SessionInterest } from '../ports/queries/interest_queries.ts'
 import type { ForumView } from '../ports/queries/forum_queries.ts'
 import type { SessionDetails, SessionPage, SessionSummary } from '../ports/queries/session_queries.ts'
 import { BrowseForumsPage } from '../use_cases/browse_forums/browse_forums_page.tsx'
 import type { CreateForumInput, CreateForumResult } from '../use_cases/create_forum/create_forum.ts'
 import { CreateForumForm } from '../use_cases/create_forum/create_forum_form.tsx'
+import { useForumInterests } from '../use_cases/mark_interest/use_forum_interests.tsx'
 import { PublishTalkForm } from '../use_cases/publish_talk/publish_talk_form.tsx'
 import { ReadSessionPage } from '../use_cases/read_session/read_session_page.tsx'
+import { bookmarkReturnPath, bookmarkSignInIntent, type BookmarkSignIn, type BookmarkTarget } from './bookmark_sign_in.ts'
 import { addSessionPath, createForumPath, forumPath, parseAddSessionPath, parseForumPath, parseSessionPath, safeSignInReturnPath, sessionPath, signInPath, signInReturnPath } from './paths.ts'
 import { isPlainLinkClick } from './link_click.ts'
 import { SiteHeader } from './site_header.tsx'
@@ -24,13 +27,15 @@ export interface ParticipantApi {
   forum: (forumSlug: string) => Promise<ForumView | null>
   publishSession: (forumId: string, input: TalkInput, expectedDid: string) => Promise<SessionDetails>
   editSession: (forumId: string, sessionId: string, input: TalkInput, expectedDid: string, expectedEditedAt: string | null) => Promise<SessionDetails>
+  interests: (forumId: string) => Promise<readonly SessionInterest[]>
+  setInterest: (forumId: string, sessionId: string, interested: boolean, expectedDid: string, intent?: string) => Promise<SessionInterest>
   sessions: (forumId: string) => Promise<readonly SessionSummary[]>
   readSession: (forumId: string, sessionId: string) => Promise<SessionPage>
 }
 
 interface ParticipantAppProps {
   api: ParticipantApi
-  renderSignIn: (onSignIn: (account: Account) => void, returnTo: string, standalone: boolean) => ReactNode
+  renderSignIn: (onSignIn: (account: Account, intent?: string) => void, returnTo: string, standalone: boolean, bookmark?: BookmarkSignIn) => ReactNode
   renderForumHeader?: (forum: ForumView) => ReactNode
 }
 
@@ -84,10 +89,17 @@ function UnavailablePage({ title, message, retry }: { title: string; message: st
   )
 }
 
-function SignInRoute({ api, renderSignIn }: ParticipantAppProps) {
+function SignInRoute({ api, renderSignIn, bookmark }: ParticipantAppProps & { bookmark?: BookmarkSignIn }) {
   const { result, retry } = useRemoteValue(api.activeAccount)
   const destination = safeSignInReturnPath(new URLSearchParams(window.location.search).get('returnTo'))
+  const [retryIntent] = useState(() => bookmarkSignInIntent(window.location.hash))
+  const active = useRef(false)
+  const pendingBookmark = bookmark ?? retryIntent
 
+  useLayoutEffect(() => {
+    active.current = true
+    return () => { active.current = false }
+  }, [])
   useEffect(() => {
     if (result.state === 'ready' && result.value) window.location.replace(destination)
   }, [result, destination])
@@ -105,7 +117,11 @@ function SignInRoute({ api, renderSignIn }: ParticipantAppProps) {
                 <button className="button button-primary" type="button" onClick={retry}>Try again</button>
               </>
             )}
-            {result.state === 'ready' && !result.value && renderSignIn(() => window.location.replace(destination), destination, true)}
+            {result.state === 'ready' && !result.value && renderSignIn((_account, intent) => {
+              if (active.current && window.location.pathname === signInPath) {
+                window.location.replace(bookmarkReturnPath(destination, intent))
+              }
+            }, destination, true, pendingBookmark)}
           </div>
         </div>
       </main>
@@ -193,13 +209,13 @@ function AuthorRoute({ api, renderSignIn, forumSlug }: ParticipantAppProps & { f
 
 const sessionUnavailableMessage = 'This session could not be opened. If you received this link, ask the sender to share it again.'
 
-type Visit = { id: number; pathname: string }
+type Visit = { id: number; pathname: string; search: string }
 type Position = { x: number; y: number; focusId?: string }
 type Restoration = { visitId: number; position?: Position }
 
 function currentVisit(): Visit {
   const id: unknown = window.history.state?.publicForumVisit
-  return { id: typeof id === 'number' ? id : 0, pathname: window.location.pathname }
+  return { id: typeof id === 'number' ? id : 0, pathname: window.location.pathname, search: window.location.search }
 }
 
 function forumAt(pathname: string) {
@@ -216,7 +232,7 @@ function usePublicNavigation() {
 
   const changeVisit = useCallback((next: Visit, fromHistory: boolean, source?: HTMLAnchorElement) => {
     const previous = current.current
-    if (next.pathname === previous.pathname && next.id === previous.id) return
+    if (next.pathname === previous.pathname && next.search === previous.search && next.id === previous.id) return
 
     const focused = source?.closest('main') ? source : document.activeElement
     const position = {
@@ -253,16 +269,21 @@ function usePublicNavigation() {
     }
   }, [changeVisit])
 
-  const navigate = useCallback((event: MouseEvent<HTMLAnchorElement>, href: string) => {
-    if (!isPlainLinkClick(event)) return
+  const goTo = useCallback((href: string, replace = false, source?: HTMLAnchorElement) => {
     const target = new URL(href, window.location.href)
     if (target.origin !== window.location.origin) return
-    event.preventDefault()
     if (target.href === window.location.href) return
     const id = ++nextId.current
-    window.history.pushState({ publicForumVisit: id }, '', target)
-    changeVisit({ id, pathname: target.pathname }, false, event.currentTarget)
+    if (replace) window.history.replaceState({ publicForumVisit: id }, '', target)
+    else window.history.pushState({ publicForumVisit: id }, '', target)
+    changeVisit({ id, pathname: target.pathname, search: target.search }, false, source)
   }, [changeVisit])
+
+  const navigate = useCallback((event: MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (!isPlainLinkClick(event) || new URL(href, window.location.href).origin !== window.location.origin) return
+    event.preventDefault()
+    goTo(href, false, event.currentTarget)
+  }, [goTo])
 
   const restorePosition = useCallback((contentReady: boolean) => {
     const pending = restoration.current
@@ -277,7 +298,7 @@ function usePublicNavigation() {
     if (position || !isSession) window.scrollTo(position?.x ?? 0, position?.y ?? 0)
   }, [visit])
 
-  return { pathname: visit.pathname, navigate, restorePosition }
+  return { pathname: visit.pathname, search: visit.search, navigate, goTo, restorePosition }
 }
 
 type PublicNavigation = Pick<ReturnType<typeof usePublicNavigation>, 'navigate' | 'restorePosition'>
@@ -310,9 +331,15 @@ function HomeRoute({ api, cachedForums, onDirectoryLoaded, navigate, restorePosi
   )
 }
 
-function PublicForumRoute({ api, account, forumSlug, sessionSlug, knownForum, renderForumHeader, navigate, restorePosition }:
-  Pick<ParticipantAppProps, 'api' | 'renderForumHeader'> & PublicNavigation & {
-  account: Account | null
+function PublicForumRoute({
+  api, account, forumSlug, sessionSlug, knownForum, renderForumHeader, navigate, restorePosition,
+  interestsOnly, openSignIn, takeBookmarkIntent, goTo,
+}: Pick<ParticipantAppProps, 'api' | 'renderForumHeader'> & PublicNavigation & {
+  account: Account | null | undefined
+  interestsOnly: boolean
+  openSignIn: (destination: string, target: BookmarkTarget) => void
+  takeBookmarkIntent: (destination: string) => string | undefined
+  goTo: ReturnType<typeof usePublicNavigation>['goTo']
   forumSlug: string
   sessionSlug?: string
   knownForum?: ForumView
@@ -325,6 +352,40 @@ function PublicForumRoute({ api, account, forumSlug, sessionSlug, knownForum, re
   const sessionList = useRemoteValue(list)
   const summaries = sessionList.result.state === 'ready' ? sessionList.result.value : undefined
   const sessions = useMemo(() => summaries?.map(summary => ({ ...summary, href: sessionPath(forumSlug, summary.slug) })), [forumSlug, summaries])
+  const interests = useForumInterests(api, forumId, account)
+  const currentSession = sessions?.find(session => session.slug === sessionSlug)
+  const baseForumHref = forumPath(forumSlug)
+  const myInterestsHref = `${baseForumHref}?interests=mine`
+  const currentInterest = currentSession && interests.values?.get(currentSession.id)
+
+  useEffect(() => {
+    if (!account || !currentSession || !interests.values) return
+    const intent = takeBookmarkIntent(currentSession.href)
+    if (intent) void interests.change(currentSession.id, true, intent)
+  }, [account, currentSession, interests.change, interests.values, takeBookmarkIntent])
+
+  async function toggleInterest(session: SessionSummary & { href: string }, interested: boolean) {
+    if (account === null && forumId) {
+      openSignIn(session.href, { forumId, sessionId: session.id })
+      return
+    }
+    const previousFocus = document.activeElement
+    const saved = await interests.change(session.id, interested)
+    if (interested || saved?.interested !== false || new URLSearchParams(window.location.search).get('interests') !== 'mine') return
+
+    const focused = document.activeElement
+    const lostFocusOnRemoval = !previousFocus?.isConnected && focused === document.body
+    if (window.location.pathname === session.href) {
+      goTo(myInterestsHref, true)
+    } else if (focused !== previousFocus && !lostFocusOnRemoval) {
+      return
+    }
+    document.getElementById('my-interests')?.focus()
+  }
+
+  useLayoutEffect(() => {
+    if (account && interestsOnly && currentSession && currentInterest?.interested === false) goTo(currentSession.href, true)
+  }, [account, interestsOnly, currentInterest, currentSession, goTo])
   const forumUnavailable = !forum && forumLookup.result.state === 'failed'
   const loading = !forumUnavailable && sessionList.result.state === 'loading'
   const showSkeleton = useDelayedLoading(loading, forumLookup.attempt + sessionList.attempt)
@@ -365,7 +426,11 @@ function PublicForumRoute({ api, account, forumSlug, sessionSlug, knownForum, re
             did: account.did,
             save: (session, input) => api.editSession(session.forumId, session.id, input, account.did, session.editedAt ?? null),
           } : undefined}
-          forumHref={forumPath(forumSlug)}
+          interests={interests}
+          interestsOnly={interestsOnly && !!account}
+          signedIn={!!account}
+          toggleInterest={toggleInterest}
+          forumHref={baseForumHref}
           addSessionHref={addSessionPath(forumSlug)}
           onNavigate={navigate}
         />
@@ -389,40 +454,85 @@ function PublicForumRoute({ api, account, forumSlug, sessionSlug, knownForum, re
   )
 }
 
-function PublicRoutes({ api, renderForumHeader }: ParticipantAppProps) {
-  const { pathname, navigate, restorePosition } = usePublicNavigation()
+function PublicRoutes({ api, renderForumHeader, renderSignIn }: ParticipantAppProps) {
+  const { pathname, search, navigate, goTo, restorePosition } = usePublicNavigation()
+  const [bookmark, setBookmark] = useState<BookmarkTarget>()
+  const returnedIntent = useRef<{ pathname: string; token: string } | undefined>(undefined)
+  useLayoutEffect(() => {
+    const token = bookmarkSignInIntent(window.location.hash)
+    if (token) {
+      returnedIntent.current = { pathname: window.location.pathname, token }
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+    }
+    function clearBookmark() {
+      setBookmark(undefined)
+      returnedIntent.current = undefined
+    }
+    window.addEventListener('popstate', clearBookmark)
+    return () => window.removeEventListener('popstate', clearBookmark)
+  }, [])
+
+  const takeBookmarkIntent = useCallback((destination: string) => {
+    const intent = returnedIntent.current
+    if (intent?.pathname !== destination || window.location.pathname !== destination) return
+    returnedIntent.current = undefined
+    return intent.token
+  }, [])
+
+  function openSignIn(destination: string, target: BookmarkTarget) {
+    setBookmark(target)
+    goTo(signInReturnPath(destination))
+  }
+
+  const navigatePublic: typeof navigate = useCallback((event, href) => {
+    if (isPlainLinkClick(event) && new URL(href, window.location.href).pathname !== window.location.pathname) {
+      returnedIntent.current = undefined
+    }
+    navigate(event, href)
+  }, [navigate])
   const [directory, setDirectory] = useState<readonly ForumView[]>()
   const { result: accountState } = useRemoteValue(api.activeAccount)
   const { account, menu } = useAccount(api, accountState.state === 'ready' ? accountState.value : null)
   const session = parseSessionPath(pathname)
   const forumSlug = session?.forumSlug ?? parseForumPath(pathname)
   const signInHref = pathname === '/' ? signInPath : signInReturnPath(pathname)
+  const interestsOnly = new URLSearchParams(search).get('interests') === 'mine'
+
+  useLayoutEffect(() => {
+    if (accountState.state !== 'loading' && !account && interestsOnly) goTo(pathname, true)
+  }, [account, accountState.state, goTo, interestsOnly, pathname])
+
+  if (pathname === signInPath) return <SignInRoute api={api} renderSignIn={renderSignIn} bookmark={bookmark} />
 
   return (
     <>
       <SiteHeader
         account={menu}
         signInHref={!account && accountState.state !== 'loading' ? signInHref : undefined}
-        onHome={event => navigate(event, '/')}
+        onHome={event => navigatePublic(event, '/')}
       />
       {pathname === '/' ? (
         <HomeRoute
           api={api}
           cachedForums={directory}
           onDirectoryLoaded={setDirectory}
-          navigate={navigate}
+          navigate={navigatePublic}
           restorePosition={restorePosition}
         />
       ) : forumSlug && (
         <PublicForumRoute
           key={forumSlug}
           api={api}
-          account={account}
+          account={accountState.state === 'loading' ? undefined : account}
+          interestsOnly={interestsOnly}
+          openSignIn={openSignIn}
+          takeBookmarkIntent={takeBookmarkIntent}
+          goTo={goTo}
           forumSlug={forumSlug}
           sessionSlug={session?.sessionSlug}
           knownForum={directory?.find(forum => forum.slug === forumSlug)}
           renderForumHeader={renderForumHeader}
-          navigate={navigate}
+          navigate={navigatePublic}
           restorePosition={restorePosition}
         />
       )}

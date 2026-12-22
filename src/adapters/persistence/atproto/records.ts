@@ -1,13 +1,20 @@
 import { Lexicons, parseLexiconDoc } from '@atproto/lexicon'
+import bookmarkLexicon from '../../../../lexicons/org/example/openonlineforums/bookmark.json' with { type: 'json' }
 import forumLexicon from '../../../../lexicons/org/example/openonlineforums/forum.json' with { type: 'json' }
 import talkLexicon from '../../../../lexicons/org/example/openonlineforums/talk.json' with { type: 'json' }
 import type { Account } from '../../../domain/account.ts'
 import type { Forum } from '../../../domain/forum.ts'
 import type { Talk } from '../../../domain/talk.ts'
 
+type BookmarkCollection = `${string}.bookmark`
 type ForumCollection = `${string}.forum`
 type TalkCollection = `${string}.talk`
 export type Collection = ForumCollection | TalkCollection
+
+interface BookmarkRecord {
+  $type: BookmarkCollection
+  session: string
+}
 
 export interface ForumRecord {
   $type: ForumCollection
@@ -33,11 +40,11 @@ export interface TalkRecord {
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/
 
-export function recordUri(repoDid: string, collection: Collection, id: string): string {
+export function recordUri(repoDid: string, collection: Collection | BookmarkCollection, id: string): string {
   return `at://${repoDid}/${collection}/${id}`
 }
 
-export function recordId(repoDid: string, collection: Collection, uri: unknown): string {
+export function recordId(repoDid: string, collection: Collection | BookmarkCollection, uri: unknown): string {
   const prefix = recordUri(repoDid, collection, '')
   if (typeof uri !== 'string' || !uri.startsWith(prefix)) {
     throw new Error(`Unexpected record URI for ${collection}.`)
@@ -56,6 +63,9 @@ export function accountCredit({ did, handle }: Account): Account {
 }
 
 export function createRecordCodecs(namespace = 'org.example.openonlineforums') {
+  const bookmarkCollection: BookmarkCollection = `${namespace}.bookmark`
+  const bookmark = structuredClone(bookmarkLexicon)
+  bookmark.id = bookmarkCollection
   const forumCollection: ForumCollection = `${namespace}.forum`
   const talkCollection: TalkCollection = `${namespace}.talk`
   const forum = structuredClone(forumLexicon)
@@ -63,11 +73,11 @@ export function createRecordCodecs(namespace = 'org.example.openonlineforums') {
   const talk = structuredClone(talkLexicon)
   talk.id = talkCollection
   talk.defs.main.record.properties.author.ref = `${forumCollection}#accountCredit`
-  const lexicons = new Lexicons([parseLexiconDoc(forum), parseLexiconDoc(talk)])
+  const lexicons = new Lexicons([parseLexiconDoc(forum), parseLexiconDoc(talk), parseLexiconDoc(bookmark)])
 
-  function validateRecord(collection: Collection, value: unknown) {
+  function validateRecord(collection: Collection | BookmarkCollection, value: unknown) {
     try {
-      const record = lexicons.assertValidRecord(collection, value) as ForumRecord | TalkRecord
+      const record = lexicons.assertValidRecord(collection, value) as ForumRecord | TalkRecord | BookmarkRecord
       if (record.$type !== collection) throw new Error('Unexpected record type.')
       return record
     } catch {
@@ -94,5 +104,14 @@ export function createRecordCodecs(namespace = 'org.example.openonlineforums') {
     }
   }
 
-  return { forumCollection, talkCollection, validateRecord, decodeForum, decodeTalk }
+  function decodeBookmark(repoDid: string, did: string, uri: unknown, value: unknown) {
+    const id = recordId(did, bookmarkCollection, uri)
+    const bookmark = validateRecord(bookmarkCollection, value) as BookmarkRecord
+    if (bookmark.session !== recordUri(repoDid, talkCollection, id)) {
+      throw new Error('Unexpected bookmark target.')
+    }
+    return id
+  }
+
+  return { bookmarkCollection, forumCollection, talkCollection, validateRecord, decodeForum, decodeTalk, decodeBookmark }
 }

@@ -65,9 +65,14 @@ test('the edit form preserves a failed draft and a saved edit updates the collap
 
   const editedTalk = page.getByRole('article', { name: revisedTitle, exact: true })
   await expect(editedTalk).toBeVisible()
-  await expect.poll(() => editedTalk.getByText(/^Published by /).evaluate(credit => (
-    credit.getBoundingClientRect().height <= Number.parseFloat(getComputedStyle(credit).lineHeight) + 1
-  ))).toBe(true)
+  const author = editedTalk.getByText('@alice.example.org', { exact: true })
+  await expect(author).toBeVisible()
+  expect(await author.evaluate(handle => {
+    const text = document.createRange()
+    text.selectNodeContents(handle)
+    const tops = Array.from(text.getClientRects(), rect => rect.top)
+    return Math.max(...tops) - Math.min(...tops)
+  })).toBeLessThanOrEqual(1)
   await editedTalk.getByRole('link', { name: 'Collapse session' }).click()
   const row = page.getByRole('link', { name: revisedTitle, exact: true })
   await expect(row).toBeFocused()

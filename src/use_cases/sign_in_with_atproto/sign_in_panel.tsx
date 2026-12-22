@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { SearchProfiles } from '../../ports/queries/profile_search.ts'
+import { PublicInterestNotice } from '../mark_interest/interest_action.tsx'
 import { AtprotoSignIn } from './atproto_sign_in.tsx'
 import './sign_in_panel.css'
 
@@ -12,12 +13,14 @@ interface AccountChoiceState {
 
 type Method = 'atproto' | 'account'
 
-export function SignInPanel({ start, searchProfiles, standalone, renderAccountChoices }: {
+export function SignInPanel({ start, searchProfiles, standalone, showInterestNotice, renderAccountChoices }: {
   start: (handle: string) => Promise<{ authorizationUrl: string }>
   searchProfiles: SearchProfiles
   standalone: boolean
+  showInterestNotice?: boolean
   renderAccountChoices?: (state: AccountChoiceState) => ReactNode
 }) {
+  const panel = useRef<HTMLDivElement>(null)
   const active = useRef<Method | null>(null)
   const [pending, setPending] = useState<Method | null>(null)
   const [problem, setProblem] = useState('')
@@ -57,7 +60,7 @@ export function SignInPanel({ start, searchProfiles, standalone, renderAccountCh
     if (!acquire('atproto')) return
     try {
       const { authorizationUrl } = await start(handle)
-      window.location.assign(authorizationUrl)
+      if (panel.current) window.location.assign(authorizationUrl)
     } catch (error) {
       release()
       throw error
@@ -65,8 +68,9 @@ export function SignInPanel({ start, searchProfiles, standalone, renderAccountCh
   }
 
   return (
-    <div className="sign-in-panel">
+    <div className="sign-in-panel" ref={panel}>
       {standalone && <h1 className="sign-in-panel-title">Sign in</h1>}
+      {showInterestNotice && <PublicInterestNotice />}
       <AtprotoSignIn
         start={startAtproto}
         searchProfiles={searchProfiles}

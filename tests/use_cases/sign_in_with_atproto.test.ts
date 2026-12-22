@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { bookmarkReturnPath, bookmarkSignInIntent } from '../../src/app/bookmark_sign_in.ts'
 import { parseForumPath, sessionPath, safeSignInReturnPath, signInReturnPath } from '../../src/app/paths.ts'
 import type { Forum } from '../../src/domain/forum.ts'
 import type { Talk } from '../../src/domain/talk.ts'
@@ -59,5 +60,16 @@ test('sign-in keeps participant destinations and falls back to the directory for
     '/demo/unsubscribe',
   ]) {
     assert.equal(safeSignInReturnPath(path), '/', String(path))
+  }
+})
+
+test('the bookmark continuation leaves the public talk path intact and accepts a single opaque key', () => {
+  const path = sessionPath('café', '研究')
+  assert.equal(bookmarkReturnPath(path), path)
+  const target = new URL(bookmarkReturnPath(path, 'test-key'), 'https://forum.example.org')
+  assert.equal(target.pathname, path)
+  assert.equal(bookmarkSignInIntent(target.hash), 'test-key')
+  for (const invalid of ['', '#bookmark=', '#bookmark=abc&bookmark=def', '#bookmark=/forum/session']) {
+    assert.equal(bookmarkSignInIntent(invalid), undefined)
   }
 })

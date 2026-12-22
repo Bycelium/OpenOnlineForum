@@ -18,3 +18,5 @@
 .sign-in-panel .forum-form { gap: .75rem; }
 .sign-in-panel .form-actions { align-items: stretch; margin-top: .25rem; }
 .sign-in-panel .form-actions .button { width: 100%; }
+
+.sign-in-panel .interest-notice { margin-bottom: .875rem; }

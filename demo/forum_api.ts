@@ -119,7 +119,7 @@ export function createForumApi({
         const selected = demoAccounts.find(choice => choice.id === input.account)
         if (!selected) throw new RequestError(400, 'Choose a demo account.')
         const account = accounts[selected.id]
-        signIn(account)
+        await signIn(account, input)
         sendJson(response, 200, account)
         return true
       }

@@ -45,7 +45,10 @@ async function run() {
       })
       const handler = await createHostedHandler({
         origin: config.origin,
-        atproto: createAtprotoAuthentication(`${config.origin}${atprotoCallbackPath}`),
+        lexiconNamespace: config.pds.lexiconNamespace,
+        atproto: createAtprotoAuthentication(`${config.origin}${atprotoCallbackPath}`, {
+          lexiconNamespace: config.pds.lexiconNamespace,
+        }),
         persistence,
         assetsDirectory: fileURLToPath(new URL('../dist/', import.meta.url)),
         mail: { emails, webhook },

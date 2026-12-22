@@ -24,6 +24,7 @@ Alice publishes **Who gets credit for replication?** in **Rethink Scientific Inc
 
 - [Publish a talk](../use_cases/publish_talk.md)
 - [Edit a talk](../use_cases/edit_talk.md)
+- [Bookmark](bookmark.md)
 - [Read a session](../use_cases/read_session.md)
 - [Account](account.md)
 - [Session](session.md)

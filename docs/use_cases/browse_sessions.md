@@ -6,7 +6,7 @@ A visitor wants to scan and read sessions in a forum.
 
 - **Given** **Rethink Scientific Incentives** has **Who gets credit for replication?** and a more recently published talk titled **Rewarding shared research data**
 - **When** Charlie opens the forum’s public address while signed out
-- **Then** the **Sessions** region lists both sessions collapsed, newest first. Each summary shows its title, **Talk** label, author’s handle, and publication date, such as **19 Dec 2026** for a session published on that UTC day. **Add a session** appears as the final full-width row with a leading plus icon.
+- **Then** the **Sessions** region lists both sessions collapsed, newest first. Each summary shows its title, **Talk** label, author’s handle, public interest count, and publication date, such as **19 Dec 2026** for a session published on that UTC day. The tinted list header groups **Sessions** with the date sort and has a darker bottom divider. **Add a session** appears as the final full-width row with a leading plus icon.
 
 ## Reverse the session order
 
@@ -14,11 +14,41 @@ A visitor wants to scan and read sessions in a forum.
 - **When** he selects **Date** twice, checking the order after each selection
 - **Then** the first selection switches the list to oldest first, and the second restores newest first.
 
+## Find my interests
+
+- **Given** Bob is signed in and the forum has talks by Bob, talks he has bookmarked, and other talks
+- **When** he selects **My interests** in the list header
+- **Then** the list shows his own and bookmarked talks together in the current publication date order. The filter is part of the URL. A matching session stays open when the filter changes. Back and Forward restore the selection for the active account. Opening a filtered link while signed out shows the public list and preserves a direct talk link.
+
+## Find no interests
+
+- **Given** a forum has sessions and Bob has neither published nor bookmarked a talk there
+- **When** he selects **My interests** in the list header
+- **Then** the list shows **No sessions in your interests yet.** and offers **Show all sessions**.
+
 ## Open an inline session
 
 - **Given** Charlie is on the forum page with both sessions collapsed
-- **When** he selects anywhere in the **Who gets credit for replication?** row
-- **Then** it opens in place and scrolls into view as needed. The forum and other summary stay on screen throughout. The address bar shows the opened session’s public link.
+- **When** he selects the **Who gets credit for replication?** title or the surrounding row link
+- **Then** the [session details](read_session.md#read-the-expanded-session-row) open beneath the same row, which scrolls into view as needed. The forum and other summary stay on screen throughout. The address bar shows the opened session’s public link.
+
+## Find keyboard focus in the session list
+
+- **Given** Charlie is browsing the sessions with his keyboard
+- **When** he tabs to a session link and presses **Enter** to open it
+- **Then** the title underline marks focus before and after opening. Focus follows the selected session, and the other buttons show their own focus indicators when reached.
+
+## Move between sessions with the arrow keys
+
+- **Given** Charlie has focus on a session link, one of its controls or the expanded article itself
+- **When** he presses **Up** or **Down**
+- **Then** focus moves to the previous or next visible session link in the current date order and filter. From a collapsed row, focus moves without opening a talk. From the expanded session, the adjacent talk opens in place and its address keeps the current filter. At the first and last sessions, moving beyond the list leaves focus and the current selection unchanged.
+
+## Move between actions in one session
+
+- **Given** Alice has focused a session link
+- **When** she presses **Right** repeatedly and then **Left**
+- **Then** focus moves between the link and the hand. An open talk also offers **Edit session** for its author, followed by **Share** for everyone. **Left** retraces the same controls. Focus stops at each end. Moving focus never activates an action. **Tab**, modified arrow keys, text editing and controls inside popovers and dialogs keep their usual behavior.
 
 ## Wait for a session list
 
@@ -41,13 +71,13 @@ A visitor wants to scan and read sessions in a forum.
 ## Switch the open session
 
 - **Given** **Who gets credit for replication?** is open and **Rewarding shared research data** is collapsed
-- **When** Charlie selects anywhere in the **Rewarding shared research data** row
+- **When** Charlie selects the **Rewarding shared research data** title or the surrounding row link
 - **Then** it opens in place, the first session collapses, and the address shows the newly opened session’s public link.
 
 ## Collapse the open session
 
 - **Given** **Rewarding shared research data** is open
-- **When** Charlie selects **Collapse session**
+- **When** Charlie selects the open session’s title or the surrounding row link labelled **Collapse session**
 - **Then** both sessions are collapsed, the list keeps his place, and the address shows the forum’s public link.
 
 ## Revisit sessions with browser history
@@ -99,6 +129,8 @@ A visitor wants to scan and read sessions in a forum.
 - [Talk](../domain/talk.md)
 - [Account](../domain/account.md)
 - [Read a session](read_session.md)
+- [Bookmark](../domain/bookmark.md)
+- [Find the sessions I want to attend](../journeys/find_the_sessions_i_want_to_attend/README.md)
 - [Subscribe to forum emails](subscribe_to_forum_emails.md)
 - [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)
 - [Subscribe to forum emails journey](../journeys/subscribe_to_forum_emails/README.md)

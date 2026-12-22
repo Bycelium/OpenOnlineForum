@@ -58,7 +58,7 @@ Alice selects **Add a session** and enters **Who gets credit for replication?** 
 
 ![The Add a session form shows the talk title, abstract, 15-minute estimate, and English presentation language.](images/publish_talk.png)
 
-Alice selects **Publish session**. When the talk opens in the forum, she opens **Share** beside the title and selects **Copy link**. She sends the link to Charlie and asks for feedback.
+Alice selects **Publish session**. When the talk opens in the forum, she opens **Share** below the session row and selects **Copy link**. She sends the link to Charlie and asks for feedback.
 
 ### Alice signs out
 

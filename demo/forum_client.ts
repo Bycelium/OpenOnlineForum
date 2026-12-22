@@ -1,9 +1,12 @@
-import { request, subscribeToForum as signupToForum } from '../client/forum_client.ts'
+import { readResponse, sendRequest, subscribeToForum as signupToForum } from '../client/forum_client.ts'
+import type { BookmarkSignIn } from '../src/app/bookmark_sign_in.ts'
 import type { Account } from '../src/domain/account.ts'
 import type { DemoAccountId } from './demo_accounts.ts'
 
-export function signInWithDemoAccount(account: DemoAccountId): Promise<Account> {
-  return request('/sign-in', 'POST', { account })
+export async function signInWithDemoAccount(account: DemoAccountId, returnTo: string, bookmark?: BookmarkSignIn) {
+  const response = await sendRequest('/sign-in', 'POST', { account, returnTo, bookmark })
+  const signedIn = await readResponse<Account>(response)
+  return { account: signedIn, intent: response.headers.get('X-Bookmark-Intent') ?? undefined }
 }
 
 export async function subscribeToForum(forumId: string, email: string): Promise<void> {
