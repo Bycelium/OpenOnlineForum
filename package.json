@@ -11,6 +11,7 @@
     "dev": "vite --mode demo",
     "start": "node production/main.ts",
     "dev:pds": "pnpm setup:pds && node demo/pds.ts",
+    "setup": "bash infra/setup.sh --local",
     "setup:pds": "pnpm --dir tests/adapters/persistence/atproto/fixtures install --frozen-lockfile",
     "check": "tsc --noEmit",
     "test": "node --test --test-isolation=none 'tests/**/*.test.ts'",

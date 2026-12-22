@@ -13,12 +13,31 @@ audit() {
   printf '%s outcome=%s commit=%s digest=%s\n' "$(date -u +%FT%TZ)" "$1" "${2:--}" "${3:--}"
 }
 
+read_site_host() {
+  local site_host
+  site_host=$(awk '
+    /^[[:space:]]*SITE_HOST[[:space:]]*=/ {
+      sub(/^[^=]+=[[:space:]]*/, "")
+      sub(/[[:space:]]*(#.*)?$/, "")
+      value = $0
+      count++
+    }
+    END { if (count == 1) print value; else exit 1 }
+  ' "$1") || return 1
+  case $site_host in
+    \'*\'|\"*\") site_host=${site_host:1:${#site_host}-2} ;;
+  esac
+  [[ $site_host =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || return 1
+  printf '%s\n' "$site_host"
+}
+
 compose() {
   local digest=$1
   shift
-  APP_IMAGE="$image_repository@$digest" timeout --kill-after=5s 120s docker compose \
+  APP_IMAGE="$image_repository@$digest" SITE_HOST="$site_host" FORUM_CONFIG_SOURCE="$config_file" \
+    timeout --kill-after=5s 120s docker compose \
     --project-name open-online-forums --project-directory "$deploy_dir" \
-    --env-file "$pilot_env" --file "$deploy_dir/compose.yaml" "$@"
+    --env-file /dev/null --file "$deploy_dir/compose.yaml" "$@"
 }
 
 read_release_line() {
@@ -124,25 +143,35 @@ activate_release() {
   return 1
 }
 
-deploy() {
-  local deploy_dir=$1 pilot_env=$2 state_dir=$3 mode=${4:-watch}
+deploy() (
+  local state_dir=$3 lock_fd
+  umask 077
+  if ! command -v flock >/dev/null; then
+    audit missing_flock
+    return 1
+  fi
+  install -d -m 0700 -- "$state_dir"
+  exec {lock_fd}>"$state_dir/deploy.lock"
+  if flock -n "$lock_fd"; then
+    deploy_locked "$@"
+  else
+    audit locked
+    [[ ${4:-watch} != refresh ]]
+  fi
+)
+
+deploy_locked() {
+  local deploy_dir=$1 config_file=$2 state_dir=$3 mode=${4:-watch}
   local current_commit='' current_digest='' pending_commit='' pending_digest=''
   local previous_commit='' previous_digest=''
-  local rejected_commit='' rejected_digest='' lock_fd tool site_host ref commit digest
+  local rejected_commit='' rejected_digest='' tool site_host ref commit digest
   local current_status=0
-  umask 077
-  for tool in git docker cosign curl jq flock timeout; do
+  for tool in git docker cosign curl jq timeout; do
     if ! command -v "$tool" >/dev/null; then
       audit "missing_$tool"
       return 1
     fi
   done
-  install -d -m 0700 -- "$state_dir"
-  exec {lock_fd}>"$state_dir/deploy.lock"
-  if ! flock -n "$lock_fd"; then
-    audit locked
-    return 0
-  fi
   if ! read_releases ||
     ! read_release "$state_dir/pending" pending_commit pending_digest ||
     ! read_release "$state_dir/rejected" rejected_commit rejected_digest; then
@@ -151,9 +180,8 @@ deploy() {
   fi
 
   local validation_digest=sha256:0000000000000000000000000000000000000000000000000000000000000000
-  if ! site_host=$(compose "${current_digest:-$validation_digest}" config --format json 2>/dev/null |
-    jq -er '.services.app.environment.ORIGIN | select(type == "string") | select(startswith("https://")) | ltrimstr("https://")' 2>/dev/null) ||
-    [[ ! $site_host =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]]; then
+  if ! site_host=$(read_site_host "$config_file" 2>/dev/null) ||
+    ! compose "${current_digest:-$validation_digest}" config --quiet >/dev/null 2>&1; then
     audit invalid_compose_config
     return 1
   fi
@@ -254,6 +282,5 @@ if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
     exit 2
   fi
   export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-  unset SITE_HOST PDS_URL PDS_DID LEXICON_NAMESPACE PDS_APP_PASSWORD_SOURCE
-  deploy /opt/open-online-forums /etc/open-online-forums/pilot.env /var/lib/open-online-forums "${1:-watch}"
+  deploy /opt/open-online-forums /etc/open-online-forums/.env /var/lib/open-online-forums "${1:-watch}"
 fi

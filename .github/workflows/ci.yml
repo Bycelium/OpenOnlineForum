@@ -136,11 +136,30 @@ jobs:
         env:
           APP_IMAGE: ghcr.io/bycelium/openonlineforum@sha256:0000000000000000000000000000000000000000000000000000000000000000
           SITE_HOST: forum.example.org
-          PDS_URL: https://pds.example.org
-          PDS_DID: did:web:forum.example.org
-          PDS_APP_PASSWORD_SOURCE: ${{ runner.temp }}/pds-app-password
-          LEXICON_NAMESPACE: org.openonlineforums
-        run: docker compose --project-name open-online-forums --project-directory infra --file infra/compose.yaml config --quiet
+          FORUM_CONFIG_SOURCE: ${{ runner.temp }}/.env
+        run: |
+          # Older Compose versions omit false from the rendered config.
+          yq -e '
+            [.services.app.volumes[] | select(.target == "/var/lib/open-online-forums/mail")] |
+            select(length == 1) | .[0].bind.create_host_path | select(tag == "!!bool") | . == false
+          ' infra/compose.yaml >/dev/null
+          docker compose --project-name open-online-forums --project-directory infra --env-file /dev/null --file infra/compose.yaml config --format json |
+            jq -e --arg config "$FORUM_CONFIG_SOURCE" '
+              .secrets.forum_config.file == $config and
+              .services.app.command == ["node", "--env-file=/run/secrets/forum_config", "production/main.ts"] and
+              .services.app.environment.APPVIEW_PATH == "/var/lib/open-online-forums/appview/appview.sqlite" and
+              .services.app.environment.MAIL_DATABASE_FILE == "/var/lib/open-online-forums/mail/forum-emails.sqlite" and
+              (.services.app.environment | has("PDS_APP_PASSWORD") or has("LETTERMINT_TOKEN") | not) and
+              (.services.app.secrets | map(.source) == ["forum_config"]) and
+              (.services.caddy.secrets // [] | length == 0) and
+              (.services.app.volumes | any(
+                .type == "bind" and .source == "/var/lib/open-online-forums/appview" and
+                .target == "/var/lib/open-online-forums/appview" and .read_only != true
+              )) and
+              (.services.app.volumes | any(
+                .type == "bind" and .source == "/var/lib/open-online-forums/mail" and
+                .target == "/var/lib/open-online-forums/mail" and .read_only != true
+              ))' >/dev/null
 
   publish-image:
     name: Publish hosted image

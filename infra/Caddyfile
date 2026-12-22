@@ -1,5 +1,18 @@
+{
+	log {
+		format filter {
+			request>uri query {
+				delete token
+			}
+			request>headers>Referer delete
+			request>headers>X-Lettermint-Signature delete
+		}
+	}
+}
+
 {$SITE_HOST} {
 	reverse_proxy app:3000 {
 		header_up Host {http.request.host}
+		header_up X-Forum-Client-IP {remote_host}
 	}
 }

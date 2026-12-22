@@ -15,7 +15,7 @@ Use the locked OpenStack provider and the `default` workspace. The local backend
 
 ### Prepare the target and inputs
 
-You need Nix with flakes enabled, an SSH key pair, DNS access, the dedicated ATproto account, and an active OVHcloud project. The OpenStack user needs access to instances, key pairs, and images. [OpenStack access](https://docs.ovhcloud.com/en/guides/public-cloud/cross-functional/create-and-delete-a-user)
+You need a committed checkout, Nix with flakes enabled, an SSH key pair with key-based access and sudo on the host, DNS access, the dedicated ATproto account, and an active OVHcloud project. The OpenStack user needs access to instances, key pairs, and images. [OpenStack access](https://docs.ovhcloud.com/en/guides/public-cloud/cross-functional/create-and-delete-a-user)
 
 Choose an OpenStack compute region enabled for your project where `d2-2` is available and Horizon lists public Ubuntu 24.04 under **Compute → Images**. `GRA` is the Gravelines site label. Use the exact enabled region code, such as `GRA11` if it is available to your project. Download the matching OpenRC from the user’s menu under **Project Management → Users**. [Region availability](https://www.ovhcloud.com/fr/public-cloud/regions-availability/) · [Regional OpenRC](https://docs.ovhcloud.com/en/guides/public-cloud/cross-functional/compute-set-openstack-environment-variables)
 
@@ -65,7 +65,7 @@ If `infra/.deploy/` is lost, restore the inputs and encrypted state with the sep
 
 After apply, view the VM address with `tofu output -raw public_ipv4` from `infra/`. Point the apex `A` record at that address, remove any apex `AAAA` pointing elsewhere, and preserve `_atproto` TXT for the handle. Verify public DNS with `dig +short A openonlineforums.org` if `dig` is installed separately. Check the SSH host fingerprint against the OVHcloud console before accepting it.
 
-Create an app password for `@openonlineforums.org`. Once DNS resolves to the VM, run these commands from `infra/` in the same shell. Setup waits for cloud-init and checks the host firewall before requesting the app password or installing Docker. [App passwords](https://bsky.app/settings/app-passwords) · [Installer](setup.sh)
+Prepare the site host, account DID, PDS HTTPS URL, collection namespace, and an [app password](https://bsky.app/settings/app-passwords) for `@openonlineforums.org`. Prepare the [hosted email inputs](email.md#prepare-hosted-email). Once DNS resolves to the VM, run these commands from `infra/` in the same shell. Setup waits for cloud-init and checks the host firewall before requesting credentials or installing Docker. [Installer](setup.sh)
 
 ```bash
 VM_IPV4=$(tofu output -raw public_ipv4)
@@ -73,11 +73,18 @@ cd ..
 infra/setup.sh "ubuntu@$VM_IPV4"
 ```
 
-The installer creates `/etc/open-online-forums/pilot.env` once. Preserve the PDS account DID and collection namespace across releases. The cloud key pair supplies the launch key. Existing SSH access is controlled by `~ubuntu/.ssh/authorized_keys`. [Host defaults](setup.sh)
+Enter the prepared inputs at the prompts. Setup creates `/etc/open-online-forums/.env` owned by UID and GID `1000` with mode `0400` inside a root-owned `0700` directory. Compose mounts it read-only at `/run/secrets/forum_config`. The cloud key pair supplies the launch key. Existing SSH access is controlled by `~ubuntu/.ssh/authorized_keys`. [Installer](setup.sh) · [Compose](compose.yaml)
 
-Before releasing an image that uses the AppView, run the installer from a committed checkout containing the updated Compose file. It creates `/var/lib/open-online-forums/appview` owned by UID and GID 1000 and mounts it writable into the otherwise read-only app container. The existing accepted image can use this Compose configuration during rollback. Preserve the directory across container recreation and releases.
+On reruns, setup preserves existing settings and refreshes the current image, which can briefly interrupt service. Check the existing site, PDS, and mail settings before activation. Preserve the PDS DID and collection namespace and the `/var/lib/open-online-forums/appview` and `/var/lib/open-online-forums/mail` directories across releases. Setup creates those directories owned by UID and GID 1000.
 
-Run setup with `--rotate` to replace the PDS app password. Setup reads it from a hidden SSH prompt and stores it in cleartext at `/etc/open-online-forums/pds-app-password`, owned by UID `1000` with mode `0400` inside the root-owned `0700` directory. Compose mounts it read-only for the app alone. Verify a PDS write before revoking the old password. [Installer](setup.sh) · [App password mount](compose.yaml)
+To rotate settings, edit the hosted file on the VM and refresh the app. Create replacement credentials before rotating them. Keep its ownership `1000:1000` and mode `0400`.
+
+```sh
+sudoedit /etc/open-online-forums/.env
+sudo /opt/open-online-forums/deploy.sh refresh
+```
+
+Refresh recreates the app using the same accepted image digest and can briefly interrupt service. Look for `outcome=refreshed`. If the deployment lock is held, wait for the other operation to finish and retry. Verify a PDS write or a real mail delivery and webhook response, as applicable, before revoking previous credentials. Health checks cover public reads and do not verify the mail provider. If refresh or verification fails, restore the previous values and refresh again. See the [email runbook](email.md) for provider checks and mail state operations.
 
 ## Host firewall
 
@@ -106,6 +113,8 @@ curl -fsS https://openonlineforums.org/api/forums
 ```
 
 On the VM, `sudo /opt/open-online-forums/deploy.sh refresh` recreates the current accepted release. `sudo /opt/open-online-forums/deploy.sh rollback` requires a previous accepted image and holds the replaced commit as rejected. Both use the current host configuration, app password, and PDS records.
+
+### Maintain the AppView
 
 The AppView is a versioned, rebuildable SQLite projection of the application PDS records. A complete snapshot stays available across restarts while the PDS is unreachable. Before the first complete snapshot, public data requests return 503 and the `/api/forums` activation probe waits for recovery until its deadline, then activation fails. Failed synchronization retries with backoff. Restart the app with `sudo /opt/open-online-forums/deploy.sh refresh` to request a fresh synchronization. A schema version change rebuilds the projection, and rollback to an older image must preserve the older version's usable data or rebuild it from the PDS. Keep the PDS available when rebuilding or rolling back to an image without a compatible saved snapshot.
 

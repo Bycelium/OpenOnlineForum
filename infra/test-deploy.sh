@@ -6,6 +6,9 @@ test_dir=$(mktemp -d)
 trap 'rm -rf -- "$test_dir"' EXIT
 mkdir -p -- "$test_dir/bin" "$test_dir/pilot/deploy files"
 cd -- "$test_dir/pilot"
+# The sentinel would be expanded or printed if passed to Compose as its env file.
+# shellcheck disable=SC2016
+printf '%s\n' 'SITE_HOST=pilot.example.org' 'LETTERMINT_TOKEN="${UNSET:?private diagnostic sentinel}"' > .env
 
 cat > "$test_dir/bin/double" <<'DOUBLE'
 #!/bin/bash
@@ -35,13 +38,12 @@ case $tool in
         ;;
       compose)
         [[ $2 == --project-name && $3 == open-online-forums && $4 == --project-directory && $5 == "$PWD/deploy files" &&
-          $6 == --env-file && $7 == "$PWD/pilot.env" && $8 == --file && $9 == "$PWD/deploy files/compose.yaml" ]]
+          $6 == --env-file && $7 == /dev/null && $8 == --file && $9 == "$PWD/deploy files/compose.yaml" ]]
+        [[ $FORUM_CONFIG_SOURCE == "$PWD/.env" && $SITE_HOST == "${EXPECTED_SITE_HOST:-pilot.example.org}" ]]
         [[ $APP_IMAGE =~ ^ghcr\.io/bycelium/openonlineforum@sha256:[a-f0-9]{64}$ ]]
         shift 9
         case "$*" in
-          'config --format json')
-            printf '{"services":{"app":{"environment":{"ORIGIN":"https://pilot.example.org"}}}}\n'
-            ;;
+          'config --quiet') ;;
           'up -d --no-build --pull missing'|'up -d --no-build --pull missing --force-recreate')
             printf '%s %s\n' "$*" "$APP_IMAGE" >> trace
             printf '%s\n' "${APP_IMAGE#*@}" > running
@@ -70,12 +72,13 @@ case $tool in
     [[ -s signature && $(<signature) == "$7 $8" ]]
     ;;
   curl)
-    [[ $* == '--disable --silent --fail --noproxy * --proto =https --resolve pilot.example.org:443:127.0.0.1 --connect-timeout 2 --max-time 5 https://pilot.example.org/api/'* ]]
+    host=${EXPECTED_SITE_HOST:-pilot.example.org}
+    [[ $* == "--disable --silent --fail --noproxy * --proto =https --resolve $host:443:127.0.0.1 --connect-timeout 2 --max-time 5 https://$host/api/"* ]]
     printf 'probe %s\n' "${!#}" >> trace
     [[ -s running ]] || exit 22
     case ${!#} in
-      https://pilot.example.org/api/healthz) printf '{"ok":true}\n' ;;
-      https://pilot.example.org/api/forums)
+      "https://$host/api/healthz") printf '{"ok":true}\n' ;;
+      "https://$host/api/forums")
         if [[ -s unhealthy && $(<running) == "$(<unhealthy)" ]]; then
           printf '{"message":"Storage unavailable"}\n'
         else
@@ -107,7 +110,7 @@ run_deploy() {
   shift
   PATH="$test_dir/bin:$PATH" bash -c '
     source "$1"
-    deploy "$PWD/deploy files" "$PWD/pilot.env" "$PWD/state" "${2:-watch}"
+    deploy "$PWD/deploy files" "$PWD/.env" "$PWD/state" "${2:-watch}"
   ' deploy-test "$script_dir/deploy.sh" "$@" > output 2>&1 || actual_status=$?
   if [[ $actual_status != "$expected_status" ]]; then
     printf 'Expected exit status %s, got %s.\n' "$expected_status" "$actual_status" >&2
@@ -201,6 +204,16 @@ assert_output "outcome=rejected commit=$fourth_commit digest=$fourth_digest"
 run_deploy 0 refresh
 assert_output "outcome=refreshed commit=$first_commit digest=$first_digest"
 [[ $(<trace) == *'up -d --no-build --pull missing --force-recreate '* && $(<trace) != *'poll'* ]]
+# shellcheck disable=SC2016
+printf '%s\n' "SITE_HOST='updated.example.org'" 'LETTERMINT_TOKEN="${UNSET:?private diagnostic sentinel}"' > .env
+EXPECTED_SITE_HOST=updated.example.org run_deploy 0 refresh
+assert_output "outcome=refreshed commit=$first_commit digest=$first_digest"
+[[ $(<trace) == *'probe https://updated.example.org/api/healthz'* ]]
+printf '%s\n' 'SITE_HOST=private diagnostic sentinel' > .env
+run_deploy 1 refresh
+assert_output outcome=invalid_compose_config
+[[ ! -s trace ]]
+printf '%s\n' 'SITE_HOST=pilot.example.org' > .env
 
 # A third healthy release removes only the formerly retained previous image.
 set_candidate "$second_commit" "$second_digest"
@@ -212,6 +225,9 @@ assert_output "outcome=deployed commit=$second_commit digest=$second_digest"
 (
   flock -n 9
   run_deploy 0
+  assert_output outcome=locked
+  [[ ! -s trace ]]
+  run_deploy 1 refresh
   assert_output outcome=locked
   [[ ! -s trace ]]
 ) 9>state/deploy.lock

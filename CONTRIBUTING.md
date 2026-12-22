@@ -49,20 +49,17 @@ The PDS commands install their own pinned dependencies with `pnpm setup:pds`. Th
 
 ### Check email updates locally
 
-The default demo captures email for the browser profile that starts the subscription. Use an example address.
+The demo captures email for the browser profile that starts the subscription. Use an example address. Startup guidance appears after the local URL in the terminal.
 
 1. While signed out, open **Urban Bird Ecology**, select **Subscribe by email**, and subscribe with `charlie@example.org`.
 2. In another browser profile or private window, sign in as Bob, open **Urban Bird Ecology**, and publish its first talk.
-3. Advance the demo clock to the next scheduled delivery from your terminal.
-
-   ```sh
-   curl --fail --silent --show-error --request POST \
-     --header 'Origin: http://127.0.0.1:5173' \
-     http://127.0.0.1:5173/api/demo/advance-day
-   ```
-
-4. In Charlie’s browser profile, open `http://127.0.0.1:5173/api/demo/inbox`. The digest’s `text` and `html` fields contain the talk and unsubscribe links. Open the talk, then visit the footer link and select **Unsubscribe**.
+3. Enter `next-day` in the Vite terminal to advance to the next scheduled delivery.
+4. In Charlie’s browser profile, open the local inbox link printed in the terminal. The digest’s `text` and `html` fields contain the talk and unsubscribe links. Open the talk, then visit the footer link and select **Unsubscribe**.
 5. Submit the same address in the forum’s signup form. Refresh the inbox and open the rejoin link from the newest message. Select **Confirm rejoin**.
+
+### Check Lettermint preview locally
+
+Follow the [email runbook](infra/email.md#local-preview) to configure a dedicated local token and test delivery. Run `pnpm run setup`, then start `pnpm dev` and open [http://127.0.0.1:5173/](http://127.0.0.1:5173/). Keep credentials out of Git and CI.
 
 ## Build the hosted pilot
 
