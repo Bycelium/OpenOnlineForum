@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import { readHostedConfig } from '../../../../production/config.ts'
 import { createAtprotoPersistence } from '../../../../src/adapters/persistence/atproto/index.ts'
 import { AppViewUnavailable } from '../../../../src/ports/persistence.ts'
+import { hostedMailTestEnvironment } from '../../../support/hosted_mail.ts'
 import { startTestPds, type TestPds } from './fixtures/index.ts'
 
 const forumCollection = 'org.example.openonlineforums.forum'
@@ -108,7 +109,8 @@ test('hosted configuration writes and reopens public records in its own Lexicon 
   const pds = await startTestPds()
   context.after(pds.close)
   const { alice, bob } = pds.accounts
-  const config = await readHostedConfig({
+  const config = readHostedConfig({
+    ...hostedMailTestEnvironment(tmpdir()),
     ORIGIN: 'https://forums.example.org',
     PDS_URL: 'https://pds.example.org',
     PDS_DID: pds.repoDid,

@@ -1,7 +1,7 @@
-import { constants } from 'node:fs'
-import { open } from 'node:fs/promises'
 import { isIP } from 'node:net'
+import { isAbsolute } from 'node:path'
 import { isValidDid, isValidHandle, isValidNsid } from '@atproto/syntax'
+import { readHostedMailConfig } from '../src/adapters/email/lettermint/config.ts'
 
 function required(env: NodeJS.ProcessEnv, name: string): string {
   const value = env[name]
@@ -22,31 +22,7 @@ function isAtprotoAccountDid(value: string): boolean {
     (value.startsWith('did:web:') && isValidHandle(value.slice('did:web:'.length))))
 }
 
-async function readPassword(env: NodeJS.ProcessEnv): Promise<string> {
-  const direct = env.PDS_APP_PASSWORD
-  const filePath = env.PDS_APP_PASSWORD_FILE
-  if ((direct === undefined) === (filePath === undefined)) {
-    throw new Error('Set exactly one of PDS_APP_PASSWORD and PDS_APP_PASSWORD_FILE.')
-  }
-
-  let password = direct
-  if (filePath !== undefined) {
-    try {
-      await using file = await open(filePath, constants.O_RDONLY | constants.O_NONBLOCK)
-      const info = await file.stat()
-      if (!info.isFile() || info.size > 4096) throw new Error('Expected a password file.')
-      password = (await file.readFile('utf8')).replace(/\r?\n$/, '')
-    } catch {
-      throw new Error('Could not read PDS_APP_PASSWORD_FILE.')
-    }
-  }
-  if (!password || password !== password.trim() || /[\x00-\x1f\x7f]/.test(password)) {
-    throw new Error('PDS_APP_PASSWORD must be a nonempty single-line secret.')
-  }
-  return password
-}
-
-export async function readHostedConfig(env: NodeJS.ProcessEnv) {
+export function readHostedConfig(env: NodeJS.ProcessEnv) {
   const publicUrl = httpsOrigin(required(env, 'ORIGIN'), 'ORIGIN')
   if (publicUrl.port || !isValidHandle(publicUrl.hostname)) {
     throw new Error('ORIGIN must use a public hostname and the default HTTPS port.')
@@ -72,8 +48,16 @@ export async function readHostedConfig(env: NodeJS.ProcessEnv) {
     throw new Error('LEXICON_NAMESPACE must be a lowercase reverse-DNS namespace for the deployment.')
   }
 
-  const password = await readPassword(env)
+  const password = required(env, 'PDS_APP_PASSWORD')
+  if (/[\x00-\x1f\x7f]/.test(password)) {
+    throw new Error('PDS_APP_PASSWORD must be a nonempty single-line secret.')
+  }
   const appViewPath = env.APPVIEW_PATH ?? './appview.sqlite'
   if (!appViewPath.trim() || appViewPath.includes('\0')) throw new Error('APPVIEW_PATH must be a nonempty path.')
-  return { origin: publicUrl.origin, host, port, appViewPath, pds: { service, repoDid, password, lexiconNamespace } }
+  const databaseFile = required(env, 'MAIL_DATABASE_FILE')
+  if (!isAbsolute(databaseFile) || databaseFile.includes('\0')) {
+    throw new Error('MAIL_DATABASE_FILE must be an absolute file path.')
+  }
+  const mail = { ...readHostedMailConfig(env), databaseFile }
+  return { origin: publicUrl.origin, host, port, appViewPath, pds: { service, repoDid, password, lexiconNamespace }, mail }
 }

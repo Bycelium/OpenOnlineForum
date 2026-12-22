@@ -26,6 +26,10 @@ export async function readFormBody(request: IncomingMessage, expectedMediaType: 
     request.resume()
     throw new RequestError(415, invalidTypeMessage)
   }
+  return (await readRequestBody(request)).toString('utf8')
+}
+
+export async function readRequestBody(request: IncomingMessage) {
   const chunks: Buffer[] = []
   let bytes = 0
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {
@@ -36,7 +40,7 @@ export async function readFormBody(request: IncomingMessage, expectedMediaType: 
     }
     chunks.push(chunk)
   }
-  return Buffer.concat(chunks).toString('utf8')
+  return Buffer.concat(chunks)
 }
 
 export async function readJsonObject(request: IncomingMessage): Promise<Record<string, unknown>> {

@@ -30,7 +30,7 @@ export interface ForumApiOptions {
   persistence: Persistence
   now?: () => Date
   sessionNow?: () => number
-  mail?: ForumEmailRoutesOptions
+  mail: ForumEmailRoutesOptions
   ready?: Promise<void>
   extraRoute?: (route: ExtraRoute) => Promise<boolean>
 }
@@ -63,7 +63,7 @@ export function createForumApi({
   }
   const forRequest = browserAuthentication(atproto, secure, sessionNow)
   const readyToServe = ready?.then(() => true, () => false)
-  const emailRoute = mail && createForumEmailRoutes(mail, forums, now)
+  const emailRoute = createForumEmailRoutes(mail, forums, now)
 
   async function respond(
     request: IncomingMessage, response: ServerResponse, path: string, query: string,
@@ -71,7 +71,7 @@ export function createForumApi({
   ) {
     if (readyToServe && !await readyToServe) throw new Error('Forum storage setup failed.')
     const params = new URLSearchParams(query)
-    if (await emailRoute?.(request, response, path, params)) return
+    if (await emailRoute(request, response, path, params)) return
     const authentication = forRequest(request, response)
     const sessionForumId = parseSessionsApiPath(path)
 
@@ -160,7 +160,7 @@ export function createForumApi({
     const sessionRoute = parseSessionApiPath(path)
     const method = request.method
     const sessionEdit = sessionRoute !== null && method === 'PATCH'
-    const oneClick = emailRoute !== undefined && pathname === forumOneClickApiPath
+    const oneClick = pathname === forumOneClickApiPath
     const requiresOrigin = (method === 'POST' && !oneClick) || sessionEdit
     if (request.headers.host !== site.host || (requiresOrigin && request.headers.origin !== site.origin)) {
       request.resume()

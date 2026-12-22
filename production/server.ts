@@ -3,14 +3,22 @@ import { lstat, open, readdir } from 'node:fs/promises'
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http'
 import { extname, join } from 'node:path'
 import { createForumApi, type ForumApiOptions } from '../server/forum_api.ts'
+import type { ForumEmailRoutesOptions } from '../server/forum_email_api.ts'
+import { readRequestBody, RequestError } from '../server/http.ts'
 import { atprotoClientMetadataPath, hostedAtprotoClientMetadata } from '../src/adapters/authentication/atproto/index.ts'
-import { safeSignInReturnPath, signInPath } from '../src/app/paths.ts'
+import { forumRejoinPath, forumUnsubscribePath } from '../src/app/forum_email_paths.ts'
+import { emailPrivacyPath, safeSignInReturnPath, signInPath } from '../src/app/paths.ts'
+import { createEmailSignupLimit } from './email_signup_limit.ts'
 
 const hostedHealthPath = '/api/healthz'
+const forumEmailEventsPath = '/api/email/forum/events'
+type EmailWebhook = (request: Request) => Promise<Response>
 
 type HostedHandlerOptions =
-  Pick<ForumApiOptions, 'origin' | 'atproto' | 'persistence'> &
-  { assetsDirectory: string }
+  Pick<ForumApiOptions, 'origin' | 'atproto' | 'persistence' | 'now'> & {
+    assetsDirectory: string
+    mail: { emails: ForumEmailRoutesOptions['emails']; webhook: EmailWebhook }
+  }
 
 const contentTypes: ReadonlyMap<string, string> = new Map([
   ['.css', 'text/css; charset=utf-8'],
@@ -105,11 +113,38 @@ function onlyReadMethods(request: IncomingMessage, response: ServerResponse): bo
   return false
 }
 
-export async function createHostedHandler({ assetsDirectory, ...api }: HostedHandlerOptions): Promise<RequestListener> {
+function receiveEmailEvent(request: IncomingMessage, response: ServerResponse, url: URL, webhook: EmailWebhook) {
+  if (request.method !== 'POST') {
+    request.resume()
+    response.setHeader('Allow', 'POST')
+    return send(request, response, 405, 'Method not allowed')
+  }
+
+  async function receive() {
+    const body = await readRequestBody(request)
+    const headers = new Headers()
+    for (const name of ['x-lettermint-signature', 'x-lettermint-delivery']) {
+      const value = request.headers[name]
+      if (typeof value === 'string') headers.set(name, value)
+    }
+    const result = await webhook(new Request(url, { method: 'POST', headers, body }))
+    response.writeHead(result.status, { 'Cache-Control': 'no-store' })
+    response.end()
+  }
+
+  void receive().catch(error => {
+    if (response.destroyed) return
+    if (error instanceof RequestError) send(request, response, error.status, error.message)
+    else send(request, response, 500, 'The email event could not be processed.')
+  })
+}
+
+export async function createHostedHandler({ assetsDirectory, mail, ...api }: HostedHandlerOptions): Promise<RequestListener> {
   const metadata = JSON.stringify(hostedAtprotoClientMetadata(api.origin))
   const site = new URL(api.origin)
   const { index, assets } = await loadAssets(assetsDirectory)
-  const forumApi = createForumApi(api)
+  const forumApi = createForumApi({ ...api, mail: { emails: mail.emails, allowSignup: createEmailSignupLimit() } })
+  const webhookUrl = new URL(forumEmailEventsPath, api.origin)
 
   return (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff')
@@ -126,6 +161,7 @@ export async function createHostedHandler({ assetsDirectory, ...api }: HostedHan
     if (request.headers.host?.toLowerCase() !== site.host) {
       return send(request, response, 421, 'Unexpected request host')
     }
+    if (target.path === forumEmailEventsPath) return receiveEmailEvent(request, response, webhookUrl, mail.webhook)
     const notFound = () => send(request, response, 404, 'Not found')
     if (target.path === '/api' || target.path.startsWith('/api/')) return forumApi(request, response, notFound)
     if (!onlyReadMethods(request, response)) return
@@ -134,7 +170,10 @@ export async function createHostedHandler({ assetsDirectory, ...api }: HostedHan
     }
     const asset = assets.get(target.decoded)
     if (asset) return send(request, response, 200, asset.bytes, asset.type, asset.cache)
-    if (target.path === '/' || target.path === signInPath || safeSignInReturnPath(target.path) !== '/') {
+    if (target.path === forumUnsubscribePath || target.path === forumRejoinPath) {
+      return send(request, response, 200, index, 'text/html; charset=utf-8')
+    }
+    if (target.path === '/' || target.path === signInPath || target.path === emailPrivacyPath || safeSignInReturnPath(target.path) !== '/') {
       return send(request, response, 200, index, 'text/html; charset=utf-8', 'no-cache')
     }
     return notFound()
