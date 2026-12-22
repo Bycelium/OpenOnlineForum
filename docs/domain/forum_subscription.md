@@ -15,6 +15,7 @@ A rejoin request has a single-use confirmation link that expires after 24 hours.
 - The response to a valid signup request is the same for an address that is new, active, or previously unsubscribed. A repeated active signup keeps the original activation time. Signing in or entering an address grants no access to subscriptions or past messages.
 - A session qualifies only if the same subscription was active at publication and is still active when the [forum digest](forum_digest.md) is sent.
 - Opening or previewing the digest’s footer **Unsubscribe** link shows a confirmation page. Submitting the page stops the subscription. An email app can also stop it directly using the digest’s one-click unsubscribe action. Both actions work without sign-in and leave other subscriptions in place.
+- Include the sender’s postal address in digests and rejoin confirmations.
 - A hard bounce or complaint suppresses future mail to that address across forums. Suppression applies to rejoin confirmations and digests.
 
 ## Local demo

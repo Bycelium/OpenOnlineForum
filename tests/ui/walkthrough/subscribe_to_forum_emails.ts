@@ -25,13 +25,44 @@ export function signupStatus(forumName: string) {
   return `Email request received for ${forumName}. If you need to confirm, check your email.`
 }
 
-async function emailLink(page: Page, message: InboxMessage, path: string) {
-  const href = await page.evaluate(({ html, path }) => {
-    const email = new DOMParser().parseFromString(html, 'text/html')
-    return [...email.querySelectorAll('a')].find(link => new URL(link.href).pathname === path)?.href
-  }, { html: message.html, path })
-  expect(href).toBeDefined()
-  return href!
+async function previewEmail(browser: Browser, message: InboxMessage, origin: string, testInfo: TestInfo) {
+  const page = await browser.newPage({ viewport: { width: 680, height: 1000 } })
+  try {
+    await page.route('**/*', route => route.abort())
+    await page.setContent(message.html)
+    const content = page.locator('main')
+    const links = message.kind === 'digest'
+      ? [
+          { locator: content.getByRole('link', { name: `${bobTitle} @bob.example.org`, exact: true }), path: bobSessionPath },
+          { locator: content.getByRole('link', { name: 'Unsubscribe', exact: true }), path: '/email/forum/unsubscribe' },
+        ]
+      : [{ locator: content.getByRole('link', { name: 'Open confirmation page', exact: true }), path: '/email/forum/rejoin' }]
+    for (const width of [320, 680]) {
+      await page.setViewportSize({ width, height: 1000 })
+      await expect(content.getByRole('heading', { name: forumName, exact: true })).toBeVisible()
+      await expect(content.getByText('Open Online Forums', { exact: true })).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      for (const { locator } of links) await expect(locator).toBeVisible()
+      if (message.kind === 'digest') {
+        await expect(content.getByText('@bob.example.org', { exact: true })).toBeVisible()
+        await expect(content.getByText('1 new session', { exact: true })).toBeVisible()
+      } else {
+        await expect(content.getByText(/24 hours/)).toBeVisible()
+        await expect(content.getByText(/ignore this email/i)).toBeVisible()
+      }
+    }
+    await captureWalkthrough(page, message.kind === 'digest' ? 'forum_digest' : 'rejoin_email', testInfo)
+    return await Promise.all(links.map(async ({ locator, path }) => {
+      const href = await locator.getAttribute('href')
+      expect(href).toBeTruthy()
+      const url = new URL(href!, origin)
+      expect(url.origin).toBe(new URL(origin).origin)
+      expect(url.pathname).toBe(path)
+      return url.href
+    }))
+  } finally {
+    await page.close()
+  }
 }
 
 export async function openSubscription(page: Page) {
@@ -107,7 +138,8 @@ export async function subscribeToForumEmails(
   expect(message.html).toContain(bobTitle)
   expect(message.html).toContain('bob.example.org')
 
-  await charlie.goto(await emailLink(charlie, message, bobSessionPath))
+  const [sessionLink, unsubscribeLink] = await previewEmail(browser, message, emptyForumLink, testInfo)
+  await charlie.goto(sessionLink)
   await expect(charlie).toHaveURL(new URL(bobSessionPath, emptyForumLink).href)
   const session = charlie.getByRole('article', { name: bobTitle })
   await expect(session).toContainText(bobAbstract)
@@ -116,7 +148,7 @@ export async function subscribeToForumEmails(
   await expect(signInLink).toBeVisible()
   await captureWalkthrough(charlie, 'open_session_from_email', testInfo)
 
-  await charlie.goto(await emailLink(charlie, message, '/email/forum/unsubscribe'))
+  await charlie.goto(unsubscribeLink)
   await expect(charlie.getByRole('link', { name: 'Demo inbox' })).toHaveCount(0)
   await expect(charlie.getByRole('heading', { name: `Unsubscribe from ${forumName}` })).toBeVisible()
   await charlie.getByRole('button', { name: 'Unsubscribe', exact: true }).click()
@@ -134,7 +166,8 @@ export async function subscribeToForumEmails(
   await expect.poll(async () => (await deliveredMessages(charlie))[0]?.kind).toBe('rejoin')
   const [confirmation] = await deliveredMessages(charlie)
   expect(confirmation.kind).toBe('rejoin')
-  await charlie.goto(await emailLink(charlie, confirmation, '/email/forum/rejoin'))
+  const [rejoinLink] = await previewEmail(browser, confirmation, emptyForumLink, testInfo)
+  await charlie.goto(rejoinLink)
   await expect(charlie.getByRole('heading', { name: `Rejoin ${forumName}` })).toBeVisible()
   await charlie.getByRole('button', { name: 'Confirm rejoin', exact: true }).click()
   await expect(status).toHaveText(`You are subscribed to ${forumName}.`)

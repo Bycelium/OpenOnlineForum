@@ -27,7 +27,7 @@ async function givenEmailSubscriptions(beforeSend?: (message: ForumEmailMessage)
   const outcomes: ForumEmailOutcome[] = []
   const configuration = {
     store, ...persistence, origin, from: 'Open Online Forums <digest@example.org>',
-    replyTo: 'updates@example.org', postalAddress: '100 Example Avenue', now,
+    replyTo: 'updates@example.org', postalAddress: '100 Example Avenue, Building A & B', now,
     sender: {
       async send(message: ForumEmailMessage, context?: string): Promise<ForumEmailOutcome> {
         messages.push({ message, context })
@@ -90,6 +90,21 @@ test('scheduled digests catch up missed periods and keep each forum and recipien
   assert.match(firstDigest.message.text, /alice\.example\.org/)
   assert.ok(firstDigest.message.text.includes(origin + sessionPath(app.forum.slug, first.slug)))
   assert.match(firstDigest.message.html, /An &lt;important&gt; &amp; &quot;new&quot; idea/)
+  assert.match(firstDigest.message.html, /Open Online Forums/)
+  assert.match(firstDigest.message.html, /Research &amp; Credit/)
+  assert.match(firstDigest.message.html, /2 new sessions/i)
+  assert.ok(firstDigest.message.html.includes(`href="${origin + sessionPath(app.forum.slug, first.slug)}"`))
+  assert.match(firstDigest.message.html, /@alice\.example\.org/)
+  assert.match(firstDigest.message.html, /subscribed to updates/i)
+  assert.match(firstDigest.message.html, /updates@example\.org/)
+  assert.match(firstDigest.message.html, /100 Example Avenue, Building A &amp; B/)
+  const unsubscribeToken = tokenFrom('/email/forum/unsubscribe', firstDigest.message.text)
+  assert.ok(firstDigest.message.html.includes(`href="${origin}/email/forum/unsubscribe?token=${unsubscribeToken}"`))
+  assert.match(firstDigest.message.html, />\s*Unsubscribe\s*<\/a>/i)
+  const singleDigest = app.messages.find(({ message }) => message.to === charlie && message.subject.includes(app.secondForum.name))
+  assert.ok(singleDigest)
+  assert.match(singleDigest.message.html, /1 new session\b/i)
+  assert.doesNotMatch(singleDigest.message.html, /1 new sessions/i)
   assert.match(firstDigest.message.text, /A second idea/)
   assert.doesNotMatch(firstDigest.message.text, /Before signup|Survey a coast|dana@example\.org/)
   assert.match(firstDigest.message.oneClickUnsubscribeUrl ?? '', /^https:\/\/forum\.example\.org\/api\/email\/forum\/one-click\?token=/)
@@ -122,9 +137,17 @@ test('an opt-out requires one mailbox confirmation before a new subscription can
   assert.deepEqual(await app.subscribe(), initialSignup)
   await app.emails.run()
   assert.equal(app.messages.length, 2)
-  assert.equal(app.messages[1].message.kind, 'rejoin')
-  assert.equal(app.messages[1].context, 'charlie-browser')
-  const rejoinToken = tokenFrom('/email/forum/rejoin', app.messages[1].message.text)
+  const { message: rejoin, context } = app.messages[1]
+  assert.equal(rejoin.kind, 'rejoin')
+  assert.equal(context, 'charlie-browser')
+  assert.equal(rejoin.text.split('\n\n').at(-1), app.configuration.postalAddress)
+  const rejoinToken = tokenFrom('/email/forum/rejoin', rejoin.text)
+  assert.match(rejoin.html, /Open Online Forums/)
+  assert.match(rejoin.html, /Research &amp; Credit/)
+  assert.match(rejoin.html, /24 hours/i)
+  assert.match(rejoin.html, /100 Example Avenue, Building A &amp; B/)
+  assert.equal((rejoin.html.match(/<a\b/gi) ?? []).length, 1)
+  assert.ok(rejoin.html.includes(`href="${origin}/email/forum/rejoin?token=${rejoinToken}"`))
   assert.deepEqual(app.emails.readRejoinInfo(rejoinToken), { forumName: app.forum.name })
   assert.deepEqual(app.emails.readRejoinInfo(rejoinToken), { forumName: app.forum.name })
 

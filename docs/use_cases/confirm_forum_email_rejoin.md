@@ -2,6 +2,12 @@
 
 A reader who previously unsubscribed wants to receive new digests from the same forum again. A confirmation message lets the mailbox owner approve the request.
 
+## Receive a rejoin confirmation
+
+- **Given** Charlie requests another subscription after unsubscribing
+- **When** the confirmation message is prepared
+- **Then** its HTML has an Open Online Forums masthead, the forum name as a heading, and one clear link to open the confirmation page. It explains the 24-hour limit and that Charlie can ignore an unrequested email. It includes the sender’s postal address and remains readable on mobile.
+
 ## Preview a rejoin confirmation
 
 - **Given** Charlie previously unsubscribed from **Rethink Scientific Incentives** and has requested another subscription for the same address
