@@ -77,7 +77,7 @@ async function givenForumOpenForSubscriptions() {
     },
     thenOneSignupRequestIsRecorded(email: string, submittedAt: string) {
       const expected: ForumEmailSignup = {
-        forumId: forum.id, forumName: forum.name, email, submittedAt, wordingVersion: 'forum-digests-v1',
+        forumId: forum.id, forumName: forum.name, email, submittedAt, wordingVersion: 'forum-digests-v2',
       }
       assert.deepEqual(signups, [expected])
     },

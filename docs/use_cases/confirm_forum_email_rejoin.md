@@ -24,7 +24,7 @@ A reader who previously unsubscribed wants to receive new digests from the same 
 
 - **Given** Charlie has a rejoin confirmation link that expired or was already used
 - **When** he opens the link or submits its confirmation
-- **Then** the service reports that the link is unavailable and creates no new subscription. Charlie can use **Subscribe by email** to request a new link if delivery is still stopped.
+- **Then** the service reports that the link is unavailable and creates no new subscription. Charlie can use **Notify me by email** to request a new link if delivery is still stopped.
 
 ## Related documents
 

@@ -47,9 +47,9 @@
 .forum-subscription p:first-child { color: var(--text-muted); }
 .forum-subscription p strong { color: var(--oxford-dark); }
 
+.forum-subscription-form > p:first-child { text-wrap: balance; }
 .forum-subscription-form .form-field { gap: .375rem; }
 .forum-subscription-form input[aria-invalid='true'] { border-color: var(--text-error); }
-.forum-subscription-form .form-hint { margin-block-start: -.375rem; font-size: .8125rem; }
 .forum-subscription-form .button[aria-disabled='true'] { opacity: .72; cursor: progress; }
 
 .forum-subscription-footer {
@@ -78,6 +78,5 @@
   .forum-subscription { padding: .75rem; }
   .forum-subscription-heading { margin-block-end: .375rem; }
   .forum-subscription-form { gap: .5rem; }
-  .forum-subscription-form .form-hint { margin-block-start: -.125rem; }
   .forum-subscription-footer { gap: .25rem .5rem; padding-block-start: .5rem; }
 }

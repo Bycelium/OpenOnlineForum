@@ -12,7 +12,7 @@ Charlie has no ATproto account. Alice shares the public link to her empty **Reth
 | [4](#the-forum-sends-a-digest) | Open Online Forums | Prepares Charlie’s scheduled digest, which links to Bob’s session and includes an unsubscribe action. | [Send a forum digest](../../use_cases/send_forum_digest.md) | [Forum digest](../../domain/forum_digest.md), [Forum](../../domain/forum.md), [Forum subscription](../../domain/forum_subscription.md), [Session](../../domain/session.md), [Slug](../../domain/slug.md) |
 | [5](#charlie-reads-bobs-session) | Charlie | Opens the digest link and reads Bob’s 5-minute talk in French while signed out. | [Read a session](../../use_cases/read_session.md) | [Talk](../../domain/talk.md), [Session](../../domain/session.md), [Estimated duration](../../domain/estimated_duration.md), [Presentation language](../../domain/presentation_language.md), [Forum](../../domain/forum.md), [Account](../../domain/account.md), [Slug](../../domain/slug.md) |
 | [6](#charlie-unsubscribes) | Charlie | Opens the unsubscribe link and confirms that emails from **Rethink Scientific Incentives** should stop. | [Unsubscribe from session emails](../../use_cases/unsubscribe_from_session_emails.md) | [Forum](../../domain/forum.md), [Forum subscription](../../domain/forum_subscription.md) |
-| [7](#charlie-rejoins-the-forum-emails) | Charlie | Uses **Subscribe by email** again to request a rejoin link. | [Subscribe to forum emails](../../use_cases/subscribe_to_forum_emails.md) | [Forum](../../domain/forum.md), [Forum subscription](../../domain/forum_subscription.md) |
+| [7](#charlie-rejoins-the-forum-emails) | Charlie | Uses **Notify me by email** again to request a rejoin link. | [Subscribe to forum emails](../../use_cases/subscribe_to_forum_emails.md) | [Forum](../../domain/forum.md), [Forum subscription](../../domain/forum_subscription.md) |
 | [8](#charlie-rejoins-the-forum-emails) | Charlie | Opens the link from his mailbox and confirms that he wants to receive digests again. | [Confirm a forum email rejoin](../../use_cases/confirm_forum_email_rejoin.md) | [Forum](../../domain/forum.md), [Forum subscription](../../domain/forum_subscription.md) |
 
 ## Walkthrough
@@ -23,9 +23,9 @@ Charlie opens Alice’s link while signed out. **Sessions** shows a single **Add
 
 ### Charlie subscribes
 
-Charlie selects **Subscribe by email** in the forum banner. He enters `charlie@example.org` in **Email address** and selects **Subscribe**. The form acknowledges his request and his first subscription starts immediately. The local demo uses example addresses and captures messages in place of real delivery.
+Charlie selects **Notify me by email** in the forum banner. He enters `charlie@example.org` in **Email address** and selects **Subscribe**. The form acknowledges his request and his first subscription starts immediately. The local demo uses example addresses and captures messages in place of real delivery.
 
-![The Forum updates popover shows the daily digest description, Email address, Subscribe, and Privacy information.](images/subscribe_by_email.png)
+![The Forum updates popover says new session emails arrive at most once a day and shows Email address, Subscribe, and Privacy information.](images/subscribe_by_email.png)
 
 ![The Forum updates popover acknowledges Charlie’s email request for Rethink Scientific Incentives.](images/subscription_saved.png)
 
@@ -53,7 +53,7 @@ Charlie opens the footer’s unsubscribe link and selects **Unsubscribe**. The p
 
 ### Charlie rejoins the forum emails
 
-Charlie returns to the forum, opens **Subscribe by email**, and submits the same address. The form acknowledges the request. Charlie opens the confirmation from his mailbox and selects **Confirm rejoin**. The page confirms his new subscription, which covers sessions published after confirmation.
+Charlie returns to the forum, opens **Notify me by email**, and submits the same address. The form acknowledges the request. Charlie opens the confirmation from his mailbox and selects **Confirm rejoin**. The page confirms his new subscription, which covers sessions published after confirmation.
 
 ![The rejoin email names Rethink Scientific Incentives and offers a confirmation link.](images/rejoin_email.png)
 

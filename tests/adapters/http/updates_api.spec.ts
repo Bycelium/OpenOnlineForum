@@ -185,7 +185,7 @@ test('unknown token requests are unavailable and an expired rejoin link cannot s
   expect((await request.post(`/api${rejoinPath}`)).status()).toBe(404)
 })
 
-test('the configured demo identifies the Lettermint preview and runs the digest at the next cutoff', async ({ playwright }, testInfo) => {
+test('the configured demo sends the Lettermint test address its digest at the next cutoff', async ({ playwright }, testInfo) => {
   const deliveries: { to: string; kind: string }[] = []
   const config = demoViteConfig('walkthrough', { mail: {
     from: 'Open Online Forums <updates@example.org>',
@@ -203,7 +203,6 @@ test('the configured demo identifies the Lettermint preview and runs the digest 
     await server.listen()
     const request = await demoApiRequest(playwright.request, server.resolvedUrls?.local[0])
     try {
-      expect(await (await request.get('/')).text()).toContain('name="demo-email-delivery" content="ok@lettermint.dev"')
       await signIn(request, 'bob')
       const forum = await createForum(request, 'Local delivery override')
       const subscribe = `/api/forums/${forum.id}/subscribe`

@@ -67,13 +67,34 @@ async function previewEmail(browser: Browser, message: InboxMessage, origin: str
 
 export async function openSubscription(page: Page) {
   await subscriptionTrigger(page).click()
-  const form = page.getByRole('form', { name: 'Subscribe by email' })
+  const form = page.getByRole('form', { name: 'Forum updates' })
   await expect(form.getByRole('textbox', { name: 'Email address' })).toBeVisible()
   return form
 }
 
 export function subscriptionTrigger(page: Page) {
-  return page.getByRole('button', { name: 'Subscribe by email', exact: true })
+  return page.getByRole('button', { name: 'Notify me by email', exact: true })
+}
+
+export async function expectSignupCopy(form: Locator, name: string) {
+  const details = `We’ll email you when ${name} has new sessions, at most once a day.`
+  await expect(form.getByText(details, { exact: true })).toBeVisible()
+  await expect(form.locator('strong').filter({ hasText: name })).toBeVisible()
+  const email = form.getByRole('textbox', { name: 'Email address' })
+  await expect(email).toHaveAccessibleDescription(details)
+  await expect(email).not.toHaveAttribute('placeholder')
+  await expect(form.getByText(/Get a daily email|example email address|Lettermint preview/)).toHaveCount(0)
+}
+
+export async function expectEmailPrivacy(page: Page) {
+  await expect(page.getByRole('heading', { name: 'Privacy information' })).toBeVisible()
+  const notice = page.getByRole('region', { name: 'Forum emails' })
+  await expect(notice).toContainText(/On openonlineforums\.org,.*at most one update per forum per day, when there are new sessions/)
+  await expect(notice).toContainText(/Lettermint processes your email address/)
+  await expect(notice).toContainText(/address stays private/)
+  await expect(notice).toContainText(/Unsubscribe link.*confirmation link/)
+  await expect(notice).toContainText(/subscription and opt-out history.*hard bounce.*spam complaint/)
+  await expect(notice.getByText(/example email address|Lettermint preview|demo inbox/)).toHaveCount(0)
 }
 
 export function subscriptionPanel(page: Page) {
@@ -110,8 +131,7 @@ export async function subscribeToForumEmails(
   const gap = panelBox.y - triggerBox.y - triggerBox.height
   expect(gap).toBeGreaterThanOrEqual(0)
   expect(gap).toBeLessThan(24)
-  await expect(signup).toContainText(`Get a daily email when there are new sessions in ${forumName}.`)
-  await expect(signup).toContainText('Use an example email address. This demo does not send email.')
+  await expectSignupCopy(signup, forumName)
   await expect(signup.getByText('Unsubscribe anytime.', { exact: true })).toBeVisible()
   await expect(signup.getByRole('link', { name: 'Privacy information' })).toBeVisible()
   const email = signup.getByRole('textbox', { name: 'Email address' })

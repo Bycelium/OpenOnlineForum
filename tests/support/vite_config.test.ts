@@ -62,6 +62,6 @@ test('demo mail instructions follow the Local URL and link to the forum on the l
   const guidance = output.slice(1).join('\n')
   assert.ok(guidance.includes(new URL('urban-bird-ecology', localUrl).href))
   assert.doesNotMatch(guidance, /\/api\/demo\/inbox/)
-  assert.match(guidance, /Subscribe by email[\s\S]*publish[\s\S]*next-day/)
+  assert.match(guidance, /Notify me by email[\s\S]*publish[\s\S]*next-day/)
   assert.equal(bindCLIShortcuts.mock.calls[0].arguments[0]?.customShortcuts?.[0].key, 'next-day')
 })

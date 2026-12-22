@@ -9,7 +9,6 @@ export async function subscribeToForumEmails(
   forumId: string,
   email: string,
   now: () => Date = () => new Date(),
-  options: { readonly wordingVersion?: string } = {},
 ): Promise<Result<null>> {
   const forum = await forums.loadForum(forumId)
   if (!forum) {
@@ -23,7 +22,7 @@ export async function subscribeToForumEmails(
     forumName: forum.name,
     email: address,
     submittedAt: now().toISOString(),
-    wordingVersion: options.wordingVersion ?? 'forum-digests-v1',
+    wordingVersion: 'forum-digests-v2',
   })
   return { ok: true, value: null }
 }

@@ -20,10 +20,7 @@ export const demoServerFileSystem = {
   ],
 }
 
-export function demoClientEntry({ lettermintPreview = false, accounts = offlineDemoAccounts }: {
-  lettermintPreview?: boolean
-  accounts?: ForumServices['accounts']
-} = {}): Plugin {
+export function demoClientEntry(accounts = offlineDemoAccounts): Plugin {
   return {
     name: 'forum-demo-client',
     config() {
@@ -35,10 +32,7 @@ export function demoClientEntry({ lettermintPreview = false, accounts = offlineD
     },
     transformIndexHtml: {
       order: 'pre',
-      handler: html => ({
-        html: html.replace('/production/client.tsx', '/demo/main.tsx'),
-        tags: lettermintPreview ? [{ tag: 'meta', attrs: { name: 'demo-email-delivery', content: lettermintTestRecipient } }] : [],
-      }),
+      handler: html => html.replace('/production/client.tsx', '/demo/main.tsx'),
     },
   }
 }
@@ -74,7 +68,7 @@ export function demoViteConfig(mode: string, { terminal = false, ...services }: 
 
   return {
     envDir: false,
-    plugins: [demoClientEntry({ lettermintPreview: Boolean(services.mail), accounts: services.accounts }), {
+    plugins: [demoClientEntry(services.accounts), {
       name: 'forum-demo',
       configureServer(server) {
         const setup = registerForumApi(server, server.config.server)
@@ -85,7 +79,7 @@ export function demoViteConfig(mode: string, { terminal = false, ...services }: 
             async action() {
               const result = await setup().advanceDeliveryDay().catch(() => undefined)
               if (result?.attempts === 0) {
-                console.log('No mail was due. Subscribe, publish a new session in the same forum, then enter next-day.')
+                console.log('No mail was due. Choose Notify me by email, subscribe, publish a new session in the same forum, then enter next-day.')
               } else if (result?.captures) {
                 const localUrl = server.resolvedUrls?.local[0]
                 if (localUrl) {
@@ -104,7 +98,7 @@ export function demoViteConfig(mode: string, { terminal = false, ...services }: 
               : 'an example address for local capture'
             console.log([
               '',
-              `1. Subscribe by email with ${signup}.`,
+              `1. Choose Notify me by email and subscribe with ${signup}.`,
               `   ${forumUrl}`,
               '2. In another browser profile, sign in as Bob and publish in the same forum.',
               '3. Enter next-day here to send the digest.',
