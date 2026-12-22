@@ -195,12 +195,14 @@ export function createForumEmailWorker(options: ForumEmailWorkerOptions) {
   }
 
   return {
-    async run({ prepareDigests = true } = {}): Promise<void> {
+    async run({ prepareDigests = true, signal }: { prepareDigests?: boolean; signal?: AbortSignal } = {}): Promise<void> {
       if (running) return
       const quota = store.quotaDeferredUntil()
       if (quota && now().toISOString() < quota) return
       running = true
       try {
+        const checkShutdown = () => signal?.throwIfAborted()
+        checkShutdown()
         const sessionsByForum = new Map<string, readonly SessionSummary[] | null>()
         async function sessionsIn(forumId: string) {
           if (!sessionsByForum.has(forumId)) sessionsByForum.set(forumId, await sessionQueries.listSessions(forumId))
@@ -218,6 +220,7 @@ export function createForumEmailWorker(options: ForumEmailWorkerOptions) {
               const forum = forums.get(subscription.forumId)
               if (!forum) continue
               const sessions = await sessionsIn(forum.id)
+              checkShutdown()
               if (!sessions?.length) continue
               prepare(subscription, forum, sessions, now().toISOString())
             }
@@ -226,6 +229,7 @@ export function createForumEmailWorker(options: ForumEmailWorkerOptions) {
 
         for (const delivery of store.dueDeliveries(now().toISOString())) {
           const sessions = delivery.message.kind === 'digest' ? await sessionsIn(delivery.forumId) : null
+          checkShutdown()
           if (!await handOff(delivery, sessions)) return
         }
       } finally {

@@ -63,7 +63,9 @@ Follow the [email runbook](infra/email.md#local-preview) to configure a dedicate
 
 ## Build the hosted pilot
 
-Run `pnpm build` to type-check and build the hosted browser client into `dist/`. After configuring the hosted server, run `pnpm start` to serve it. The hosted pilot uses ATproto sign-in and persistent public records. `APPVIEW_PATH` selects the writable SQLite file and defaults to `./appview.sqlite`. See the [deployment guide](infra/README.md) for infrastructure setup and release operations.
+Run `pnpm build` to type-check and build the hosted browser client into `dist/`. After configuring the hosted server, run `pnpm start` to serve it. The hosted pilot uses ATproto sign-in and reads public forum and session records from its SQLite AppView. `APPVIEW_PATH` selects the writable AppView file and defaults to `./appview.sqlite`. See the [infrastructure setup](infra/README.md) and [release operations](infra/README.md#release-operations).
+
+The hosted pilot sends forum digests through Lettermint and stores private subscription and delivery records in a separate SQLite database. See the [production mail settings](infra/email.md#prepare-hosted-email).
 
 ## Make a change
 

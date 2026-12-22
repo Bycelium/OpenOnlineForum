@@ -5,7 +5,10 @@ import { join } from 'node:path'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { build } from 'vite'
 import { createHostedHandler } from '../../production/server.ts'
+import { createForumEmailStore } from '../../src/adapters/persistence/forum_emails/index.ts'
 import { createInMemoryPersistence } from '../../src/adapters/persistence/in_memory/index.ts'
+import type { ForumEmailMessage } from '../../src/ports/forum_email_delivery.ts'
+import { createForumEmails } from '../../src/use_cases/forum_emails/forum_emails.ts'
 
 const site = new URL('https://pilot.example.test')
 const callbackState = 'pilot-authorization-state'
@@ -72,13 +75,14 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
     .map(file => join(assetsDirectory, 'assets', file))
   const clientCode = (await Promise.all(assetPaths.map(path => readFile(path, 'utf8')))).join('\n')
 
-  for (const demoText of ['Demo accounts', 'alice.example.org', 'bob.example.org', '/demo/unsubscribe', 'Subscribe by email']) {
+  for (const demoText of ['Demo accounts', 'alice.example.org', 'bob.example.org', '/demo/unsubscribe', 'Use an example email address', 'for a Lettermint preview.']) {
     expect(clientCode.includes(demoText), demoText).toBe(false)
   }
 
   const alice = { did: 'did:web:alice.pilot.example.test', handle: 'alice.pilot.example.test' }
   const bob = { did: 'did:web:bob.pilot.example.test', handle: 'bob.pilot.example.test' }
   const server = createServer()
+  const store = createForumEmailStore()
   const listening = once(server, 'listening')
   server.listen(0, '127.0.0.1')
   await listening
@@ -89,10 +93,23 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
     const backend = `http://127.0.0.1:${address.port}`
     const createForumUrl = new URL('/create-forum', site).href
     const persistence = createInMemoryPersistence()
+    const delivered: ForumEmailMessage[] = []
+    let time = Date.parse('2026-12-20T09:00:00Z')
+    const now = () => new Date(time++)
+    const emails = createForumEmails({
+      ...persistence, store, origin: site.origin, now,
+      from: 'Open Online Forums <updates@example.org>', replyTo: 'updates@example.org', postalAddress: '100 Test Avenue',
+      sender: { async send(message) {
+        delivered.push(message)
+        return { status: 'accepted', providerMessageId: message.key }
+      } },
+    })
     server.on('request', await createHostedHandler({
       origin: site.origin,
       assetsDirectory,
       persistence,
+      now,
+      mail: { emails, webhook: async () => new Response(null, { status: 401 }) },
       atproto: {
         async begin(handle) {
           const account = [alice, bob].find(account => account.handle === handle)
@@ -142,7 +159,13 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
       await expect(talk).toContainText('Give replication teams credit for their work.')
       await expect(talk).toContainText(`@${alice.handle}`)
       await expect(reader.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
-      await expect(reader.getByRole('button', { name: 'Subscribe by email' })).toHaveCount(0)
+      await reader.getByRole('button', { name: 'Subscribe by email' }).click()
+      const signup = reader.getByRole('form', { name: 'Subscribe by email' })
+      await expect(signup).toContainText('Get a daily email when there are new sessions in Research Credit.')
+      await signup.getByRole('textbox', { name: 'Email address' }).fill('reader@example.org')
+      await signup.getByRole('button', { name: 'Subscribe', exact: true }).click()
+      await expect(reader.getByRole('status')).toHaveText('Email request received for Research Credit. If you need to confirm, check your email.')
+      await reader.getByRole('button', { name: 'Close forum updates' }).click()
 
       await reader.getByRole('link', { name: 'Add a session' }).click()
       await signIn(reader, bob.handle, 'manual')
@@ -155,6 +178,12 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
       await reader.getByRole('button', { name: 'Publish session' }).click()
       await expect(reader).toHaveURL(new URL('/research-credit/another-perspective-on-research-credit', site).href)
       await expect(reader.getByRole('article', { name: secondTitle })).toContainText(`@${bob.handle}`)
+      expect(delivered).toEqual([])
+      time = Date.parse('2026-12-20T16:00:00Z')
+      await emails.run()
+      expect(delivered).toHaveLength(1)
+      expect(delivered[0].html).toContain(secondTitle)
+      expect(delivered[0].html).not.toContain(title)
 
       await reader.goto(createForumUrl)
       await reader.getByLabel('Forum name').fill('Research Funding')
@@ -166,7 +195,30 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
       expect(await persistence.forumQueries.findForumByName('Research Funding')).toMatchObject({ createdBy: bob })
 
       const privacy = await reader.goto(new URL('/privacy/email/notifications', site).href)
-      expect(privacy?.status()).toBe(404)
+      expect(privacy?.status()).toBe(200)
+      await expect(reader.getByRole('heading', { name: 'Forum emails' })).toBeVisible()
+      await expect(reader.getByText(/Lettermint processes your email address/)).toBeVisible()
+      await expect(reader.getByText(/keep subscription and opt-out history/)).toBeVisible()
+
+      const unsubscribeLink = delivered[0].html.match(/https:[^"<]+\/email\/forum\/unsubscribe\?token=[^"<]+/)?.[0]
+      expect(unsubscribeLink).toBeDefined()
+      const opened = await reader.goto(unsubscribeLink!)
+      expect(opened?.headers()['referrer-policy']).toBe('no-referrer')
+      await reader.getByRole('button', { name: 'Unsubscribe', exact: true }).click()
+      await expect(reader.getByRole('status')).toHaveText('You are unsubscribed from Research Credit.')
+
+      await reader.goto(new URL('/research-credit', site).href)
+      await reader.getByRole('button', { name: 'Subscribe by email' }).click()
+      await signup.getByRole('textbox', { name: 'Email address' }).fill('reader@example.org')
+      await signup.getByRole('button', { name: 'Subscribe', exact: true }).click()
+      await expect(reader.getByRole('status')).toHaveText('Email request received for Research Credit. If you need to confirm, check your email.')
+      await emails.run()
+      const [confirmationMail] = delivered.filter(message => message.kind === 'rejoin')
+      const rejoinLink = confirmationMail?.html.match(/https:[^"<]+\/email\/forum\/rejoin\?token=[^"<]+/)?.[0]
+      expect(rejoinLink).toBeDefined()
+      await reader.goto(rejoinLink!)
+      await reader.getByRole('button', { name: 'Confirm rejoin' }).click()
+      await expect(reader.getByRole('status')).toHaveText('You are subscribed to Research Credit.')
     } finally {
       await reader.close()
     }
@@ -174,5 +226,6 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
     const closed = once(server, 'close')
     server.close()
     await closed
+    store.close()
   }
 })

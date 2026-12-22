@@ -52,3 +52,10 @@ export function parseLocalMailConfig(input: string) {
   if (!env.LETTERMINT_TOKEN?.trim()) return undefined
   return readMailConfig(env)
 }
+
+export function readHostedMailConfig(env: NodeJS.ProcessEnv) {
+  if (env.MAIL_TEST_RECIPIENT !== undefined) {
+    throw new Error('Remove MAIL_TEST_RECIPIENT from the hosted configuration.')
+  }
+  return { ...readMailConfig(env), webhookSecret: credential(env, 'LETTERMINT_WEBHOOK_SECRET') }
+}
