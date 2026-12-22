@@ -7,18 +7,21 @@ x-logging: &logging
 services:
   app:
     image: ${APP_IMAGE:?Set APP_IMAGE to a verified release digest}
+    command: [node, --env-file=/run/secrets/forum_config, production/main.ts]
     environment:
       ORIGIN: https://${SITE_HOST:?Set SITE_HOST to the public DNS name}
       HOST: 0.0.0.0
-      PDS_URL: ${PDS_URL:?Set PDS_URL to the HTTPS PDS origin}
-      PDS_DID: ${PDS_DID:?Set PDS_DID to the application account DID}
-      PDS_APP_PASSWORD_FILE: /run/secrets/pds_app_password
-      LEXICON_NAMESPACE: ${LEXICON_NAMESPACE:?Set LEXICON_NAMESPACE to the permanent collection prefix}
       APPVIEW_PATH: /var/lib/open-online-forums/appview/appview.sqlite
+      MAIL_DATABASE_FILE: /var/lib/open-online-forums/mail/forum-emails.sqlite
+    secrets:
+      - forum_config
     volumes:
       - /var/lib/open-online-forums/appview:/var/lib/open-online-forums/appview
-    secrets:
-      - pds_app_password
+      - type: bind
+        source: /var/lib/open-online-forums/mail
+        target: /var/lib/open-online-forums/mail
+        bind:
+          create_host_path: false
     init: true
     user: "1000:1000"
     read_only: true
@@ -49,8 +52,8 @@ services:
     restart: unless-stopped
 
 secrets:
-  pds_app_password:
-    file: ${PDS_APP_PASSWORD_SOURCE:?Set PDS_APP_PASSWORD_SOURCE to the application password file on the host}
+  forum_config:
+    file: ${FORUM_CONFIG_SOURCE:-/etc/open-online-forums/.env}
 
 volumes:
   caddy_config:

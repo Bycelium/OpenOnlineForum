@@ -10,8 +10,24 @@ cleanup() {
 }
 trap cleanup EXIT
 directory="$parent/appview"
-mkdir "$directory"
-chmod 0777 "$directory"
+mail_directory="$parent/mail"
+config="$parent/.env"
+mkdir "$directory" "$mail_directory"
+chmod 0777 "$directory" "$mail_directory"
+cat > "$config" <<'EOF'
+PDS_URL=https://pds.example.org
+PDS_DID=did:plc:ewvi7nxzyoun6zhxrhs64oiz
+PDS_APP_PASSWORD=smoke-password
+LEXICON_NAMESPACE=org.openonlineforums
+MAIL_FROM='Open Online Forums <updates@forums.example.org>'
+MAIL_REPLY_TO=updates@forums.example.org
+MAIL_POSTAL_ADDRESS='Smoke test address'
+LETTERMINT_TOKEN=smoke-token
+LETTERMINT_BROADCAST_ROUTE=smoke-digests
+LETTERMINT_TRANSACTIONAL_ROUTE=smoke-rejoins
+LETTERMINT_WEBHOOK_SECRET=smoke-secret
+EOF
+chmod 0444 "$config"
 
 docker run --rm --read-only --user 1000:1000 --mount "type=bind,src=$directory,dst=/appview" \
   --entrypoint node "$image" --input-type=module -e '
@@ -23,9 +39,10 @@ docker run --rm --read-only --user 1000:1000 --mount "type=bind,src=$directory,d
   '
 container=$(docker run -d --network none --read-only --user 1000:1000 \
   --mount "type=bind,src=$directory,dst=/appview" \
-  -e ORIGIN=https://forums.example.org -e HOST=127.0.0.1 -e PDS_URL=https://pds.example.org \
-  -e PDS_DID=did:plc:ewvi7nxzyoun6zhxrhs64oiz -e PDS_APP_PASSWORD=smoke-password \
-  -e LEXICON_NAMESPACE=org.openonlineforums -e APPVIEW_PATH=/appview/smoke.sqlite "$image")
+  --mount "type=bind,src=$mail_directory,dst=/mail" \
+  --mount "type=bind,src=$config,dst=/run/secrets/forum_config,readonly" \
+  -e ORIGIN=https://forums.example.org -e HOST=127.0.0.1 -e APPVIEW_PATH=/appview/smoke.sqlite \
+  -e MAIL_DATABASE_FILE=/mail/smoke.sqlite "$image" node --env-file=/run/secrets/forum_config production/main.ts)
 if ! docker exec "$container" node --input-type=module -e '
   import assert from "node:assert/strict";
   import { get } from "node:http";
