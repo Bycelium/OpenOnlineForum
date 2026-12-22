@@ -3,7 +3,6 @@ import { createForumApi as createSharedForumApi, type ForumApiOptions } from '..
 import { readCookie, readJsonObject, RequestError, sendJson } from '../server/http.ts'
 import { createForumEmailStore } from '../src/adapters/persistence/forum_emails/index.ts'
 import { createInMemoryPersistence } from '../src/adapters/persistence/in_memory/index.ts'
-import { normalizeDeliveryEmail } from '../src/domain/delivery_email.ts'
 import type { ForumEmailSender } from '../src/ports/forum_email_delivery.ts'
 import { createForumEmails } from '../src/use_cases/forum_emails/forum_emails.ts'
 import { demoAccounts, offlineDemoAccounts, type DemoAccounts } from './demo_accounts.ts'
@@ -15,18 +14,13 @@ const inboxCookieAttributes = 'Path=/api; HttpOnly; SameSite=Strict'
 const demoInboxApiPath = '/demo/inbox'
 const advanceDayPath = '/demo/advance-day'
 
-interface DemoDelivery {
-  sendPending(): Promise<void>
-  advanceDeliveryDay(): Promise<void>
-}
+export const lettermintTestRecipient = 'ok@lettermint.dev'
 
 interface DemoMailOptions {
-  recipient: string
   sender: ForumEmailSender
   from: string
   replyTo: string
   postalAddress: string
-  onReady(delivery: DemoDelivery): void
 }
 
 interface DemoForumApiOptions extends Pick<ForumApiOptions, 'now' | 'origin' | 'atproto'> {
@@ -45,9 +39,6 @@ export function createForumApi({
   seed = true,
   mail,
 }: DemoForumApiOptions) {
-  const recipient = mail && normalizeDeliveryEmail(mail.recipient)
-  if (mail && !recipient) throw new Error('Configure a valid demo test mailbox.')
-
   let advancedTime: number | undefined
   let lastTime = -Infinity
   const now = () => {
@@ -57,9 +48,20 @@ export function createForumApi({
 
   const capture = createDemoInbox()
   const store = createForumEmailStore()
+  let attempts = 0
+  let captures = 0
   const emails = createForumEmails({
     store, forumQueries: persistence.forumQueries, sessionQueries: persistence.sessionQueries, origin, now,
-    sender: mail?.sender ?? capture.sender,
+    sender: { async send(message, context) {
+      attempts++
+      if (!mail || message.to !== lettermintTestRecipient) {
+        captures++
+        return capture.sender.send(message, context)
+      }
+      const outcome = await mail.sender.send(message)
+      // Back off this provider delivery without deferring the shared browser inbox queue.
+      return outcome.status === 'quota' ? { status: 'temporary' } : outcome
+    } },
     from: mail?.from ?? 'Open Online Forums <updates@example.org>',
     replyTo: mail?.replyTo ?? 'updates@example.org',
     postalAddress: mail?.postalAddress ?? 'Open Online Forums Demo, 100 Example Avenue, Example City, EX 00000',
@@ -70,6 +72,8 @@ export function createForumApi({
   function send(advanceDay: boolean) {
     const run = delivery.then(async () => {
       await ready
+      const previousAttempts = attempts
+      const previousCaptures = captures
       if (advanceDay) {
         const current = now()
         const next = new Date(current)
@@ -79,15 +83,11 @@ export function createForumApi({
       } else {
         await afterResponse()
       }
-      await emails.run()
+      await emails.run({ prepareDigests: advanceDay || !mail })
+      return { attempts: attempts - previousAttempts, captures: captures - previousCaptures }
     })
-    delivery = run.catch(() => { console.error('The demo could not run forum email delivery.') })
+    delivery = run.then(() => {}, () => { console.error('The demo could not run forum email delivery.') })
     return run
-  }
-
-  const controls = {
-    sendPending: () => send(false),
-    advanceDeliveryDay: () => send(true),
   }
 
   const api = createSharedForumApi({
@@ -96,13 +96,12 @@ export function createForumApi({
       emails: {
         ...emails,
         async subscribe(signup) {
-          if (recipient && signup.email !== recipient) return
           await emails.subscribe(signup)
-          if (!mail) void controls.sendPending().catch(() => {})
+          void send(false).catch(() => {})
         },
       },
       wordingVersion: mail ? 'forum-digests-local-mail-v1' : 'forum-digests-demo-v1',
-      getSignupContext: mail ? undefined : (request, response) => {
+      getSignupContext: (request, response) => {
         const existing = readCookie(request, inboxCookie)
         if (existing && capture.hasBrowser(existing)) return existing
         const browserId = capture.addBrowser()
@@ -111,7 +110,7 @@ export function createForumApi({
       },
     },
     async extraRoute({ request, response, path, signIn }) {
-      if (request.method === 'GET' && path === demoInboxApiPath && !mail) {
+      if (request.method === 'GET' && path === demoInboxApiPath) {
         sendJson(response, 200, capture.inbox(readCookie(request, inboxCookie)))
         return true
       }
@@ -124,9 +123,9 @@ export function createForumApi({
         sendJson(response, 200, account)
         return true
       }
-      if (request.method === 'POST' && path === advanceDayPath && !mail) {
+      if (request.method === 'POST' && path === advanceDayPath) {
         request.resume()
-        await controls.advanceDeliveryDay()
+        await send(true)
         sendJson(response, 200, null)
         return true
       }
@@ -134,8 +133,8 @@ export function createForumApi({
     },
   })
 
-  mail?.onReady(controls)
   return Object.assign(api, {
+    advanceDeliveryDay: () => send(true),
     async close() {
       await delivery
       store.close()

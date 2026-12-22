@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
-import { test } from 'node:test'
+import { test, type TestContext } from 'node:test'
+import { createForumApi as createDemoForumApi } from '../../../demo/forum_api.ts'
 import { createForumApi } from '../../../server/forum_api.ts'
 import type { AtprotoAuthentication } from '../../../src/adapters/authentication/atproto/index.ts'
+import type { ForumEmailMessage } from '../../../src/ports/forum_email_delivery.ts'
+import { createForumEmailStore } from '../../../src/adapters/persistence/forum_emails/index.ts'
 import { createInMemoryPersistence } from '../../../src/adapters/persistence/in_memory/index.ts'
+import { createForumEmails } from '../../../src/use_cases/forum_emails/forum_emails.ts'
 
 const origin = 'https://forums.example.org'
 const aliceAccount = { did: 'did:web:alice.pilot.example.org', handle: 'alice.pilot.example.org' }
 
-function givenForumApi() {
+function givenForumApi(context: TestContext) {
   let now = Date.parse('2026-12-20T00:00:00Z')
   let starts = 0
   const atproto: AtprotoAuthentication = {
@@ -24,8 +28,15 @@ function givenForumApi() {
     },
   }
   const persistence = createInMemoryPersistence()
+  const store = createForumEmailStore()
+  context.after(() => store.close())
+  const emails = createForumEmails({
+    ...persistence, store, origin,
+    from: 'Open Online Forums <digest@example.org>', replyTo: 'digest@example.org', postalAddress: '100 Test Avenue',
+    sender: { async send() { throw new Error('Unexpected email handoff') } },
+  })
   const api = createForumApi({
-    origin, atproto, persistence, sessionNow: () => now,
+    origin, atproto, persistence, sessionNow: () => now, mail: { emails },
   })
   return { api, advance(hours: number) { now += hours * 60 * 60_000 } }
 }
@@ -87,8 +98,69 @@ function browser(api: ReturnType<typeof createForumApi>) {
   return { request, start }
 }
 
-test('hosted routes allow public reads and signed-in writes and disable demo endpoints', async () => {
-  const { api } = givenForumApi()
+test('the demo sends only its Lettermint test address and captures other addresses in the subscribing browser', { timeout: 10_000 }, async context => {
+  const deliveries: ForumEmailMessage[] = []
+  let sentRejoin!: () => void
+  const rejoin = new Promise<void>(resolve => { sentRejoin = resolve })
+  const api = createDemoForumApi({
+    origin, seed: false,
+    now: () => new Date('2026-12-20T09:00:00Z'),
+    atproto: { async begin() { assert.fail('The demo sign-in skips ATproto.') } },
+    mail: {
+      from: 'Open Online Forums <digest@example.org>', replyTo: 'digest@example.org', postalAddress: '100 Test Avenue',
+      sender: { async send(message) {
+        deliveries.push(message)
+        if (deliveries.length === 1) return { status: 'quota' }
+        if (message.kind === 'rejoin') sentRejoin()
+        return { status: 'accepted', providerMessageId: message.key }
+      } },
+    },
+  })
+  context.after(() => api.close())
+  const publisher = browser(api)
+  const simulation = browser(api)
+  const reader = browser(api)
+  const post = (body?: unknown) => ({ method: 'POST', body })
+  const inbox = '/api/demo/inbox'
+  const advanceDay = '/api/demo/advance-day'
+  assert.equal((await publisher.request('/api/sign-in', post({ account: 'bob' }))).status, 200)
+  const created = await publisher.request('/api/forums', post({ name: 'Local mail routing' }))
+  assert.equal(created.status, 201)
+  const { id } = created.body as { id: string }
+  const subscribe = `/api/forums/${id}/subscribe`
+  assert.equal((await simulation.request(subscribe, post({ email: 'OK@LETTERMint.DEV' }))).status, 200)
+  assert.equal((await reader.request(subscribe, post({ email: 'private@example.org' }))).status, 200)
+  assert.equal((await publisher.request(`/api/forums/${id}/sessions`, post({
+    title: 'The new session', abstract: 'Notes on the method.', estimatedDurationMinutes: 5, presentationLanguage: 'English', format: 'talk',
+  }))).status, 201)
+  assert.equal(deliveries.length, 0)
+
+  assert.equal((await publisher.request(advanceDay, post())).status, 200)
+  assert.deepEqual(deliveries.map(({ to, kind }) => ({ to, kind })), [{ to: 'ok@lettermint.dev', kind: 'digest' }])
+  assert.deepEqual((await simulation.request(inbox)).body, [])
+  assert.deepEqual((await publisher.request(inbox)).body, [])
+  const captured = (await reader.request(inbox)).body as { html: string }[]
+  assert.equal(captured.length, 1)
+  assert.match(captured[0].html, /The new session/)
+  assert.ok(!Object.hasOwn(captured[0], 'to'))
+
+  assert.equal((await publisher.request(advanceDay, post())).status, 200)
+  const unsubscribe = deliveries[1].html.match(/\/email\/forum\/unsubscribe\?token=[^"<]+/)?.[0]
+  assert.ok(unsubscribe)
+  assert.equal((await simulation.request(`/api${unsubscribe}`, post())).status, 200)
+  assert.equal((await simulation.request(subscribe, post({ email: 'ok@lettermint.dev' }))).status, 200)
+  await rejoin
+  assert.deepEqual(deliveries.map(({ to, kind }) => ({ to, kind })), [
+    { to: 'ok@lettermint.dev', kind: 'digest' },
+    { to: 'ok@lettermint.dev', kind: 'digest' },
+    { to: 'ok@lettermint.dev', kind: 'rejoin' },
+  ])
+  assert.deepEqual((await simulation.request(inbox)).body, [])
+  assert.deepEqual((await reader.request(inbox)).body, captured)
+})
+
+test('hosted routes allow public reads and email signup, require sign-in to publish, and disable demo endpoints', async context => {
+  const { api } = givenForumApi(context)
   const visitor = browser(api)
   const alice = browser(api)
   const create = { method: 'POST', body: { name: 'Methods Exchange' } }
@@ -120,7 +192,9 @@ test('hosted routes allow public reads and signed-in writes and disable demo end
   assert.deepEqual(forum.createdBy, aliceAccount)
   const sessionsPath = `/api/forums/${forum.id}/sessions`
   const subscriptionPath = `/api/forums/${forum.id}/subscribe`
-  assert.equal((await visitor.request(subscriptionPath, { method: 'POST', body: { email: 'test@example.org' } })).status, 404)
+  const signup = await visitor.request(subscriptionPath, { method: 'POST', body: { email: 'test@example.org' } })
+  assert.equal(signup.status, 200)
+  assert.equal(signup.body, null)
 
   assert.equal((await visitor.request(sessionsPath, publish)).status, 401)
   assert.deepEqual((await visitor.request('/api/forums')).body, [forum])
@@ -151,8 +225,8 @@ test('hosted routes allow public reads and signed-in writes and disable demo end
   assert.deepEqual(detail.body, { forum, session })
 })
 
-test('hosted OAuth callbacks expire and bind to their initiating browser', async () => {
-  const { api, advance } = givenForumApi()
+test('hosted OAuth callbacks expire and bind to their initiating browser', async context => {
+  const { api, advance } = givenForumApi(context)
   const initiatingBrowser = browser(api)
   const otherBrowser = browser(api)
   const callback = await initiatingBrowser.start(aliceAccount.handle, '//other.example.org/login')
@@ -169,8 +243,8 @@ test('hosted OAuth callbacks expire and bind to their initiating browser', async
   assert.deepEqual((await initiatingBrowser.request('/api/session')).body, null)
 })
 
-test('hosted actions require their configured origin and bounded request data', async () => {
-  const { api } = givenForumApi()
+test('hosted actions require their configured origin and bounded request data', async context => {
+  const { api } = givenForumApi(context)
   const signedIn = browser(api)
   await signedIn.request(await signedIn.start(aliceAccount.handle))
   const body = { name: 'Methods Exchange' }

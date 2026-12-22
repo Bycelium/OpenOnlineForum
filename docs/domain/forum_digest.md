@@ -4,7 +4,7 @@ A forum digest is a private scheduled email listing new sessions in one subscrib
 
 ## Lifecycle
 
-A digest is an entity identified by an internal ID. The service prepares it for an active subscription and a scheduled delivery period when that forum has eligible sessions. The daily schedule starts at 16:00 UTC. The local demo can run the same delivery logic on demand and captures the resulting message.
+A digest is an entity identified by an internal ID. The service prepares it for an active subscription and a scheduled delivery period when that forum has eligible sessions. The daily schedule starts at 16:00 UTC. The local demo can run the same delivery logic on demand. Its [delivery behavior](forum_subscription.md#local-demo) depends on the local mail settings and recipient.
 
 The application transactionally stores the prepared message and its delivery state in its private SQLite outbox. Each message freezes the recipient, rendered content, and provider idempotency key at preparation. The service records provider acceptance and the included sessions together. An eligible session can carry forward until included in an accepted digest.
 

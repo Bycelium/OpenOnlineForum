@@ -20,7 +20,7 @@ A rejoin request has a single-use confirmation link that expires after 24 hours.
 
 ## Local demo
 
-The demo stores private subscription records in memory and captures messages for tooling. Each subscribing browser profile can see its own captures. Restarting the demo clears the stored state. The default demo sends no real email.
+The demo stores private subscription records in memory and captures messages for each subscribing browser profile. Restarting clears this state. Local development can send messages for `ok@lettermint.dev` to Lettermint preview when its mail settings are complete. Other addresses remain captured. Preview, CI, and the local PDS demo capture all messages.
 
 ## Related actions and rules
 
