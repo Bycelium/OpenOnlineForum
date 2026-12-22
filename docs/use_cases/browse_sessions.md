@@ -32,6 +32,12 @@ A visitor wants to scan and read sessions in a forum.
 - **When** he selects the **Who gets credit for replication?** title or the surrounding row link
 - **Then** the [session details](read_session.md#read-the-expanded-session-row) open beneath the same row, which scrolls into view as needed. The forum and other summary stay on screen throughout. The address bar shows the opened session’s public link.
 
+## Find keyboard focus in the session list
+
+- **Given** Charlie is browsing the sessions with his keyboard
+- **When** he tabs to a session link and presses **Enter** to open it
+- **Then** the title underline marks focus before and after opening. Focus follows the selected session, and the other buttons show their own focus indicators when reached.
+
 ## Wait for a session list
 
 - **Given** Charlie opened a forum from the directory and its sessions have not arrived

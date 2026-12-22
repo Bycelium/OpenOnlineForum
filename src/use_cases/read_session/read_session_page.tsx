@@ -119,7 +119,7 @@ function SessionRow({
 
     const { top, bottom } = article.getBoundingClientRect()
     if (top < 0 || bottom > window.innerHeight) article.scrollIntoView({ block: 'start' })
-    article.focus({ preventScroll: true })
+    if (document.activeElement?.id !== id) article.focus({ preventScroll: true })
     openingScroll.current = window.scrollY
 
     function clearOpeningScroll() {
@@ -130,7 +130,7 @@ function SessionRow({
 
     window.addEventListener('scroll', clearOpeningScroll, { passive: true })
     return () => window.removeEventListener('scroll', clearOpeningScroll)
-  }, [open])
+  }, [id, open])
 
   useLayoutEffect(() => {
     const article = post.current

@@ -1,7 +1,8 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import './interest_action.css'
 
 const publicInterestNotice = 'Your interest is public on ATproto'
+const authorInterestNotice = 'You’re counted automatically as the author'
 
 function HandIcon({ filled = false }: { filled?: boolean }) {
   return (
@@ -19,6 +20,62 @@ function HandIcon({ filled = false }: { filled?: boolean }) {
   )
 }
 
+function AuthorInterestExplanation() {
+  const tooltipId = useId()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const explanation = useRef<HTMLSpanElement>(null)
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpen(false)
+    }
+
+    function dismissOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !explanation.current?.contains(event.target)) setOpen(false)
+    }
+
+    document.addEventListener('keydown', dismissOnEscape)
+    document.addEventListener('pointerdown', dismissOutside)
+    return () => {
+      document.removeEventListener('keydown', dismissOnEscape)
+      document.removeEventListener('pointerdown', dismissOutside)
+    }
+  }, [open])
+
+  return (
+    <span
+      className="author-interest-explanation"
+      ref={explanation}
+      onPointerEnter={event => {
+        if (event.pointerType !== 'touch') setOpen(true)
+      }}
+      onPointerLeave={event => {
+        if (event.pointerType !== 'touch' && !trigger.current?.matches(':focus-visible')) setOpen(false)
+      }}
+    >
+      <button
+        className="button session-icon-button"
+        type="button"
+        aria-label={authorInterestNotice}
+        aria-expanded={open}
+        aria-controls={tooltipId}
+        ref={trigger}
+        onFocus={event => {
+          if (event.currentTarget.matches(':focus-visible')) setOpen(true)
+        }}
+        onBlur={() => setOpen(false)}
+        onClick={() => setOpen(true)}
+      >
+        <HandIcon />
+      </button>
+      <span id={tooltipId} className="interest-tooltip" role="tooltip" hidden={!open}>{authorInterestNotice}</span>
+    </span>
+  )
+}
+
 export function InterestAction({ count, selected, pending, onToggle }: {
   count: number
   selected: boolean
@@ -28,7 +85,7 @@ export function InterestAction({ count, selected, pending, onToggle }: {
   const noticeId = useId()
   const label = selected ? "I'm not interested anymore" : "I'm interested"
   return (
-    <div className="interest-action">
+    <div className={onToggle ? 'interest-action' : 'interest-action author-interest'}>
       {onToggle ? (
         <span className="interest-trigger">
           <button
@@ -45,7 +102,7 @@ export function InterestAction({ count, selected, pending, onToggle }: {
           <span className="interest-tooltip" role="tooltip">{label}</span>
         </span>
       ) : (
-        <span className="interest-symbol"><HandIcon filled={selected} /></span>
+        <AuthorInterestExplanation />
       )}
       <span className="interest-count" role="img" aria-label={`${count} interested`}>{count}</span>
     </div>

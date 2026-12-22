@@ -5,7 +5,7 @@ A participant wants to remove a talk from their interests.
 ## Remove a saved interest
 
 - **Given** Bob is signed in and has marked interest in Alice's **What a sonar pass can miss**
-- **When** he selects the filled raised hand, labelled **I'm not interested anymore**
+- **When** he selects the filled raised hand, labelled **I'm not interested anymore**. The filled hand denotes a bookmark he can remove.
 - **Then** the bookmark is removed, the hand returns to its outline, and the public count falls from 2 to 1. Before removal, hovering or using keyboard focus shows **I'm not interested anymore** in a tooltip. The button uses the same accessible label in collapsed and expanded sessions. Selecting it on a collapsed session keeps the row closed.
 
 ## Remove a talk from My interests

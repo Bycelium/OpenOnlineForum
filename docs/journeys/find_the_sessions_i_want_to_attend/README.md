@@ -34,7 +34,7 @@ Bob chooses **Bob** under **Demo accounts**. He returns to the same talk. The ha
 
 ### Bob finds his interests
 
-Bob selects **My interests** to see the talks he has bookmarked and the ones he published in this forum.
+Bob selects **My interests** to see the talks he has bookmarked and the ones he published in this forum. His own talk has a muted outline hand. He can hover over it, focus it, or tap it to see **You’re counted automatically as the author**.
 
 ![My interests is active and the forum shows Alice's bookmarked talk with Bob's own talk.](images/my_interests.png)
 

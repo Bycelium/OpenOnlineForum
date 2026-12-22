@@ -6,11 +6,9 @@
   color: var(--oxford-blue);
 }
 
-.interest-symbol {
-  display: grid;
-  place-items: center;
-  inline-size: var(--session-icon-button-size);
-  block-size: var(--session-icon-button-size);
+.author-interest,
+.author-interest .button.session-icon-button {
+  color: var(--text-muted);
 }
 
 .interest-action svg {
@@ -48,6 +46,18 @@
 
 @media (hover: hover) {
   .interest-trigger:hover .interest-tooltip { visibility: visible; }
+}
+
+.author-interest-explanation .interest-tooltip:not([hidden]) {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.author-interest-explanation .interest-tooltip::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  block-size: .25rem;
 }
 
 .interest-notice {

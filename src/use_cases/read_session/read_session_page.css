@@ -142,6 +142,14 @@
 
 .session-post { scroll-margin-block-start: 1rem; }
 
+.session-post:focus,
+.session-summary:focus { outline: none; }
+
+.session-summary:focus-visible .session-summary-title {
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
 .session-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(9rem, 15%) minmax(3.5rem, max-content) var(--session-date-column);

@@ -11,6 +11,112 @@ test('Bob marks interest, finds his talks, and removes his bookmark', {
   tag: '@walkthrough',
 }, ({ page }, testInfo) => findTheSessionsIWantToAttend(page, testInfo))
 
+const authorInterestLabel = 'You’re counted automatically as the author'
+
+test('session keyboard focus underlines the title', async ({ page }) => {
+  await page.goto(oceanForumPath)
+  const collapsed = page.getByRole('link', { name: sonarTitle, exact: true })
+  const talk = page.getByRole('article', { name: sonarTitle, exact: true })
+  const collapse = talk.getByRole('link', { name: 'Collapse session', exact: true })
+
+  await collapsed.focus()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Shift+Tab')
+  await expect(collapsed).toBeFocused()
+  await expect(collapsed).toHaveCSS('outline-style', 'none')
+  await expect(collapsed.locator('.session-summary-title')).toHaveCSS('text-decoration-line', 'underline')
+
+  await collapsed.press('Enter')
+  await expect(page).toHaveURL(sonarTalkPath)
+  await expect(collapse).toBeFocused()
+  await expect(collapse).toHaveCSS('outline-style', 'none')
+  await expect(talk).toHaveCSS('outline-style', 'none')
+  const title = talk.getByRole('heading', { name: sonarTitle, exact: true })
+  await expect(title).toHaveCSS('text-decoration-line', 'underline')
+
+  await page.goto(sonarTalkPath)
+  await expect(talk).toHaveCSS('outline-style', 'none')
+  await expect(title).toHaveCSS('text-decoration-line', 'none')
+})
+
+test('Alice can tell her own talks apart from a removable bookmark', async ({ page }) => {
+  await page.goto(oceanForumPath)
+  await signIn(page, 'alice')
+  const latestAliceTitle = 'Comparing multibeam surveys when two ships map the same stretch of seafloor'
+  const sessions = page.getByRole('region', { name: 'Sessions', exact: true })
+  const rows = sessions.getByRole('listitem')
+  const bobLink = sessions.getByRole('link', { name: bobTitle, exact: true })
+  const bobRow = bobLink.locator('xpath=ancestor::li[1]')
+  const writes: string[] = []
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/bookmark')) writes.push(request.url())
+  })
+
+  await expect(rows).toContainText([latestAliceTitle, bobTitle, sonarTitle, 'Add a session'])
+  const markBob = bobRow.getByRole('button', { name: markInterestLabel, exact: true })
+  const actionColor = await markBob.evaluate(button => getComputedStyle(button).color)
+  await markBob.click()
+  const removeBob = bobRow.getByRole('button', { name: removeInterestLabel, exact: true })
+  await expect(removeBob.locator('svg path').first()).not.toHaveCSS('fill', 'none')
+  await expect(bobRow.getByLabel('2 interested', { exact: true })).toBeVisible()
+  const myInterests = sessions.getByRole('link', { name: 'My interests', exact: true })
+  await myInterests.click()
+  await expect(rows).toContainText([latestAliceTitle, bobTitle, sonarTitle, 'Add a session'])
+  await expect(sessions.getByRole('button', { name: removeInterestLabel, exact: true })).toHaveCount(1)
+
+  for (const title of [latestAliceTitle, sonarTitle]) {
+    const link = sessions.getByRole('link', { name: title, exact: true })
+    const ownRow = link.locator('xpath=ancestor::li[1]')
+    const authorHand = ownRow.getByLabel(authorInterestLabel, { exact: true })
+    const tooltip = ownRow.getByRole('tooltip')
+    await expect(ownRow.getByLabel('1 interested', { exact: true })).toBeVisible()
+    await expect(ownRow.getByRole('button', { name: markInterestLabel, exact: true })).toHaveCount(0)
+    await expect(authorHand.locator('svg path').first()).toHaveCSS('fill', 'none')
+    await expect(authorHand.locator('svg')).not.toHaveCSS('color', actionColor)
+    await expect(tooltip).toBeHidden()
+    await authorHand.hover()
+    await expect(tooltip).toHaveText(authorInterestLabel)
+    await page.mouse.move(0, 0)
+    await link.focus()
+    await page.keyboard.press('Tab')
+    await expect(authorHand).toBeFocused()
+    await expect(tooltip).toHaveText(authorInterestLabel)
+    await authorHand.press('Escape')
+    await expect(tooltip).toBeHidden()
+    await authorHand.click()
+    await expect(tooltip).toHaveText(authorInterestLabel)
+    await authorHand.press('Escape')
+    await expect(tooltip).toBeHidden()
+    await expect(ownRow.getByLabel('1 interested', { exact: true })).toBeVisible()
+  }
+  expect(writes).toHaveLength(1)
+
+  await removeBob.click()
+  await expect(bobLink).toHaveCount(0)
+  await expect(rows).toContainText([latestAliceTitle, sonarTitle, 'Add a session'])
+  expect(writes).toHaveLength(2)
+  await myInterests.click()
+  await expect(bobRow.getByLabel('1 interested', { exact: true })).toBeVisible()
+})
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 740 } })
+
+  test('an author can tap the hand for an explanation and dismiss it', async ({ page }) => {
+    await page.goto(sonarTalkPath)
+    await signIn(page, 'alice')
+    const talk = page.getByRole('article', { name: sonarTitle, exact: true })
+    const tooltip = talk.getByRole('tooltip')
+    await expect(tooltip).toBeHidden()
+    await talk.getByLabel(authorInterestLabel, { exact: true }).tap()
+    await expect(tooltip).toHaveText(authorInterestLabel)
+    await expect(talk.getByLabel('1 interested', { exact: true })).toBeVisible()
+    await page.getByRole('heading', { name: 'Sessions', exact: true }).tap()
+    await expect(tooltip).toBeHidden()
+    await expect(page).toHaveURL(sonarTalkPath)
+  })
+})
+
 test('a direct filtered link and history respect the active account', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 })
   await page.goto(sonarTalkPath)
