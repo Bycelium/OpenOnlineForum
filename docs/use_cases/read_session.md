@@ -12,7 +12,7 @@ A reader wants to open an exact session from its public link.
 
 - **Given** a reader is browsing a forum with multiple talks
 - **When** they open one talk in the list
-- **Then** the title, **Talk** label, author’s handle, publication date, and hand count keep their positions within the row. The title uses the same typography in both states and becomes a heading when expanded. On narrow screens, longer titles can wrap in both states. The hand stays in the session row. **Share** and the author’s **Edit session** action appear with the expanded details beneath it.
+- **Then** the title, **Talk** label, author’s handle, publication date, and hand count keep their positions within the row. The title uses the same typography in both states and becomes a heading when expanded. The hand stays in the session row. **Share** and the author’s **Edit session** action appear with the expanded details beneath it. On narrow screens, longer titles can wrap in both states. At widths of 600 pixels or less, the 18-pixel hand and 14-pixel count sit together at the center of the metadata line. The hand keeps a touch target of at least 44 by 44 pixels. The first lines of the abstract flow beside the actions, and the remaining lines use the full width beneath them.
 
 ## See public interest
 

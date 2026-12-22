@@ -9,6 +9,7 @@ For current behavior, see the [journeys](journeys/README.md), [use cases](use_ca
 
 ## Later ideas
 
+- **Discover an author’s work.** Explore public author pages where readers can find more talks by the same person, even if their handle changes.
 - **Consider session withdrawal if authors ask for it.** Authors can already communicate a cancellation by [editing session details](journeys/clarify_what_a_shared_session_will_cover/README.md).
 - **Support newcomer signup.** Decide how people without an ATproto account can get started.
 - **Consider adding future event dates to forum digests.** List event date announcements before new sessions. Private scheduling notices for bookmarked sessions would require separate opt-in and address authorization, and would appear between event dates and new sessions.

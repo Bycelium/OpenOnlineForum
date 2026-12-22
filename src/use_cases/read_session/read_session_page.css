@@ -151,8 +151,10 @@
 }
 
 .session-row {
+  --session-summary-padding: .375rem;
+  --session-interest-column-min: 3.5rem;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(9rem, 15%) minmax(3.5rem, max-content) var(--session-date-column);
+  grid-template-columns: minmax(0, 1fr) auto minmax(9rem, 15%) minmax(var(--session-interest-column-min), max-content) var(--session-date-column);
   column-gap: .75rem;
 }
 
@@ -163,7 +165,7 @@
   align-items: center;
   gap: inherit;
   min-block-size: 3.25rem;
-  padding-block: .375rem;
+  padding-block: var(--session-summary-padding);
 }
 
 .session-row .session-summary-meta {
@@ -314,7 +316,7 @@
   .session-summary { grid-template-columns: minmax(0, 1fr); }
 
   .session-row {
-    grid-template-columns: auto minmax(0, 1fr) minmax(3.5rem, max-content) var(--session-date-column);
+    grid-template-columns: auto minmax(0, 1fr) minmax(var(--session-interest-column-min), max-content) var(--session-date-column);
     grid-template-rows: auto auto;
     gap: .25rem .5rem;
   }
@@ -340,12 +342,24 @@
 @media (max-width: 37.5rem) {
   .session-summary-title, .session-title { font-size: 1.125rem; }
 
-  .session-panel {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "actions" "body";
+  .session-row { --session-interest-column-min: var(--session-icon-button-size); }
+
+  .session-row-interest {
+    position: relative;
+    /* The summary link pads the bottom edge of its metadata subgrid. */
+    inset-block-end: calc(var(--session-summary-padding) / 2);
   }
 
-  .session-panel-body { padding-block-start: 0; }
+  .session-panel { display: flow-root; }
+
+  .session-actions {
+    float: inline-end;
+    margin-inline-start: .75rem;
+  }
+
+  .session-panel :is(.session-details, .session-details-skeleton, .session-load-error) {
+    clear: inline-end;
+  }
 }
 
 @media (max-width: 23rem) {

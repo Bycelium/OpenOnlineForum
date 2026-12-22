@@ -92,3 +92,34 @@
 }
 
 .interest-notice svg { flex: none; }
+
+@media (max-width: 37.5rem) {
+  .interest-action {
+    display: grid;
+    grid-template-columns: 1.75rem auto;
+    gap: 0;
+    min-inline-size: var(--session-icon-button-size);
+  }
+
+  .interest-action > :is(.interest-trigger, button) { grid-area: 1 / 1 / 2 / -1; }
+
+  .interest-trigger { display: flex; }
+
+  .interest-action .button.session-icon-button {
+    inline-size: 100%;
+    justify-content: start;
+    padding-inline-start: .4375rem;
+  }
+
+  .interest-action svg {
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+  }
+
+  .interest-count {
+    grid-area: 1 / 2;
+    padding-inline-end: .375rem;
+    font-size: .875rem;
+    pointer-events: none;
+  }
+}

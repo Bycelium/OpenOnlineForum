@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test'
+import { expect, type Locator } from '@playwright/test'
 import { signIn } from './forum_updates_fixtures.ts'
 import { test } from './isolated_demo.ts'
 import { preparePublishedTalk, signOutAlice } from './walkthrough/clarify_what_a_shared_session_will_cover.ts'
@@ -153,7 +153,42 @@ test('a direct filtered link and history respect the active account', async ({ p
   await expect(talk.getByLabel('1 interested', { exact: true })).toBeVisible()
   await expect(talk.getByRole('button', { name: markInterestLabel, exact: true })).toHaveCount(0)
   await expect(talk.getByRole('button', { name: removeInterestLabel, exact: true })).toHaveCount(0)
-  await expect(talk.getByRole('button', { name: 'Edit session' })).toBeVisible()
+  const edit = talk.getByRole('button', { name: 'Edit session', exact: true })
+  await expect(edit).toBeVisible()
+  const hand = talk.getByRole('button', { name: authorInterestLabel, exact: true })
+  const handIcon = hand.locator('svg')
+  const count = talk.getByLabel('1 interested', { exact: true })
+  await expect(handIcon).toHaveCSS('width', '18px')
+  await expect(handIcon).toHaveCSS('height', '18px')
+  await expect(count).toHaveCSS('font-size', '14px')
+  const bounds = (locator: Locator) => locator.evaluate(node => {
+    const { x, y, width, height } = node.getBoundingClientRect()
+    return { x, y, width, height }
+  })
+  const [handBox, handIconBox, countBox, formatBox] = await Promise.all([
+    bounds(hand), bounds(handIcon), bounds(count), bounds(talk.getByText('Talk', { exact: true })),
+  ])
+  const centerY = ({ y, height }: { y: number; height: number }) => y + height / 2
+  expect(handBox.width).toBeGreaterThanOrEqual(44)
+  expect(handBox.height).toBeGreaterThanOrEqual(44)
+  const iconToCountGap = countBox.x - (handIconBox.x + handIconBox.width)
+  expect(iconToCountGap).toBeGreaterThanOrEqual(0)
+  expect(iconToCountGap).toBeLessThanOrEqual(4)
+  expect(Math.abs(centerY(handIconBox) - centerY(countBox))).toBeLessThanOrEqual(1)
+  expect(Math.abs(centerY(handIconBox) - centerY(formatBox))).toBeLessThanOrEqual(1)
+
+  const share = talk.getByRole('button', { name: 'Share', exact: true })
+  const textLines = await talk.getByText(/^I’ll show how narrow gaps/).evaluate(abstract => {
+    const range = document.createRange()
+    range.selectNodeContents(abstract)
+    return Array.from(range.getClientRects(), ({ top, right }) => ({ top, right }))
+  })
+  const [editBox, shareBox] = await Promise.all([bounds(edit), bounds(share)])
+  expect(editBox.x + editBox.width).toBeLessThan(shareBox.x)
+  expect(textLines[0].top).toBeLessThan(editBox.y + editBox.height)
+  expect(textLines[0].right).toBeLessThan(editBox.x)
+  expect(textLines.some(line => line.top >= shareBox.y + shareBox.height && line.right > editBox.x)).toBe(true)
+
   const sessions = page.getByRole('region', { name: 'Sessions', exact: true })
   const heading = talk.getByRole('heading', { name: sonarTitle, exact: true })
   const collapsedTitle = sessions.getByRole('link', { name: bobTitle, exact: true }).getByText(bobTitle, { exact: true })
@@ -201,7 +236,6 @@ test('a direct filtered link and history respect the active account', async ({ p
   await expect(myInterests).toHaveAttribute('aria-current', 'true')
   await expect(talk).toBeVisible()
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-  const share = talk.getByRole('button', { name: 'Share', exact: true })
   const shareIcon = share.locator('svg')
   await expect(shareIcon).toBeVisible()
   await expect(shareIcon.locator('path').first()).not.toHaveCSS('fill', 'none')
