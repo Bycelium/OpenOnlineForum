@@ -83,9 +83,9 @@ jobs:
       - name: Exercise the ATproto persistence adapters
         if: matrix.suite == 'ATproto'
         run: pnpm test:integration:persistence
-      - name: Install Playwright Chromium
+      - name: Install Playwright Chromium headless shell
         if: matrix.suite != 'Application'
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --only-shell chromium
       - name: Run browser tests with in-memory persistence
         if: matrix.suite == 'HTTP and UI'
         run: pnpm test:ui:coverage
