@@ -2,11 +2,18 @@
 
 Charlie wants summaries of new sessions from a forum he subscribes to. Open Online Forums selects the sessions, prepares individual messages, and manages delivery and opt-outs. The daily schedule starts at 16:00 UTC. The local demo runs the same delivery on demand and captures messages for tooling.
 
-## Send one summary for a forum
+## Read a forum digest
 
 - **Given** Charlie subscribed to **Rethink Scientific Incentives** before Bob published **Rewarding shared research data** and Alice published **Who gets credit for replication?**
 - **When** Open Online Forums runs the scheduled delivery at 16:00 UTC
 - **Then** the provider receives one message addressed to Charlie from **Open Online Forums**. The subject names the forum. The message lists both sessions at their [exact public addresses](read_session.md), explains why Charlie received it, and includes a reply contact, postal address, and [an unsubscribe link and one-click action](unsubscribe_from_session_emails.md).
+- **And** the HTML shows an Open Online Forums masthead, the forum name, **2 new sessions**, linked titles, and **@** author handles. The mobile-friendly layout groups the reason, contact, postal address, and unsubscribe link in the footer.
+
+## Send a single session
+
+- **Given** one session qualifies for Charlie’s digest
+- **When** Open Online Forums prepares the message
+- **Then** the HTML message says **1 new session**.
 
 ## Deliver each forum independently
 

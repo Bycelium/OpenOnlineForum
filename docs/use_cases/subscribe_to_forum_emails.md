@@ -54,7 +54,7 @@ A reader wants updates from a forum. **Subscribe by email** is available to anyo
 
 - **Given** Charlie stopped **Rethink Scientific Incentives** emails
 - **When** a reader selects **Subscribe by email**, enters Charlie’s address, and selects **Subscribe**
-- **Then** the form gives the same acknowledgment as a first signup. Charlie receives a [rejoin confirmation](confirm_forum_email_rejoin.md) at his mailbox, and delivery stays stopped until he confirms.
+- **Then** the form gives the same acknowledgment as a first signup. Charlie receives a [rejoin confirmation](confirm_forum_email_rejoin.md) with the sender’s postal address. Delivery stays stopped until he confirms.
 
 ## Correct an invalid email address
 

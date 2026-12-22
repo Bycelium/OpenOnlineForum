@@ -4,20 +4,13 @@ import type { ForumEmailDelivery, ForumEmailRejoin, ForumSubscription } from '..
 import type { ForumEmailMessage } from '../../ports/forum_email_delivery.ts'
 import type { ForumView } from '../../ports/queries/forum_queries.ts'
 import type { SessionSummary } from '../../ports/queries/session_queries.ts'
+import { digestHtml, rejoinHtml } from './html.ts'
 
 export interface ForumEmailSettings {
   readonly origin: string
   readonly from: string
   readonly replyTo: string
   readonly postalAddress: string
-}
-
-const htmlEntities: Record<string, string> = {
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-}
-
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, character => htmlEntities[character])
 }
 
 function tokenUrl(origin: string, path: string, token: string): string {
@@ -73,17 +66,12 @@ export function prepareForumDigest(
       subject, ...items.map(({ title, author, url }) => `${title} by ${author}\n${url}`),
       why, contact, postalAddress, `Unsubscribe\n${unsubscribe}`,
     ].join('\n\n'),
-    html: [
-      `<h1>${escapeHtml(subject)}</h1>`,
-      `<ul>${items.map(({ title, author, url }) => `<li><a href="${escapeHtml(url)}">${escapeHtml(title)}</a> by ${escapeHtml(author)}</li>`).join('')}</ul>`,
-      `<p>${escapeHtml(why)}</p><p>${escapeHtml(contact)}</p><p>${escapeHtml(postalAddress)}</p>`,
-      `<p><a href="${escapeHtml(unsubscribe)}">Unsubscribe</a></p>`,
-    ].join('\n'),
+    html: digestHtml({ forumName: forum.name, items, replyTo, postalAddress, unsubscribe }),
   }, at, sessions.map(session => session.id))
 }
 
 export function prepareForumRejoin(settings: ForumEmailSettings, rejoin: ForumEmailRejoin): ForumEmailDelivery {
-  const { origin, from, replyTo } = settings
+  const { origin, from, replyTo, postalAddress } = settings
   const confirmation = tokenUrl(origin, forumRejoinPath, rejoin.id)
   const subject = `Confirm your subscription to ${rejoin.forumName}`
   const explanation = 'Confirm within 24 hours to receive daily digests again. You can ignore this email if you did not request it.'
@@ -93,7 +81,7 @@ export function prepareForumRejoin(settings: ForumEmailSettings, rejoin: ForumEm
     from,
     subject,
     replyTo,
-    text: `${subject}\n\n${explanation}\n\n${confirmation}`,
-    html: `<h1>${escapeHtml(subject)}</h1><p>${explanation}</p><p><a href="${escapeHtml(confirmation)}">Confirm subscription</a></p>`,
+    text: [subject, explanation, confirmation, postalAddress].join('\n\n'),
+    html: rejoinHtml({ forumName: rejoin.forumName, confirmation, postalAddress }),
   }, rejoin.submittedAt, [])
 }

@@ -37,6 +37,8 @@ In another browser profile, Bob signs in and opens **Rethink Scientific Incentiv
 
 The next scheduled delivery includes Bob’s session in a digest for Charlie. The walkthrough advances the demo clock and follows a captured public session link.
 
+![The forum digest names Rethink Scientific Incentives and links to Bob’s new session.](images/forum_digest.png)
+
 ### Charlie reads Bob’s session
 
 The digest link opens **Rewarding shared research data** in **Rethink Scientific Incentives** while Charlie is signed out. Charlie sees the 5-minute estimate and French presentation language below the abstract.
@@ -52,6 +54,8 @@ Charlie opens the footer’s unsubscribe link and selects **Unsubscribe**. The p
 ### Charlie rejoins the forum emails
 
 Charlie returns to the forum, opens **Subscribe by email**, and submits the same address. The form acknowledges the request. Charlie opens the confirmation from his mailbox and selects **Confirm rejoin**. The page confirms his new subscription, which covers sessions published after confirmation.
+
+![The rejoin email names Rethink Scientific Incentives and offers a confirmation link.](images/rejoin_email.png)
 
 ![The rejoin page confirms that Charlie is subscribed to Rethink Scientific Incentives.](images/rejoin.png)
 
