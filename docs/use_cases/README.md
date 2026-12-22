@@ -11,6 +11,8 @@ Use cases describe actions and observable outcomes in Given / When / Then scenar
 - [Browse sessions](browse_sessions.md)
 - [Share a session](share_session.md)
 - [Read a session](read_session.md)
+- [Mark interest](mark_interest.md)
+- [Remove interest](remove_interest.md)
 - [Subscribe to forum emails](subscribe_to_forum_emails.md)
 - [Confirm a forum email rejoin](confirm_forum_email_rejoin.md)
 - [Send a forum digest](send_forum_digest.md)

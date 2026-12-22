@@ -6,13 +6,25 @@ A visitor wants to scan and read sessions in a forum.
 
 - **Given** **Rethink Scientific Incentives** has **Who gets credit for replication?** and a more recently published talk titled **Rewarding shared research data**
 - **When** Charlie opens the forum’s public address while signed out
-- **Then** the **Sessions** region lists both sessions collapsed, newest first. Each summary shows its title, **Talk** label, author’s handle, and publication date, such as **19 Dec 2026** for a session published on that UTC day. **Add a session** appears as the final full-width row with a leading plus icon.
+- **Then** the **Sessions** region lists both sessions collapsed, newest first. Each summary shows its title, **Talk** label, author’s handle, public interest count, and publication date, such as **19 Dec 2026** for a session published on that UTC day. **Add a session** appears as the final full-width row with a leading plus icon.
 
 ## Reverse the session order
 
 - **Given** Charlie is viewing the forum’s session list
 - **When** he selects **Date** twice, checking the order after each selection
 - **Then** the first selection switches the list to oldest first, and the second restores newest first.
+
+## Find my interests
+
+- **Given** Bob is signed in and the forum has talks by Bob, talks he has bookmarked, and other talks
+- **When** he selects **My interests**
+- **Then** the list shows his own and bookmarked talks together in the current publication date order. The filter is part of the URL. A matching session stays open when the filter changes. Back and Forward restore the selection for the active account. Opening a filtered link while signed out shows the public list and preserves a direct talk link.
+
+## Find no interests
+
+- **Given** a forum has sessions and Bob has neither published nor bookmarked a talk there
+- **When** he selects **My interests**
+- **Then** the list shows **No sessions in your interests yet.** and offers **Show all sessions**.
 
 ## Open an inline session
 
@@ -99,6 +111,8 @@ A visitor wants to scan and read sessions in a forum.
 - [Talk](../domain/talk.md)
 - [Account](../domain/account.md)
 - [Read a session](read_session.md)
+- [Bookmark](../domain/bookmark.md)
+- [Find the sessions I want to attend](../journeys/find_the_sessions_i_want_to_attend/README.md)
 - [Subscribe to forum emails](subscribe_to_forum_emails.md)
 - [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)
 - [Subscribe to forum emails journey](../journeys/subscribe_to_forum_emails/README.md)

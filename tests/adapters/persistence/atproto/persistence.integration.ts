@@ -7,7 +7,7 @@ import { readHostedConfig } from '../../../../production/config.ts'
 import { createAtprotoPersistence } from '../../../../src/adapters/persistence/atproto/index.ts'
 import { AppViewUnavailable } from '../../../../src/ports/persistence.ts'
 import { hostedMailTestEnvironment } from '../../../support/hosted_mail.ts'
-import { startTestPds, type TestPds } from './fixtures/index.ts'
+import { participantClients, startTestPds, type TestPds } from './fixtures/index.ts'
 
 const forumCollection = 'org.example.openonlineforums.forum'
 const talkCollection = 'org.example.openonlineforums.talk'
@@ -266,3 +266,52 @@ test('concurrent writers keep unique names and slugs and snapshots retain public
   const talks = await fresh.sessionQueries.listSessions(forum.id)
   assert.deepEqual(talks?.map(item => item.id), [newer.id, older.id])
 })
+
+test('both local participants own public bookmarks and a fresh view discovers them without a browser session',
+  { timeout: 60_000 }, async context => {
+    const pds = await startTestPds()
+    context.after(pds.close)
+    const { alice, bob, founder } = pds.accounts
+    assert.deepEqual(Object.keys(pds.participantPasswords).sort(), [alice.did, bob.did].sort())
+    const collection = 'org.example.openonlineforums.bookmark'
+    const open = async () => {
+      const view = await createAtprotoPersistence({ ...pds, participantClients: participantClients(pds) })
+      context.after(() => view.close())
+      return view
+    }
+    const view = await open()
+    const result = await view.forums.addForum({ id: crypto.randomUUID(), name: 'Planning', createdBy: founder })
+    assert.ok(result.ok)
+    const forumId = result.value.id
+    const talk = await view.sessions.addSession({
+      id: crypto.randomUUID(), forumId, title: 'Methods', abstract: 'Compare field methods.',
+      estimatedDurationMinutes: 10, presentationLanguage: 'English', format: 'talk', author: founder, publishedAt,
+    })
+
+    for (const { did } of [bob, alice]) {
+      await view.bookmarks.setInterest(did, talk.id, true)
+      if (did === bob.did) {
+        for (const repo of [alice.did, pds.repoDid]) {
+          const url = new URL('/xrpc/com.atproto.repo.listRecords', pds.service)
+          url.search = new URLSearchParams({ repo, collection }).toString()
+          const response = await fetch(url)
+          assert.equal(response.status, 200)
+          assert.deepEqual((await response.json()).records, [])
+        }
+      }
+      const saved = await readRecord({ ...pds, repoDid: did }, collection, talk.id)
+      assert.equal(saved.uri, `at://${did}/${collection}/${talk.id}`)
+      assert.deepEqual(saved.value, {
+        $type: collection, session: `at://${pds.repoDid}/org.example.openonlineforums.talk/${talk.id}`,
+      })
+    }
+    view.close()
+    const fresh = await open()
+    assert.deepEqual(await fresh.interestQueries.listInterests(forumId, bob.did),
+      [{ sessionId: talk.id, count: 3, interested: true }])
+    await fresh.bookmarks.setInterest(bob.did, talk.id, false)
+    fresh.close()
+    const afterDelete = await open()
+    assert.deepEqual(await afterDelete.interestQueries.listInterests(forumId, bob.did),
+      [{ sessionId: talk.id, count: 2, interested: false }])
+  })

@@ -1,12 +1,12 @@
 # Sign in with ATproto
 
-A visitor wants to sign in to create a forum or publish a session. The hosted pilot uses existing ATproto accounts. The local app also offers two predefined demo accounts on its sign-in page. The default `pnpm dev` and local `pnpm preview` modes share in-memory forums and sessions across accounts. The optional local PDS demo uses the same choices and writes public records through the Open Online Forums repository. Each browser profile has one active account at a time.
+A visitor wants to sign in to create a forum or publish a session. The hosted pilot uses existing ATproto accounts. The local app also offers two predefined demo accounts on its sign-in page. The default `pnpm dev` and local `pnpm preview` modes share in-memory forums, sessions, and bookmarks across accounts. The optional local PDS demo uses the same choices. The Open Online Forums repository stores forums and talks, and the Alice and Bob test repositories store their bookmarks. Each browser profile has one active account at a time.
 
 ## Sign in on the hosted pilot
 
 - **Given** Alice is signed out and has an existing ATproto account
 - **When** she opens **Sign in** from the hosted pilot header or selects an action that requires an account, enters her handle in **ATProto handle**, selects **Sign in with ATProto**, and completes sign-in at her provider
-- **Then** she returns to the page or form she requested and stays signed in for 12 hours. She can create forums and publish sessions. Anyone can browse public forums and sessions while signed out.
+- **Then** she returns to the page or form she requested and stays signed in for 12 hours. She can create forums, publish sessions, and mark interest in talks. Anyone can browse public forums and sessions while signed out.
 
 ## Use the combined sign-in page in the local demo
 
@@ -32,11 +32,17 @@ A visitor wants to sign in to create a forum or publish a session. The hosted pi
 - **When** she signs in with ATproto or chooses **Alice** or **Bob** under **Demo accounts**
 - **Then** she continues to the selected forum creation form or that forum’s session form.
 
+## Sign in after marking interest
+
+- **Given** Bob is signed out and chooses **Mark interest** on an exact talk
+- **When** he completes sign-in in the same browser
+- **Then** the app saves his interest in that talk once using the account he signed in with. A cancelled or failed sign-in allows him to retry in the same browser before the sign-in attempt expires.
+
 ## Sign in with an existing ATproto account
 
 - **Given** Alice is viewing the sign-in page
 - **When** she enters an existing ATproto handle in **ATProto handle**, with or without a leading `@`, selects **Sign in with ATProto**, and authenticates with the provider
-- **Then** the app signs her in to that existing [Account](../domain/account.md) using only the `atproto` scope. Any valid ATproto handle is accepted regardless of provider. It creates no ATproto account and writes no records to an ATproto repository.
+- **Then** the app signs her in to that existing [Account](../domain/account.md) using the `atproto` scope and, on the hosted site, permission to create and delete the collection records for her public [bookmarks](../domain/bookmark.md). Any valid ATproto handle is accepted regardless of provider. A standalone sign-in leaves repository records unchanged.
 
 ## Find and preview a public account
 
@@ -96,7 +102,7 @@ A visitor wants to sign in to create a forum or publish a session. The hosted pi
 
 - **Given** a page still shows Alice after the browser session has changed to Bob in another tab
 - **When** Alice tries a protected action from the stale page
-- **Then** the app explains that the signed-in account changed, rejects the request entirely, and keeps Bob’s session active. The existing [sign-out](sign_out.md), [forum creation](create_forum.md), and [session publication](publish_talk.md) rules apply.
+- **Then** the app explains that the signed-in account changed, rejects the request entirely, and keeps Bob’s session active. The existing [sign-out](sign_out.md), [forum creation](create_forum.md), and [session publication](publish_talk.md) rules apply. The same account check applies to [marking interest](mark_interest.md) and [removing interest](remove_interest.md).
 
 ## Related documents
 
@@ -105,4 +111,5 @@ A visitor wants to sign in to create a forum or publish a session. The hosted pi
 - [Sign out](sign_out.md)
 - [Create a forum](create_forum.md)
 - [Publish a talk](publish_talk.md)
+- [Mark interest](mark_interest.md)
 - [Share a talk idea with other researchers](../journeys/share_a_talk_idea_with_other_researchers/README.md)

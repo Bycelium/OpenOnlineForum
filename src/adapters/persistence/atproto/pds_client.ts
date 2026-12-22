@@ -36,6 +36,15 @@ interface RequestOptions {
   method: 'GET' | 'POST'
 }
 
+export async function readPdsResponse(method: string, response: Response) {
+  const data: unknown = await response.json().catch(() => null)
+  if (!response.ok) throw new PdsError(method, response.status, (data as Record<string, unknown> | null)?.error)
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error(`Invalid PDS response: ${method}.`)
+  }
+  return data as Record<string, unknown>
+}
+
 export function createPdsClient({ service, repoDid, password, fetch = globalThis.fetch }: PdsOptions) {
   async function send(method: string, options: RequestOptions): Promise<Response> {
     const url = new URL(`/xrpc/${method}`, service)
@@ -59,12 +68,7 @@ export function createPdsClient({ service, repoDid, password, fetch = globalThis
 
   async function request(method: string, options: RequestOptions): Promise<Record<string, unknown>> {
     const response = await send(method, options)
-    const data: unknown = await response.json().catch(() => null)
-    if (!response.ok) throw new PdsError(method, response.status, (data as Record<string, unknown> | null)?.error)
-    if (data === null || typeof data !== 'object' || Array.isArray(data)) {
-      throw new Error(`Invalid PDS response: ${method}.`)
-    }
-    return data as Record<string, unknown>
+    return readPdsResponse(method, response)
   }
 
   function readSession(data: Record<string, unknown>): Session {
@@ -102,7 +106,7 @@ export function createPdsClient({ service, repoDid, password, fetch = globalThis
       if (!response.ok) throw new PdsError(method, response.status, undefined)
       return new Uint8Array(await response.arrayBuffer())
     },
-    async write(method: 'com.atproto.repo.createRecord' | 'com.atproto.repo.applyWrites', body: object) {
+    async write(method: 'com.atproto.repo.createRecord' | 'com.atproto.repo.applyWrites' | 'com.atproto.repo.deleteRecord', body: object) {
       session ??= await signIn()
       try {
         return await request(method, { method: 'POST', body, token: session.accessJwt })

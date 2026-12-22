@@ -106,6 +106,7 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
     })
     server.on('request', await createHostedHandler({
       origin: site.origin,
+      lexiconNamespace: 'org.openonlineforums',
       assetsDirectory,
       persistence,
       now,
@@ -120,7 +121,10 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
             async complete(params) {
               expect(params.get('state')).toBe(callbackState)
               expect(params.get('code')).toBe('approved')
-              return account
+              return {
+                account,
+                async bookmarkFetch() { throw new Error('This hosted test uses in-memory persistence.') },
+              }
             },
           }
         },
@@ -166,6 +170,36 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
       await signup.getByRole('button', { name: 'Subscribe', exact: true }).click()
       await expect(reader.getByRole('status')).toHaveText('Email request received for Research Credit. If you need to confirm, check your email.')
       await reader.getByRole('button', { name: 'Close forum updates' }).click()
+
+      const interestWrites: string[] = []
+      reader.on('request', request => {
+        if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/bookmark')) {
+          interestWrites.push(request.url())
+        }
+      })
+      await talk.getByRole('button', { name: 'Mark interest', exact: true }).click()
+      await expect(reader.getByText('Your interest is public on ATproto')).toBeVisible()
+      const cancel = new URL(`/api/auth/callback?state=${callbackState}&error=access_denied`, site)
+      await reader.route(authorizationUrl.href, route => route.fulfill({
+        contentType: 'text/html',
+        body: `<a href="${cancel.href.replaceAll('&', '&amp;')}">Cancel approval</a>`,
+      }), { times: 1 })
+      await reader.getByLabel('ATProto handle').fill(bob.handle)
+      await reader.getByRole('button', { name: 'Sign in with ATProto' }).click()
+      await reader.getByRole('link', { name: 'Cancel approval' }).click()
+      await expect(reader.getByText('Your interest is public on ATproto')).toBeVisible()
+      expect(interestWrites).toEqual([])
+      await signIn(reader, bob.handle, 'manual')
+      await expect(reader).toHaveURL(publicLink)
+      await expect(talk.getByRole('button', { name: 'Remove interest', exact: true })).toBeVisible()
+      await expect(talk.getByLabel('2 interested', { exact: true })).toBeVisible()
+      await reader.reload()
+      await expect(talk.getByRole('button', { name: 'Remove interest', exact: true })).toBeVisible()
+      expect(interestWrites).toHaveLength(1)
+      await reader.getByRole('button', { name: `Profile for @${bob.handle}` }).click()
+      await reader.getByRole('button', { name: 'Sign out', exact: true }).click()
+      await expect(talk.getByRole('button', { name: 'Mark interest', exact: true })).toBeVisible()
+      await expect(talk.getByLabel('2 interested', { exact: true })).toBeVisible()
 
       await reader.getByRole('link', { name: 'Add a session' }).click()
       await signIn(reader, bob.handle, 'manual')

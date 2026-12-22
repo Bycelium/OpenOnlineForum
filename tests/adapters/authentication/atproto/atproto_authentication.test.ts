@@ -6,8 +6,12 @@ import {
   createAtprotoAuthentication,
   hostedAtprotoClientMetadata,
 } from '../../../../src/adapters/authentication/atproto/index.ts'
+import { BookmarkPermissionRequired } from '../../../../src/ports/repositories/bookmark_repository.ts'
 
 const redirectUri = 'http://127.0.0.1:5173/api/auth/callback'
+const namespace = 'org.openonlineforums'
+const hostedScope = 'atproto repo:org.openonlineforums.bookmark?action=create&action=delete'
+const hostedCallback = 'https://forums.example.org/api/auth/callback'
 const issuer = 'https://login.atproto.test'
 const pds = 'https://pds.atproto.test'
 const aliceDid = 'did:plc:ewvi7nxzyoun6zhxrhs64oiz'
@@ -20,17 +24,21 @@ function givenAtprotoProvider(context: TestContext, options: {
   authorizationEndpoint?: string
   parEndpoint?: string
   redirectUri?: string
+  grantedScope?: string
+  rejectTokens?: number
+  unavailable?: boolean
 } = {}) {
   const handles = new Map([[aliceHandle, aliceDid], [bobHandle, bobDid]])
   const aliases = new Map([[aliceDid, aliceHandle], [bobDid, bobHandle]])
   const authorizationRequests: URLSearchParams[] = []
   const tokenRequests: URLSearchParams[] = []
+  const writes: Request[] = []
 
   context.mock.method(AtprotoHandleResolverNode.prototype, 'resolve', async (handle: string) =>
     handles.get(handle) ?? null,
   )
 
-  const authentication = createAtprotoAuthentication(options.redirectUri ?? redirectUri, async (input, init) => {
+  const providerFetch: typeof fetch = async (input, init) => {
     const request = new Request(input, init)
     const url = new URL(request.url)
 
@@ -79,17 +87,28 @@ function givenAtprotoProvider(context: TestContext, options: {
         return Response.json({
           sub: options.authorizedDid ?? aliceDid,
           token_type: 'DPoP',
-          scope: 'atproto',
-          access_token: 'test-access-token',
+          scope: options.grantedScope ?? 'atproto',
+          access_token: 'test-access-token-' + tokenRequests.length,
           refresh_token: 'test-refresh-token',
         }, { headers: { 'DPoP-Nonce': 'provider-nonce' } })
+      case `${pds}/xrpc/com.atproto.repo.createRecord`:
+      case `${pds}/xrpc/com.atproto.repo.deleteRecord`:
+        if (options.unavailable) throw new Error('PDS unavailable')
+        writes.push(request)
+        if (writes.length <= (options.rejectTokens ?? 0)) {
+          return new Response(null, { status: 401, headers: { 'WWW-Authenticate': 'DPoP error="invalid_token"' } })
+        }
+        return Response.json({})
       default:
         assert.fail(`Unexpected request to ${url.origin}${url.pathname}`)
     }
+  }
+  const authentication = createAtprotoAuthentication(options.redirectUri ?? redirectUri, {
+    lexiconNamespace: namespace, fetch: providerFetch,
   })
 
   return {
-    authentication,
+    authentication, writes,
     authorizationRequests,
     tokenRequests,
     changeHandle(handle: string) {
@@ -127,7 +146,7 @@ test('ATproto OAuth returns the verified account and consumes its callback state
 
   const [account, replay] = await Promise.allSettled([attempt.complete(callback), attempt.complete(callback)])
 
-  assert.deepEqual(account, { status: 'fulfilled', value: { did: aliceDid, handle: aliceHandle } })
+  assert.deepEqual(account, { status: 'fulfilled', value: { account: { did: aliceDid, handle: aliceHandle } } })
   assert.equal(replay.status, 'rejected')
   assert.equal(provider.tokenRequests.length, 1)
   assert.equal(provider.tokenRequests[0].get('code'), 'provider-code')
@@ -159,7 +178,7 @@ test('sign-in uses the verified current handle if the requested account changes 
   provider.changeHandle('alicia.example.org')
   const account = await attempt.complete(provider.callback(attempt.callbackState))
 
-  assert.deepEqual(account, { did: aliceDid, handle: 'alicia.example.org' })
+  assert.deepEqual(account, { account: { did: aliceDid, handle: 'alicia.example.org' } })
 })
 
 test('sign-in fails if the returned DID has no bidirectionally verified handle', async context => {
@@ -193,30 +212,90 @@ test('sign-in requires a state recorded by the OAuth library', async context => 
   await assert.rejects(provider.authentication.begin(aliceHandle), /Could not start ATproto authentication/)
 })
 
-test('hosted OAuth announces the public metadata URL and requests only the identity scope', async context => {
+test('hosted OAuth requests only identity and bookmark creation and deletion, allowing identity-only sign-in', async context => {
   const origin = 'https://forums.example.org'
   const callback = `${origin}/api/auth/callback`
-  const metadata = hostedAtprotoClientMetadata(origin)
+  const metadata = hostedAtprotoClientMetadata(origin, namespace)
   assert.equal(metadata.client_id, `${origin}${atprotoClientMetadataPath}`)
   assert.deepEqual(metadata.redirect_uris, [callback])
-  assert.deepEqual(metadata.grant_types, ['authorization_code'])
+  assert.deepEqual(metadata.grant_types, ['authorization_code', 'refresh_token'])
   assert.equal(metadata.token_endpoint_auth_method, 'none')
   assert.equal(metadata.dpop_bound_access_tokens, true)
-  assert.equal(metadata.scope, 'atproto')
+  assert.equal(metadata.scope, hostedScope)
 
   const provider = givenAtprotoProvider(context, { redirectUri: callback })
   const attempt = await provider.authentication.begin(aliceHandle)
   const request = provider.authorizationRequests[0]
   assert.equal(request.get('client_id'), metadata.client_id)
   assert.equal(request.get('redirect_uri'), callback)
-  assert.equal(request.get('scope'), 'atproto')
-  assert.deepEqual(await attempt.complete(provider.callback(attempt.callbackState)), { did: aliceDid, handle: aliceHandle })
+  assert.equal(request.get('scope'), hostedScope)
+  assert.deepEqual(await attempt.complete(provider.callback(attempt.callbackState)), { account: { did: aliceDid, handle: aliceHandle } })
   assert.equal(provider.tokenRequests[0].get('redirect_uri'), callback)
 })
 
 test('hosted OAuth requires a canonical HTTPS origin and the exact callback path', () => {
-  assert.throws(() => hostedAtprotoClientMetadata('http://forums.example.org'), /HTTPS/)
-  assert.throws(() => hostedAtprotoClientMetadata('https://forums.example.org:8443'), /HTTPS/)
-  assert.throws(() => hostedAtprotoClientMetadata('https://forums.example.org/some-page'), /HTTPS/)
+  assert.throws(() => hostedAtprotoClientMetadata('http://forums.example.org', namespace), /HTTPS/)
+  assert.throws(() => hostedAtprotoClientMetadata('https://forums.example.org:8443', namespace), /HTTPS/)
+  assert.throws(() => hostedAtprotoClientMetadata('https://forums.example.org/some-page', namespace), /HTTPS/)
   assert.throws(() => createAtprotoAuthentication('https://forums.example.org/other-callback'), /callback/)
+  assert.throws(() => createAtprotoAuthentication(hostedCallback), /namespace/)
+})
+
+test('a hosted grant uses SDK DPoP at the participant PDS and refreshes a rejected token', async context => {
+  const provider = givenAtprotoProvider(context, {
+    redirectUri: hostedCallback, grantedScope: hostedScope, rejectTokens: 1,
+  })
+  const attempt = await provider.authentication.begin(aliceHandle)
+  const grant = await attempt.complete(provider.callback(attempt.callbackState))
+  assert.deepEqual(grant.account, { did: aliceDid, handle: aliceHandle })
+  assert.ok(grant.bookmarkFetch)
+  assert.equal(provider.writes.length, 0)
+  for (const action of ['createRecord', 'deleteRecord']) {
+    const response = await grant.bookmarkFetch(`/xrpc/com.atproto.repo.${action}`, { method: 'POST', body: '{}' })
+    assert.equal(response.status, 200)
+  }
+  assert.deepEqual(provider.writes.map(req => req.headers.get('authorization')), [
+    'DPoP test-access-token-1', 'DPoP test-access-token-2', 'DPoP test-access-token-2',
+  ])
+  for (const request of provider.writes) {
+    assert.ok(request.headers.has('DPoP'))
+    assert.equal(request.redirect, 'error')
+  }
+  assert.equal(provider.tokenRequests[1].get('grant_type'), 'refresh_token')
+  assert.equal(provider.tokenRequests[1].get('refresh_token'), 'test-refresh-token')
+})
+
+test('a partial grant never enables a participant writer', async context => {
+  const provider = givenAtprotoProvider(context, {
+    redirectUri: hostedCallback, grantedScope: 'atproto repo:org.openonlineforums.bookmark?action=create',
+  })
+  const attempt = await provider.authentication.begin(aliceHandle)
+  const grant = await attempt.complete(provider.callback(attempt.callbackState))
+  assert.equal(grant.bookmarkFetch, undefined)
+  assert.equal(grant.account.did, aliceDid)
+})
+
+test('the SDK drops a rejected grant independently of the signed-in account', async context => {
+  const provider = givenAtprotoProvider(context, {
+    redirectUri: hostedCallback, grantedScope: hostedScope, rejectTokens: 2,
+  })
+  const attempt = await provider.authentication.begin(aliceHandle)
+  const grant = await attempt.complete(provider.callback(attempt.callbackState))
+  assert.ok(grant.bookmarkFetch)
+  const path = '/xrpc/com.atproto.repo.createRecord'
+  assert.equal((await grant.bookmarkFetch(path, { method: 'POST' })).status, 401)
+  await assert.rejects(grant.bookmarkFetch(path, { method: 'POST' }), BookmarkPermissionRequired)
+  assert.equal(grant.account.did, aliceDid)
+  assert.equal(provider.writes.length, 2)
+})
+
+test('an unreachable participant PDS is a retryable error independent of permission', async context => {
+  const provider = givenAtprotoProvider(context, {
+    redirectUri: hostedCallback, grantedScope: hostedScope, unavailable: true,
+  })
+  const attempt = await provider.authentication.begin(aliceHandle)
+  const grant = await attempt.complete(provider.callback(attempt.callbackState))
+  assert.ok(grant.bookmarkFetch)
+  await assert.rejects(grant.bookmarkFetch('/xrpc/com.atproto.repo.createRecord', { method: 'POST' }),
+    error => !(error instanceof BookmarkPermissionRequired))
 })

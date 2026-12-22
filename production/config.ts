@@ -43,7 +43,7 @@ export function readHostedConfig(env: NodeJS.ProcessEnv) {
 
   const lexiconNamespace = required(env, 'LEXICON_NAMESPACE')
   if (lexiconNamespace !== lexiconNamespace.toLowerCase() ||
-    !isValidNsid(`${lexiconNamespace}.forum`) ||
+    !isValidNsid(`${lexiconNamespace}.bookmark`) ||
     /^(org\.example|com\.example|net\.example)(\.|$)/.test(lexiconNamespace)) {
     throw new Error('LEXICON_NAMESPACE must be a lowercase reverse-DNS namespace for the deployment.')
   }

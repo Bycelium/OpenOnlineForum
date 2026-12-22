@@ -1,9 +1,10 @@
+import type { BookmarkSignIn } from '../src/app/bookmark_sign_in.ts'
 import { forumRejoinPath, forumUnsubscribePath } from '../src/app/forum_email_paths.ts'
 import type { ParticipantApi } from '../src/app/participant_app.tsx'
 import type { ForumView } from '../src/ports/queries/forum_queries.ts'
-import { sessionApiPath, sessionsApiPath, subscribeApiPath } from './api_paths.ts'
+import { bookmarkApiPath, interestsApiPath, sessionApiPath, sessionsApiPath, subscribeApiPath } from './api_paths.ts'
 
-async function sendRequest(path: string, operation: string, body?: object): Promise<Response> {
+export async function sendRequest(path: string, operation: string, body?: object): Promise<Response> {
   try {
     return await fetch(`/api${path}`, {
       method: operation,
@@ -17,7 +18,7 @@ async function sendRequest(path: string, operation: string, body?: object): Prom
   }
 }
 
-async function readResponse<T>(response: Response): Promise<T> {
+export async function readResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const problem = await response.json().catch(() => null)
     const message = typeof problem?.message === 'string' ? problem.message : 'The forum service could not complete the request. Try again.'
@@ -44,10 +45,10 @@ export function loadForumEmailAction(action: ForumEmailAction, token: string, me
 }
 
 export const forumClient: ParticipantApi & {
-  startAtprotoSignIn: (handle: string, returnTo: string) => Promise<{ authorizationUrl: string }>
+  startAtprotoSignIn: (handle: string, returnTo: string, bookmark?: BookmarkSignIn) => Promise<{ authorizationUrl: string }>
 } = {
   activeAccount: () => request('/session'),
-  startAtprotoSignIn: (handle, returnTo) => request('/auth/start', 'POST', { handle, returnTo }),
+  startAtprotoSignIn: (handle, returnTo, bookmark) => request('/auth/start', 'POST', { handle, returnTo, bookmark }),
   async signOut(expectedDid) {
     await request('/sign-out', 'POST', { expectedDid })
   },
@@ -69,6 +70,9 @@ export const forumClient: ParticipantApi & {
   publishSession: (forumId, input, expectedDid) => request(sessionsApiPath(forumId), 'POST', { ...input, format: 'talk', expectedDid }),
   editSession: (forumId, sessionId, input, expectedDid, expectedEditedAt) =>
     request(sessionApiPath(forumId, sessionId), 'PATCH', { ...input, expectedDid, expectedEditedAt }),
+  interests: forumId => request(interestsApiPath(forumId)),
+  setInterest: (forumId, sessionId, interested, expectedDid, intent) =>
+    request(bookmarkApiPath(forumId, sessionId), 'POST', { interested, expectedDid, intent }),
   sessions: forumId => request(sessionsApiPath(forumId)),
   readSession: (forumId, sessionId) => request(sessionApiPath(forumId, sessionId)),
 }

@@ -2,18 +2,10 @@
 
 For current behavior, see the [journeys](journeys/README.md), [use cases](use_cases/README.md), and [domain rules](domain/README.md).
 
-## First hosted pilot
-
-- On the live site, follow [Share a talk idea with other researchers](journeys/share_a_talk_idea_with_other_researchers/README.md) with a verified ATproto account. Sign in, create a forum, publish a talk, and open the shared link while signed out. After an application restart, check that the forum and talk are still available at the same URLs. [Hosted pilot operations](../infra/README.md#release-operations)
-- During a planned pilot check, verify that the hosted directory and existing sessions remain readable from a completed AppView snapshot across an application restart while the PDS is unavailable, then verify synchronization resumes when it returns. [Recovery operations](../infra/README.md#release-operations)
-- Consider adding automated checks for secrets and known vulnerabilities in the built image before publication. [CI workflow](../.github/workflows/ci.yml)
-
 ## Candidate journeys
 
 - **Reuse a talk.** Start from an editable draft prefilled from an earlier session. Publish it as an independent session linked to the original, either in another forum or as a rerun in a future edition. Each publication can reach a fresh audience and be scheduled independently. The [earlier planner prototype](https://github.com/Bycelium/OpenOnlineForum/blob/885cd69e5282a48f407c6ef246f3ecb5e125eebb/README.md) illustrates reruns.
-- **Bookmark a session.** A signed-out reader selects a talk to bookmark. After signing in, they return to the same talk with their interest saved. The author counts once toward interest in their own talk.
-
-Adding a way to mark interest from an email comes after **Bookmark a session**.
+- **Mark interest from a digest.** Let a reader select a talk in an email, review that their [interest is public](domain/bookmark.md), and confirm it with their ATproto account. Keep ordinary email links safe to preview.
 
 ## Later ideas
 
@@ -24,5 +16,7 @@ Adding a way to mark interest from an email comes after **Bookmark a session**.
   - **ATproto compatibility.** Build the private 15-minute calendar and organizer totals around how participants answer for specific dates. Reuse parts of the [ATproto scheduling draft](https://discourse.atmosphere.community/t/proposal-scheduling-in-the-calendar-namespace-calendar-availability-and-calendar-booking/1430) where they fit. Once the calendar works, use examples such as a participant marking one Tuesday’s slots unavailable and leaving the next Tuesday unanswered to decide whether to contribute changes to the draft.
 - **Organize recurring editions.** One volunteer organizes each edition from ongoing sessions and publishes it with a venue link. Authors opt in by claiming a slot or indicating that none of the offered times work. Each forum can have one confirmed or live edition at a time. The edition opens automatically at its scheduled start and its schedule freezes. Later slot planning can group short talks and leave transition time between talks.
 - **Meet in virtual rooms.** Future editions can include a virtual venue link that supports informal conversations between talks and parallel sessions. Add rooms as needed so physical room capacity does not limit who can present.
-- **Explore personal storage.** Consider how participants could write bookmarks and availability in their own storage. Availability remains private and opt-in, with only aggregate availability shown to organizers. A future design should decide how private answers are shared without assuming they appear in public records.
-- **Extend ATproto public records.** Explore discovery of public participant interests across participant DIDs and PDSs. Account for external updates and deletions, with separate synchronization progress and recovery for each repository.
+- **Store availability privately.** Explore personal ATproto storage for availability and decide how a participant can share answers with organizers who need aggregate counts.
+- **Discover bookmarks across the network.** Explore finding public interest records in participant repositories the site has never encountered. Plan for changes, deletions and recovery across independent PDSs.
+- **Keep sign-in across restarts.** Decide how long a browser should stay signed in and how to store, refresh and revoke the associated authorization securely across deployments.
+- **Check built images before publication.** Consider scanning the finished container for secrets and known vulnerabilities in the [CI workflow](../.github/workflows/ci.yml).

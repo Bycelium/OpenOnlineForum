@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { isPlainLinkClick } from '../../app/link_click.ts'
 import { AddListRow } from '../../components/add_list_row.tsx'
 import { useDelayedLoading } from '../../components/public_loading.tsx'
 import type { TalkInput } from '../../domain/talk.ts'
+import type { SessionInterest } from '../../ports/queries/interest_queries.ts'
 import type { ForumView } from '../../ports/queries/forum_queries.ts'
 import type { SessionDetails, SessionSummary } from '../../ports/queries/session_queries.ts'
 import { EditTalkForm } from '../edit_talk/edit_talk_form.tsx'
+import { InterestAction, InterestCount, PublicInterestNotice } from '../mark_interest/interest_action.tsx'
+import type { useForumInterests } from '../mark_interest/use_forum_interests.tsx'
 import { ShareSessionLink } from '../share_session/share_session_link.tsx'
 import './read_session_page.css'
 
@@ -22,6 +25,10 @@ interface ReadSessionPageProps {
   sessionSlug?: string
   loadSession: (sessionId: string) => Promise<SessionDetails>
   authorEditor?: AuthorEditor
+  interests: ReturnType<typeof useForumInterests>
+  interestsOnly: boolean
+  signedIn: boolean
+  toggleInterest: (session: LinkedSession, interested: boolean) => Promise<void>
   addSessionHref: string
   forumHref: string
   onNavigate: (event: MouseEvent<HTMLAnchorElement>, href: string) => void
@@ -56,8 +63,10 @@ function SessionDetailsSkeleton() {
   )
 }
 
-function CollapsedSession({ summary, open }: {
+function CollapsedSession({ summary, href, open, interest }: {
   summary: LinkedSession
+  href: string
+  interest?: SessionInterest
   open: ReadSessionPageProps['onNavigate']
 }) {
   const id = `session-summary-${summary.id}`
@@ -68,29 +77,36 @@ function CollapsedSession({ summary, open }: {
     <a
       className="list-row-link session-summary"
       id={id}
-      href={summary.href}
+      href={href}
       aria-labelledby={titleId}
       aria-describedby={metadataId}
-      onClick={event => open(event, summary.href)}
+      onClick={event => open(event, href)}
     >
       <span className="session-summary-title" id={titleId}>{summary.title}</span>
       <span className="session-summary-meta" id={metadataId}>
         <TalkLabel />
         <span className="session-summary-author">@{summary.author.handle}</span>
+        {interest ? <InterestCount count={interest.count} showIcon selected={interest.interested} /> : <span aria-hidden="true" />}
         <PublicationDate publishedAt={summary.publishedAt} />
       </span>
     </a>
   )
 }
 
-function ExpandedSession({ summary, loadSession, authorEditor, updateSummary, forumHref, collapse }: {
+function ExpandedSession({
+  summary, loadSession, authorEditor, updateSummary, forumHref, collapse, interest, change, toggleInterest,
+}: {
   summary: LinkedSession
   loadSession: ReadSessionPageProps['loadSession']
   authorEditor?: AuthorEditor
   updateSummary: (session: SessionDetails) => void
+  interest?: SessionInterest
+  change?: true | string
+  toggleInterest: ReadSessionPageProps['toggleInterest']
   forumHref: string
   collapse: (event: MouseEvent<HTMLAnchorElement>) => void
 }) {
+  const noticeId = useId()
   const post = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const editButton = useRef<HTMLButtonElement>(null)
@@ -159,6 +175,10 @@ function ExpandedSession({ summary, loadSession, authorEditor, updateSummary, fo
   const session = published ?? summary
   const editor = published && authorEditor?.did === published.author.did ? authorEditor : undefined
   const showEditor = published && editor && editing
+  const canBookmark = authorEditor?.did !== session.author.did
+  const pending = change === true
+  const problem = typeof change === 'string' ? change : undefined
+  const toggle = () => { void toggleInterest(summary, !interest?.interested) }
   const byline = (
     <div className="session-byline">
       <TalkLabel />
@@ -199,6 +219,15 @@ function ExpandedSession({ summary, loadSession, authorEditor, updateSummary, fo
           <header className="session-header">
             <h1 className="session-title" id="session-title" ref={heading} tabIndex={-1}>{session.title}</h1>
             <div className="session-actions">
+              {interest && (
+                <InterestAction
+                  count={interest.count}
+                  selected={interest.interested}
+                  pending={pending}
+                  onToggle={canBookmark ? toggle : undefined}
+                  noticeId={noticeId}
+                />
+              )}
               {editor && (
                 <button
                   className="button session-icon-button session-edit-button"
@@ -227,7 +256,15 @@ function ExpandedSession({ summary, loadSession, authorEditor, updateSummary, fo
               </a>
             </div>
             {byline}
+            {interest && canBookmark && <PublicInterestNotice id={noticeId} />}
           </header>
+          {pending && <p className="visually-hidden" role="status">Saving interest…</p>}
+          {problem && (
+            <div className="interest-error">
+              <p className="form-problem" role="alert">{problem}</p>
+              <button className="button" type="button" onClick={toggle}>Try again</button>
+            </div>
+          )}
           {loading && <p className="visually-hidden" role="status">Loading session details…</p>}
           {details.state === 'failed' && (
             <div className="session-load-error">
@@ -261,7 +298,7 @@ function ExpandedSession({ summary, loadSession, authorEditor, updateSummary, fo
 
 export function ReadSessionPage({
   forum, sessions: initialSessions, sessionSlug: openSlug, loadSession, authorEditor,
-  addSessionHref, forumHref, onNavigate,
+  interests, interestsOnly, signedIn, toggleInterest, addSessionHref, forumHref, onNavigate,
 }: ReadSessionPageProps) {
   const [sessions, setSessions] = useState(initialSessions)
   const [oldestFirst, setOldestFirst] = useState(false)
@@ -301,7 +338,15 @@ export function ReadSessionPage({
     onNavigate(event, event.currentTarget.href)
   }
 
-  const orderedSessions = oldestFirst ? sessions.toReversed() : sessions
+  const openInterest = openSession && interests.values?.get(openSession.id)
+  const withInterests = (href: string) => `${href}?interests=mine`
+  const listHref = interestsOnly ? withInterests(forumHref) : forumHref
+  const allHref = openSession?.href ?? forumHref
+  const myHref = withInterests(openInterest?.interested && openSession ? openSession.href : forumHref)
+  const visibleSessions = interestsOnly
+    ? sessions.filter(session => session.slug === openSlug || interests.values?.get(session.id)?.interested)
+    : sessions
+  const orderedSessions = oldestFirst ? visibleSessions.toReversed() : visibleSessions
 
   const updateSummary = useCallback((session: SessionDetails) => {
     setSessions(current => {
@@ -323,17 +368,43 @@ export function ReadSessionPage({
       <section aria-labelledby="forum-sessions-title">
         <header className="session-list-heading">
           <ListHeading id="forum-sessions-title">Sessions</ListHeading>
-          {sessions.length > 1 && (
-            <button
-              type="button"
-              className="session-date-sort"
-              aria-label={`Date, ${oldestFirst ? 'oldest' : 'newest'} first`}
-              onClick={() => setOldestFirst(current => !current)}
-            >
-              Date <span aria-hidden="true">{oldestFirst ? '↑' : '↓'}</span>
-            </button>
-          )}
+          <div className="session-list-controls">
+            {signedIn && sessions.length > 0 && (
+              <a
+                className="session-interest-filter"
+                id="my-interests"
+                href={interestsOnly ? allHref : myHref}
+                aria-current={interestsOnly ? 'true' : undefined}
+                onClick={event => onNavigate(event, event.currentTarget.href)}
+              >
+                My interests
+              </a>
+            )}
+            {sessions.length > 1 && (
+              <button
+                type="button"
+                className="session-date-sort"
+                aria-label={`Date, ${oldestFirst ? 'oldest' : 'newest'} first`}
+                onClick={() => setOldestFirst(current => !current)}
+              >
+                Date <span aria-hidden="true">{oldestFirst ? '↑' : '↓'}</span>
+              </button>
+            )}
+          </div>
         </header>
+        {interestsOnly && !interests.values && !interests.failed && <p role="status">Loading your interests…</p>}
+        {interests.failed && (
+          <div className="interest-error">
+            <p className="form-problem" role="alert">Session interests could not be loaded.</p>
+            <button className="button" type="button" onClick={interests.retry}>Try again</button>
+          </div>
+        )}
+        {interestsOnly && interests.values && orderedSessions.length === 0 && (
+          <p className="session-empty-interests">
+            No sessions in your interests yet.{' '}
+            <a href={forumHref} onClick={event => onNavigate(event, forumHref)}>Show all sessions</a>
+          </p>
+        )}
         <ul className="session-list" role="list">
           {orderedSessions.map(summary => (
             <li key={summary.id}>
@@ -343,10 +414,18 @@ export function ReadSessionPage({
                     loadSession={loadSession}
                     authorEditor={authorEditor}
                     updateSummary={updateSummary}
-                    forumHref={forumHref}
+                    forumHref={listHref}
                     collapse={collapse}
+                    interest={interests.values?.get(summary.id)}
+                    change={interests.changes.get(summary.id)}
+                    toggleInterest={toggleInterest}
                   />
-                : <CollapsedSession summary={summary} open={onNavigate} />}
+                : <CollapsedSession
+                    summary={summary}
+                    href={interestsOnly ? withInterests(summary.href) : summary.href}
+                    interest={interests.values?.get(summary.id)}
+                    open={onNavigate}
+                  />}
             </li>
           ))}
           <AddListRow href={addSessionHref} label="Add a session" />

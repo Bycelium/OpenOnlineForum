@@ -18,7 +18,7 @@ root.render(
     <ParticipantApp
       api={forumClient}
       renderForumHeader={forum => <SubscribeToForumEmails forum={forum} subscribe={subscribeToForum} signupNotice={signupNotice} />}
-      renderSignIn={(onSignIn, returnTo, standalone) => <DemoSignIn onSignIn={onSignIn} returnTo={returnTo} standalone={standalone} />}
+      renderSignIn={(onSignIn, returnTo, standalone, bookmark) => <DemoSignIn onSignIn={onSignIn} returnTo={returnTo} standalone={standalone} bookmark={bookmark} />}
     />
   ),
 )

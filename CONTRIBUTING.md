@@ -18,9 +18,9 @@ Start the local app with `pnpm dev` and open [http://127.0.0.1:5173/](http://127
 pnpm dev
 ```
 
-The sign-in page offers ATproto authentication for an existing account and offline **Alice** and **Bob** demo accounts. ATproto sign-in requests only the `atproto` scope and does not write repository records. Each browser profile has one active account at a time. Sign out to switch accounts. All accounts use the same in-memory forums and sessions.
+The sign-in page offers ATproto authentication for an existing account and offline **Alice** and **Bob** demo accounts. ATproto sign-in in the default demo requests the `atproto` scope. The demo simulates bookmarks and stores them in memory. Each browser profile has one active account at a time. Sign out to switch accounts. All accounts use the same in-memory forums, sessions, and public interest counts.
 
-The demo starts with two public forums. **Mapping the Ocean Floor** has three example talks. **Urban Bird Ecology** starts empty so you can try publishing its first talk. Forums, sessions, subscriptions, and captured email messages reset when the server restarts.
+The demo starts with two public forums. **Mapping the Ocean Floor** has three example talks. **Urban Bird Ecology** starts empty so you can try publishing its first talk. Forums, sessions, bookmarks, subscriptions, and captured email messages reset when the server restarts.
 
 To preview the local demo, run the command below and open [http://127.0.0.1:4173/](http://127.0.0.1:4173/).
 
@@ -32,15 +32,22 @@ The command builds the demo into `dist-demo/`, then starts a preview with in-mem
 
 ### Run the demo with a local PDS
 
-Run `pnpm dev:pds` to try real ATproto repository writes. Open the printed app URL and sign in as **Alice** or **Bob**. A single local PDS hosts distinct repositories for Alice, Bob, and the application account `openonlineforums.example.org`. All forum and talk record URIs use the application DID. The forum's `createdBy.did` and the talk's `author.did` credit the person who created them.
+Run `pnpm dev:pds` to try real ATproto repository writes. Open the printed app URL and sign in as **Alice** or **Bob**. A single local PDS hosts distinct repositories for Alice, Bob, and the application account `openonlineforums.example.org`. All forum and talk record URIs use the application DID. The forum's `createdBy.did` and the talk's `author.did` credit the person who created them. When Alice or Bob marks interest in another author's talk, the bookmark is written to their own test repository. People who sign in with a real ATproto account can browse locally and use the default demo to try simulated bookmarks.
 
-The [forum Lexicon](lexicons/org/example/openonlineforums/forum.json) and [talk Lexicon](lexicons/org/example/openonlineforums/talk.json) use the provisional `org.example.openonlineforums` namespace. The [persistence adapter](src/adapters/persistence/atproto/index.ts) keeps public query data in an in-process SQLite AppView synchronized from the PDS. This demo uses an in-memory database and discards it on shutdown.
+The [forum](lexicons/org/example/openonlineforums/forum.json), [talk](lexicons/org/example/openonlineforums/talk.json), and [bookmark](lexicons/org/example/openonlineforums/bookmark.json) Lexicons use the provisional `org.example.openonlineforums` namespace. The [persistence adapter](src/adapters/persistence/atproto/index.ts) keeps public query data in an in-process SQLite AppView synchronized from the PDS. This demo uses an in-memory database and discards it on shutdown.
 
 Replace `12345` with the port printed next to **Local ATproto PDS**. This public request needs no credentials. In each record, `uri` identifies the talk and `value.forum` gives the AT URI of its forum.
 
 ```sh
 curl --fail --silent --show-error \
   'http://127.0.0.1:12345/xrpc/com.atproto.repo.listRecords?repo=openonlineforums.example.org&collection=org.example.openonlineforums.talk'
+```
+
+After marking interest as Bob, list records in his test repository. The record’s `value.session` gives the stable AT URI of the talk.
+
+```sh
+curl --fail --silent --show-error \
+  'http://127.0.0.1:12345/xrpc/com.atproto.repo.listRecords?repo=bob.example.org&collection=org.example.openonlineforums.bookmark'
 ```
 
 The fixture starts a fresh PDS and local DID directory for each run. Stopping the command discards the fixture data.
@@ -63,7 +70,7 @@ Follow the [email runbook](infra/email.md#local-preview) to configure a dedicate
 
 ## Build the hosted pilot
 
-Run `pnpm build` to type-check and build the hosted browser client into `dist/`. After configuring the hosted server, run `pnpm start` to serve it. The hosted pilot uses ATproto sign-in and reads public forum and session records from its SQLite AppView. `APPVIEW_PATH` selects the writable AppView file and defaults to `./appview.sqlite`. See the [infrastructure setup](infra/README.md) and [release operations](infra/README.md#release-operations).
+Run `pnpm build` to type-check and build the hosted browser client into `dist/`. After configuring the hosted server, run `pnpm start` to serve it. The hosted pilot uses ATproto sign-in and reads public forum and session records from its SQLite AppView. `APPVIEW_PATH` selects the writable AppView file and defaults to `./appview.sqlite`. Hosted sign-in asks for collection-scoped permission to create and delete bookmarks during the 12-hour session. The app writes each bookmark to its participant’s repository and keeps a separate local interest index at `${APPVIEW_PATH}.interests`. See the [infrastructure setup](infra/README.md) and [release operations](infra/README.md#release-operations).
 
 The hosted pilot sends forum digests through Lettermint and stores private subscription and delivery records in a separate SQLite database. See the [production mail settings](infra/email.md#prepare-hosted-email).
 

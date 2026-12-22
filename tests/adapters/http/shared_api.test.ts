@@ -8,26 +8,33 @@ import type { AtprotoAuthentication } from '../../../src/adapters/authentication
 import type { ForumEmailMessage } from '../../../src/ports/forum_email_delivery.ts'
 import { createForumEmailStore } from '../../../src/adapters/persistence/forum_emails/index.ts'
 import { createInMemoryPersistence } from '../../../src/adapters/persistence/in_memory/index.ts'
+import { sessionPath } from '../../../src/app/paths.ts'
 import { createForumEmails } from '../../../src/use_cases/forum_emails/forum_emails.ts'
+import { alice, forumPublicationFixture } from '../../support/forum_publication.ts'
 
 const origin = 'https://forums.example.org'
+const identityOnly = { did: 'did:web:charlie.pilot.example.org', handle: 'charlie.pilot.example.org' }
 const aliceAccount = { did: 'did:web:alice.pilot.example.org', handle: 'alice.pilot.example.org' }
 
-function givenForumApi(context: TestContext) {
+function givenForumApi(context: TestContext, persistence = createInMemoryPersistence()) {
   let now = Date.parse('2026-12-20T00:00:00Z')
   let starts = 0
   const atproto: AtprotoAuthentication = {
     async begin(handle) {
-      assert.equal(handle, aliceAccount.handle)
+      if (handle === 'unavailable.test') throw new Error('Cannot resolve the account')
+      assert.ok(handle === aliceAccount.handle || handle === identityOnly.handle)
       const callbackState = `state-${++starts}`
       return {
         authorizationUrl: new URL(`https://login.example.org/authorize?state=${callbackState}`),
         callbackState,
-        async complete() { return aliceAccount },
+        async complete(params) {
+          if (params.has('error')) throw new Error('Cancelled')
+          if (handle === identityOnly.handle) return { account: identityOnly }
+          return { account: aliceAccount, bookmarkFetch: async () => Response.json(callbackState) }
+        },
       }
     },
   }
-  const persistence = createInMemoryPersistence()
   const store = createForumEmailStore()
   context.after(() => store.close())
   const emails = createForumEmails({
@@ -87,8 +94,8 @@ function browser(api: ReturnType<typeof createForumApi>) {
       })
     })
   }
-  async function start(handle: string, returnTo = '/create-forum') {
-    const response = await request('/api/auth/start', { method: 'POST', body: { handle, returnTo } })
+  async function start(handle: string, returnTo = '/create-forum', bookmark?: unknown) {
+    const response = await request('/api/auth/start', { method: 'POST', body: { handle, returnTo, bookmark } })
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('cache-control'), 'no-store')
     const { authorizationUrl } = response.body as { authorizationUrl: string }
@@ -254,4 +261,151 @@ test('hosted actions require their configured origin and bounded request data', 
   assert.equal((await signedIn.request('/api/forums?' + 'x'.repeat(10_000))).status, 414)
   assert.equal((await signedIn.request('/api/forums', { method: 'POST', body: { name: 'x'.repeat(70_000) } })).status, 413)
   assert.deepEqual((await signedIn.request('/api/forums')).body, [])
+})
+
+async function givenInterestApi(context: TestContext, beforeWrite?: () => Promise<void>) {
+  const { persistence, givenForum, givenTalk } = forumPublicationFixture()
+  const forum = await givenForum()
+  const talk = await givenTalk(forum)
+  const actions: unknown[] = []
+  const { api, advance } = givenForumApi(context, {
+    ...persistence,
+    bookmarks: {
+      async setInterest(did, sessionId, interested, write) {
+        assert.ok(write)
+        await beforeWrite?.()
+        const grant = await (await write('/xrpc/com.atproto.repo.getRecord')).json()
+        actions.push({ did, sessionId, interested, grant })
+        await persistence.bookmarks.setInterest(did, sessionId, interested)
+      },
+    },
+  })
+  const path = `/api/forums/${forum.id}`
+  return {
+    api, advance, actions,
+    target: { forumId: forum.id, sessionId: talk.id },
+    destination: sessionPath(forum.slug, talk.slug),
+    interests: `${path}/interests`,
+    bookmark: `${path}/sessions/${talk.id}/bookmark`,
+  }
+}
+
+const mark = { method: 'POST', body: { expectedDid: aliceAccount.did, interested: true } }
+
+test('interest uses the active browser grant, verifies the expected account and returns only counts and viewer status', async context => {
+  const { api, advance, actions, target, destination, interests, bookmark } = await givenInterestApi(context)
+  const { sessionId } = target
+  const reader = browser(api)
+  const other = browser(api)
+  assert.equal((await reader.request(bookmark, mark)).status, 401)
+  assert.deepEqual((await reader.request(interests)).body, [{ sessionId, count: 1, interested: false }])
+  const result = await reader.request(await reader.start(aliceAccount.handle, destination))
+  assert.equal(result.headers.get('location'), destination)
+  assert.deepEqual((await reader.request('/api/session')).body, aliceAccount)
+  assert.deepEqual((await reader.request(interests)).body, [{ sessionId, count: 1, interested: false }])
+  assert.equal((await reader.request('/api/forums/missing/interests')).status, 404)
+  assert.equal((await reader.request(bookmark, { ...mark, headers: { origin: 'https://other.example.org' } })).status, 403)
+  assert.equal((await reader.request(bookmark, { ...mark, body: { interested: true } })).status, 400)
+  assert.equal((await reader.request(bookmark, { ...mark, body: { ...mark.body, interested: 'true' } })).status, 400)
+  assert.equal((await reader.request(bookmark, { ...mark, body: { ...mark.body, expectedDid: alice.did } })).status, 409)
+  assert.equal((await reader.request(bookmark.replace(sessionId, 'missing'), mark)).status, 404)
+  assert.deepEqual(actions, [])
+  assert.deepEqual((await reader.request(bookmark, mark)).body, { sessionId, count: 2, interested: true })
+  assert.deepEqual((await other.request(interests)).body, [{ sessionId, count: 2, interested: false }])
+  await other.request(await other.start(aliceAccount.handle))
+  assert.deepEqual((await other.request(interests)).body, [{ sessionId, count: 2, interested: true }])
+  await reader.request('/api/sign-out', { method: 'POST' })
+  assert.equal((await reader.request(bookmark, mark)).status, 401)
+  const removal = { ...mark, body: { ...mark.body, interested: false } }
+  assert.deepEqual((await other.request(bookmark, removal)).body, { sessionId, count: 1, interested: false })
+  advance(12)
+  assert.equal((await other.request(bookmark, mark)).status, 401)
+  assert.deepEqual(actions, [
+    { did: aliceAccount.did, sessionId, interested: true, grant: 'state-1' },
+    { did: aliceAccount.did, sessionId, interested: false, grant: 'state-2' },
+  ])
+})
+
+test('only the initiating browser can retry and resume the explicit mark once for the exact talk', async context => {
+  const { api, actions, target, destination, bookmark } = await givenInterestApi(context)
+  const reader = browser(api)
+  const other = browser(api)
+  const attempt = (returnTo: string, bookmark: unknown) => ({
+    method: 'POST', body: { handle: aliceAccount.handle, returnTo, bookmark },
+  })
+  assert.equal((await reader.request('/api/auth/start', attempt('/other/talk', target))).status, 400)
+  const start = await reader.start(aliceAccount.handle, destination, target)
+  const cancelled = await reader.request(start.replace('code=approved', 'error=access_denied'))
+  const retry = new URL(cancelled.headers.get('location')!, origin)
+  assert.equal(retry.pathname, '/sign-in')
+  assert.equal(retry.searchParams.get('returnTo'), destination)
+  const pending = retry.hash.split('=')[1]
+  assert.ok(pending)
+  assert.equal((await other.request('/api/auth/start', attempt(destination, pending))).status, 409)
+  assert.equal((await reader.request('/api/auth/start', attempt('/other/talk', pending))).status, 409)
+  const failedLookup = await reader.request('/api/auth/start', {
+    method: 'POST', body: { handle: 'unavailable.test', returnTo: destination, bookmark: pending },
+  })
+  assert.equal(failedLookup.status, 400)
+  const callback = await reader.start(aliceAccount.handle, destination, pending)
+  const completed = await reader.request(callback)
+  const [path, intent] = completed.headers.get('location')!.split('#bookmark=')
+  assert.equal(path, destination)
+  assert.ok(intent)
+  assert.notEqual(intent, pending)
+  assert.match((await reader.request(callback)).headers.get('location')!, /^\/sign-in/)
+  await other.request(await other.start(aliceAccount.handle))
+  const save = { ...mark, body: { ...mark.body, intent } }
+  assert.equal((await other.request(bookmark, save)).status, 409)
+  assert.equal((await reader.request(bookmark, { ...mark, body: { ...mark.body, intent: pending } })).status, 409)
+  assert.equal((await reader.request(bookmark.replace(target.sessionId, 'other'), save)).status, 409)
+  assert.equal((await reader.request(bookmark, { ...save, body: { ...save.body, interested: false } })).status, 409)
+  assert.deepEqual(actions, [])
+  const attempts = await Promise.all([reader.request(bookmark, save), reader.request(bookmark, save)])
+  assert.deepEqual(attempts.map(response => response.status).sort(), [200, 409])
+  assert.equal(actions.length, 1)
+})
+
+test('a queued participant request cannot use credentials after sign-out', async context => {
+  const { api, actions, bookmark } = await givenInterestApi(context, async () => {
+    await reader.request('/api/sign-out', { method: 'POST' })
+  })
+  const reader = browser(api)
+  await reader.request(await reader.start(aliceAccount.handle))
+  assert.equal((await reader.request(bookmark, mark)).status, 409)
+  assert.deepEqual(actions, [])
+})
+
+test('an unused bookmark intent expires and cannot follow the same DID into another session', async context => {
+  const { api, actions, advance, target, destination, bookmark } = await givenInterestApi(context)
+  const reader = browser(api)
+  const signIn = async () => {
+    const result = await reader.request(await reader.start(aliceAccount.handle, destination, target))
+    const intent = result.headers.get('location')!.split('#bookmark=')[1]
+    assert.ok(intent)
+    return { ...mark, body: { ...mark.body, intent } }
+  }
+  const old = await signIn()
+  await reader.request('/api/sign-out', { method: 'POST' })
+  const fresh = await signIn()
+  assert.equal((await reader.request(bookmark, old)).status, 409)
+  advance(1)
+  assert.equal((await reader.request(bookmark, fresh)).status, 409)
+  assert.deepEqual(actions, [])
+})
+
+test('a hosted identity-only grant still permits publishing and never writes participant records', async context => {
+  const { api, actions, target, destination, bookmark, interests } = await givenInterestApi(context)
+  const reader = browser(api)
+  const callback = await reader.start(identityOnly.handle, destination, target)
+  const completed = await reader.request(callback)
+  const intent = completed.headers.get('location')!.split('#bookmark=')[1]
+  assert.ok(intent)
+  const save = { ...mark, body: { expectedDid: identityOnly.did, interested: true, intent } }
+  assert.equal((await reader.request(bookmark, save)).status, 403)
+  assert.deepEqual(actions, [])
+  assert.deepEqual((await reader.request(interests)).body, [{ sessionId: target.sessionId, count: 1, interested: false }])
+  const forum = await reader.request('/api/forums', { method: 'POST', body: { name: 'Research', expectedDid: identityOnly.did } })
+  assert.equal(forum.status, 201)
+  assert.deepEqual((await reader.request('/api/session')).body, identityOnly)
 })

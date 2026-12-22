@@ -1,6 +1,6 @@
 # Hosted infrastructure
 
-`openonlineforums.org` runs on one OVHcloud Ubuntu 24.04 amd64 VM. Docker Compose runs the app and Caddy. The dedicated `@openonlineforums.org` account stores public forums and talks in its ATproto PDS. [Resources](main.tf) · [Compose](compose.yaml)
+`openonlineforums.org` runs on one OVHcloud Ubuntu 24.04 amd64 VM. Docker Compose runs the app and Caddy. The dedicated `@openonlineforums.org` account stores public forums and talks in its ATproto PDS. Each participant stores public bookmarks in their own repository. [Resources](main.tf) · [Compose](compose.yaml)
 
 | Change | Entry point |
 | --- | --- |
@@ -114,13 +114,35 @@ curl -fsS https://openonlineforums.org/api/forums
 
 On the VM, `sudo /opt/open-online-forums/deploy.sh refresh` recreates the current accepted release. `sudo /opt/open-online-forums/deploy.sh rollback` requires a previous accepted image and holds the replaced commit as rejected. Both use the current host configuration, app password, and PDS records.
 
+### Verify publication and public interest
+
+Use a forum and talk approved for permanent publication and two accounts whose owners agree to the public test. Tell the participant that marking interest publishes a record under their DID. Copies may remain elsewhere after removal.
+
+1. Follow [Share a talk idea with other researchers](../docs/journeys/share_a_talk_idea_with_other_researchers/README.md) with a verified ATproto account. Create the forum, publish the talk and open the shared link while signed out. Check the public count includes the author once. As the author, confirm the talk appears under **My interests** and has no toggle.
+2. Verify `/oauth-client-metadata.json` uses the deployment's HTTPS callback and advertises `authorization_code` and `refresh_token`. For the default namespace, the full scope is `atproto repo:org.openonlineforums.bookmark?action=create&action=delete`. The [repository permission](https://atproto.com/specs/permission#repo) covers only bookmark creation and deletion. The app password belongs to the forum and talk repository.
+3. In a separate browser, follow [Find the sessions I want to attend](../docs/journeys/find_the_sessions_i_want_to_attend/README.md). Open the talk signed out, select **Mark interest** and cancel at the provider. Verify the count and participant repository are unchanged. Retry with the second account and approve the requested access. Check the original talk opens, the count rises by one and reloading keeps it there. Verify one record at `at://<participant DID>/<LEXICON_NAMESPACE>.bookmark/<talk ID>` with `session` equal to `at://<PDS_DID>/<LEXICON_NAMESPACE>.talk/<talk ID>`. The signed-out page should show the same total.
+4. Check the hosted session cookie has `Secure`, `HttpOnly`, `SameSite=Lax` and a 12-hour lifetime. The server holds the [OAuth grant](https://atproto.com/specs/oauth) in memory for that browser session. Signing out, expiry and application restart discard access. Authentication with identity permission alone still permits forum creation and publication. If the provider granted identity alone, sign in again with bookmark permission before marking or removing interest.
+5. During planned maintenance, restart the app and reopen both public URLs. Verify the total persists. Sign in again as the participant, open **My interests**, select **Remove interest** and confirm the count falls by one and the record is gone. Check the same talk link still works.
+
 ### Maintain the AppView
 
 The AppView is a versioned, rebuildable SQLite projection of the application PDS records. A complete snapshot stays available across restarts while the PDS is unreachable. Before the first complete snapshot, public data requests return 503 and the `/api/forums` activation probe waits for recovery until its deadline, then activation fails. Failed synchronization retries with backoff. Restart the app with `sudo /opt/open-online-forums/deploy.sh refresh` to request a fresh synchronization. A schema version change rebuilds the projection, and rollback to an older image must preserve the older version's usable data or rebuild it from the PDS. Keep the PDS available when rebuilding or rolling back to an image without a compatible saved snapshot.
 
-On startup the app checks the repository head and downloads a fresh export when it differs from the saved snapshot. Confirmed site writes update the view immediately. The app does not routinely poll for external edits. After changes made outside the site, run `sudo /opt/open-online-forums/deploy.sh refresh` to check and reconcile the view.
+On startup the app checks the repository head and downloads a fresh export when it differs from the saved snapshot. Confirmed site writes update the view immediately. After external changes to forums or talks, run `sudo /opt/open-online-forums/deploy.sh refresh` to check and reconcile the view.
 
-To rebuild a suspect index even when the PDS commit has not changed, first stop the deployment timer and wait for any active deployment service job as described in [Retry a rejected first activation](#retry-a-rejected-first-activation). Confirm the PDS is reachable. Stop the app container, move the entire `/var/lib/open-online-forums/appview` directory to a new unused backup name, and create a fresh directory at the original path owned by `1000:1000` with mode `0700`. Moving the directory preserves the SQLite database and its sidecar files together. Run `sudo /opt/open-online-forums/deploy.sh refresh`, verify that `/api/forums` returns a valid array and expected records, then resume the timer. Keep the backup until the rebuilt view has been verified. If rebuilding fails, stop the app and restore the saved directory before restarting it.
+During a planned recovery check, start with a complete snapshot and arrange an interruption of the app's access to the application PDS. Restart the app. Verify the directory, forum and talk links still open from the snapshot. Restore connectivity and confirm the next synchronization picks up the current repository head.
+
+To rebuild a suspect forum index even when the PDS commit has not changed, stop the deployment timer and wait for any active deployment job as described in [Retry a rejected first activation](#retry-a-rejected-first-activation). Confirm the application PDS is reachable and stop the app container. Under `/var/lib/open-online-forums/appview`, move only `appview.sqlite` and its SQLite files `appview.sqlite-wal`, `appview.sqlite-shm` and `appview.sqlite-journal`, where present, into a new protected backup directory.
+
+**Leave `appview.sqlite.interests` and all of its SQLite files in place.** That database holds the list of known participants. Avoid a wildcard such as `appview.sqlite*`, which would include it. Run `sudo /opt/open-online-forums/deploy.sh refresh`, verify that `/api/forums` returns the expected records and check interest counts. If rebuilding fails, stop the app, set aside the failed forum index and restore the saved forum files before restarting. Resume the timer after verification.
+
+### Maintain participant bookmarks
+
+On first startup after the upgrade, the app creates `${APPVIEW_PATH}.interests` in the existing writable mount. Keep the same application DID and lexicon namespace during upgrades, host moves and rollbacks. Existing talks already count their authors. Migration requires no edits to the published talks or writes on behalf of their authors.
+
+The app remembers participant DIDs encountered during bookmark operations. It resolves each known participant's current PDS and reads the public collection at startup and every 15 minutes. A successful scan replaces that participant's indexed bookmarks, including external changes and deletions. Failed scans retain the last successful result. With a participant's agreement, ask them to remove their own test record in another client. After the next scan, reload the talk and verify the count falls. If the participant moves PDS, check the DID resolves to the new host and repeat the check there.
+
+Back up `/var/lib/open-online-forums/appview/appview.sqlite.interests` using SQLite’s `.backup` command and check `PRAGMA integrity_check` on the backup. Keep a recent copy in restricted storage. A forum export cannot recover the list of participant DIDs. If the interest database is lost, pause deployments and stop the app. Set aside the current interest database with any journal, WAL and SHM files. Restore the checked backup at the same path with owner `1000:1000` and mode `0600`. Refresh the release and verify counts after synchronization before resuming deployments. Participants missing from the backup become known again through later bookmark actions.
 
 ### Retry a rejected first activation
 

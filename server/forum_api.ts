@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { parseSessionApiPath, parseSessionsApiPath } from '../client/api_paths.ts'
+import { parseBookmarkApiPath, parseInterestsApiPath, parseSessionApiPath, parseSessionsApiPath } from '../client/api_paths.ts'
 import { atprotoCallbackPath, type AtprotoAuthentication } from '../src/adapters/authentication/atproto/index.ts'
 import { forumOneClickApiPath } from '../src/app/forum_email_paths.ts'
 import type { Account } from '../src/domain/account.ts'
@@ -7,9 +7,11 @@ import { invalidEstimatedDurationMessage } from '../src/domain/estimated_duratio
 import { invalidPresentationLanguageMessage, type TalkInput } from '../src/domain/talk.ts'
 import { AppViewUnavailable, type Persistence } from '../src/ports/persistence.ts'
 import { browseForums } from '../src/use_cases/browse_forums/browse_forums.ts'
+import { browseInterests } from '../src/use_cases/browse_sessions/browse_interests.ts'
 import { browseSessions } from '../src/use_cases/browse_sessions/browse_sessions.ts'
 import { createForum } from '../src/use_cases/create_forum/create_forum.ts'
 import { editRequiresSignIn, editTalk } from '../src/use_cases/edit_talk/edit_talk.ts'
+import { setInterest } from '../src/use_cases/mark_interest/set_interest.ts'
 import { publishTalk } from '../src/use_cases/publish_talk/publish_talk.ts'
 import { readSession } from '../src/use_cases/read_session/read_session.ts'
 import { browserAuthentication } from './browser_authentication.ts'
@@ -21,7 +23,7 @@ interface ExtraRoute {
   response: ServerResponse
   path: string
   params: URLSearchParams
-  signIn(account: Account): void
+  signIn(account: Account, input: Record<string, unknown>): Promise<void>
 }
 
 export interface ForumApiOptions {
@@ -53,7 +55,7 @@ function readTalkFields(input: Record<string, unknown>): TalkInput {
 }
 
 export function createForumApi({
-  origin, atproto, persistence: { forums, sessions, forumQueries, sessionQueries },
+  origin, atproto, persistence: { bookmarks, forums, sessions, forumQueries, interestQueries, sessionQueries },
   now = () => new Date(), sessionNow = Date.now, mail, ready, extraRoute,
 }: ForumApiOptions): ForumApi {
   const site = new URL(origin)
@@ -61,7 +63,7 @@ export function createForumApi({
   if (!secure && (site.protocol !== 'http:' || site.hostname !== '127.0.0.1')) {
     throw new Error('The forum API requires HTTPS or an HTTP loopback address.')
   }
-  const forRequest = browserAuthentication(atproto, secure, sessionNow)
+  const forRequest = browserAuthentication(atproto, secure, sessionNow, sessionQueries)
   const readyToServe = ready?.then(() => true, () => false)
   const emailRoute = createForumEmailRoutes(mail, forums, now)
 
@@ -87,6 +89,13 @@ export function createForumApi({
         const slug = params.get('slug')
         if (slug !== null) return sendJson(response, 200, await forumQueries.findForumBySlug(slug))
         return sendJson(response, 200, await browseForums(forumQueries))
+      }
+      const interestsForumId = parseInterestsApiPath(path)
+      if (interestsForumId) {
+        const rows = await browseInterests(interestQueries, interestsForumId, authentication.activeAccount())
+        return rows
+          ? sendJson(response, 200, rows)
+          : sendJson(response, 404, { message: 'The requested forum could not be opened.' })
       }
       if (sessionRoute) {
         const page = await readSession(sessionQueries, sessionRoute.forumId, sessionRoute.sessionId)
@@ -114,6 +123,25 @@ export function createForumApi({
     }
 
     if (request.method === 'POST') {
+      const bookmark = parseBookmarkApiPath(path)
+      if (bookmark) {
+        const { forumId, sessionId } = bookmark
+        const input = await readJsonObject(request)
+        const account = authentication.activeAccount()
+        assertExpectedAccount(account, input, 'required')
+        const { interested } = input
+        if (typeof interested !== 'boolean') throw new RequestError(400, 'Choose whether to mark interest.')
+        const intent = readOptionalString(input, 'intent')
+        if (intent !== undefined) authentication.consumeBookmark(intent, forumId, sessionId, interested)
+        const result = await setInterest({
+          sessions, bookmarks: authentication.sessionBookmarks(bookmarks),
+        }, account, forumId, sessionId, interested)
+        if (!result.ok) return sendResult(response, result)
+        const rows = await browseInterests(interestQueries, forumId, account)
+        const row = rows?.find(item => item.sessionId === sessionId)
+        if (!row) throw new RequestError(503, 'Your interests could not be loaded. Try again.')
+        return sendJson(response, 200, row)
+      }
       if (path === '/auth/start') return authentication.startAtproto()
       if (path === '/sign-out') {
         if (request.headers['content-type']) {
@@ -145,7 +173,7 @@ export function createForumApi({
       }
     }
 
-    if (await extraRoute?.({ request, response, path, params, signIn: authentication.signIn })) return
+    if (await extraRoute?.({ request, response, path, params, signIn: authentication.signInWithAccount })) return
     request.resume()
     sendJson(response, 404, { message: 'The requested page could not be opened.' })
   }

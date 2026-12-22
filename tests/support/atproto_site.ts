@@ -24,7 +24,7 @@ export async function startAuthenticationSite(plugin?: PluginOption) {
           if (params.get('state') !== callbackState || params.get('code') !== 'approved') {
             throw new Error('Provider declined the request.')
           }
-          return { did: 'did:plc:authenticated-account', handle: 'verified.example.org' }
+          return { account: { did: 'did:plc:authenticated-account', handle: 'verified.example.org' } }
         },
       }
     },

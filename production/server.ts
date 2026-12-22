@@ -16,6 +16,7 @@ type EmailWebhook = (request: Request) => Promise<Response>
 
 type HostedHandlerOptions =
   Pick<ForumApiOptions, 'origin' | 'atproto' | 'persistence' | 'now'> & {
+    lexiconNamespace: string
     assetsDirectory: string
     mail: { emails: ForumEmailRoutesOptions['emails']; webhook: EmailWebhook }
   }
@@ -139,8 +140,8 @@ function receiveEmailEvent(request: IncomingMessage, response: ServerResponse, u
   })
 }
 
-export async function createHostedHandler({ assetsDirectory, mail, ...api }: HostedHandlerOptions): Promise<RequestListener> {
-  const metadata = JSON.stringify(hostedAtprotoClientMetadata(api.origin))
+export async function createHostedHandler({ assetsDirectory, mail, lexiconNamespace, ...api }: HostedHandlerOptions): Promise<RequestListener> {
+  const metadata = JSON.stringify(hostedAtprotoClientMetadata(api.origin, lexiconNamespace))
   const site = new URL(api.origin)
   const { index, assets } = await loadAssets(assetsDirectory)
   const forumApi = createForumApi({ ...api, mail: { emails: mail.emails, allowSignup: createEmailSignupLimit() } })

@@ -32,6 +32,7 @@ const alice = { did: 'did:web:alice.example.org', handle: 'alice.example.org' }
 async function withHosted(assetsDirectory: string, persistence: Persistence, mail: HostedMailFixture, use: (url: string) => Promise<void>) {
   const handler = await createHostedHandler({
     origin: publicOrigin,
+    lexiconNamespace: 'org.openonlineforums',
     atproto: { async begin() { throw new Error('Unexpected authentication request') } },
     persistence,
     assetsDirectory,
@@ -180,7 +181,8 @@ test('routes health, public metadata, and API separately from HTML', async ({ ho
   expect(await metadata.json()).toMatchObject({
     client_id: publicOrigin + '/oauth-client-metadata.json',
     redirect_uris: [publicOrigin + '/api/auth/callback'],
-    scope: 'atproto',
+    scope: 'atproto repo:org.openonlineforums.bookmark?action=create&action=delete',
+    grant_types: ['authorization_code', 'refresh_token'],
     dpop_bound_access_tokens: true,
   })
   const forums = await request.get(hosted + '/api/forums', { headers })
@@ -310,6 +312,7 @@ test('signed hard bounces suppress an address across forums and one-click stops 
 test('rejects startup when the frontend build is absent', async ({ directory, mail }) => {
   await expect(createHostedHandler({
     origin: publicOrigin,
+    lexiconNamespace: 'org.openonlineforums',
     atproto: { async begin() { throw new Error('Unexpected authentication request') } },
     persistence: createInMemoryPersistence(),
     assetsDirectory: directory,
@@ -320,6 +323,7 @@ test('rejects startup when the frontend build is absent', async ({ directory, ma
 test('requires an HTTPS public origin at handler creation', async ({ assetsDirectory, mail }) => {
   const options = {
     origin: publicOrigin,
+    lexiconNamespace: 'org.openonlineforums',
     atproto: { async begin() { throw new Error('Unexpected authentication request') } },
     persistence: createInMemoryPersistence(),
     assetsDirectory,
@@ -368,7 +372,7 @@ test('fails closed when a hosted setting is missing or malformed', ({ directory 
     ['PDS_DID', 'not-a-did'], ['PDS_APP_PASSWORD', undefined], ['PDS_APP_PASSWORD', 'first\nsecond'],
     ['APPVIEW_PATH', ''], ['APPVIEW_PATH', '\0'],
     ['LEXICON_NAMESPACE', undefined], ['LEXICON_NAMESPACE', 'org.example.openonlineforums'],
-    ['LEXICON_NAMESPACE', 'single'],
+    ['LEXICON_NAMESPACE', 'single'], ['LEXICON_NAMESPACE', 'x.'.repeat(154) + 'k'],
   ] as const) {
     expect(() => readHostedConfig({ ...environment, [key]: value })).toThrow(/ORIGIN|HOST|PORT|PDS_|LEXICON_NAMESPACE|APPVIEW_PATH/)
   }

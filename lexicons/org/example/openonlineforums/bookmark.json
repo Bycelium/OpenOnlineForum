@@ -1,0 +1,18 @@
+{
+  "lexicon": 1,
+  "id": "org.example.openonlineforums.bookmark",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "Public interest in a session, stored in the participant's repository under the session's UUID.",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": ["session"],
+        "properties": {
+          "session": { "type": "string", "format": "at-uri", "description": "Stable URI of the talk in the forum application's repository." }
+        }
+      }
+    }
+  }
+}

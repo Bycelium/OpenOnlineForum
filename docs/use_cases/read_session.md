@@ -8,6 +8,12 @@ A reader wants to open an exact session from its public link.
 - **When** he opens `/rethink-scientific-incentives/who-gets-credit-for-replication`
 - **Then** the forum banner shows the name and founding description, and the linked session opens in its place in the [session list](browse_sessions.md). Charlie sees its title, **Talk** label, **Published by** credit with the author’s handle, publication date, and plain-text abstract with its line breaks preserved. Below the abstract, he sees the author’s **15-minute** estimate and **English** presentation language. He can [copy the same public link](share_session.md) by opening **Share** beside the title and selecting **Copy link**.
 
+## See public interest
+
+- **Given** a reader opens a talk with a [bookmark](../domain/bookmark.md)
+- **When** the details appear
+- **Then** the action row shows the public interest count. A reader who can [mark interest](mark_interest.md) sees an outlined raised hand. A reader who has bookmarked it sees a filled hand and can [remove interest](remove_interest.md).
+
 ## Open an unavailable session
 
 - **Given** Charlie has a link with a talk slug that does not exist in the forum named by the link

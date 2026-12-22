@@ -22,16 +22,18 @@ try {
   const seed = network.getSeedClient()
   const password = randomUUID()
   const accounts = {}
+  const participantPasswords = {}
 
   for (const [name, handle] of [
     ['alice', 'alice.example.org'],
     ['bob', 'bob.example.org'],
     ['founder', 'openonlineforums.example.org'],
   ]) {
+    const accountPassword = name === 'founder' ? password : randomUUID()
     const { did } = await seed.createAccount(name, {
       handle,
       email: `${name}@example.org`,
-      password: name === 'founder' ? password : randomUUID(),
+      password: accountPassword,
     })
     const identityUrl = new URL(`/${did}`, network.plc.url)
     const response = await fetch(identityUrl, { signal: AbortSignal.timeout(5_000) })
@@ -43,6 +45,7 @@ try {
       entry.id === '#atproto_pds' && entry.serviceEndpoint === network.pds.ctx.cfg.service.publicUrl,
     ))
     accounts[name] = { did, handle }
+    if (name !== 'founder') participantPasswords[did] = accountPassword
   }
 
   if (!stopping.signal.aborted && process.connected) {
@@ -51,6 +54,7 @@ try {
       repoDid: accounts.founder.did,
       password,
       accounts,
+      participantPasswords,
     }, error => error ? reject(error) : resolve()))
   }
   await shutdown

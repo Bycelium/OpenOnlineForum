@@ -3,25 +3,43 @@ import { forumNamesMatch } from '../../../domain/forum_name.ts'
 import { allocateForumSlug, allocateSessionSlug } from '../../../domain/slug.ts'
 import { AppViewUnavailable, type Persistence } from '../../../ports/persistence.ts'
 import { openAppView } from './app_view.ts'
+import { createBookmarkRepository, type ParticipantClients } from './bookmarks.ts'
+import { openInterestView } from './interest_view.ts'
 import { createPdsClient, isPdsError, PdsError, type PdsOptions } from './pds_client.ts'
 import {
   accountCredit, createRecordCodecs, recordId, recordUri, requireRecordId,
   type Collection, type ForumRecord, type TalkRecord,
 } from './records.ts'
 import { decodeSnapshot } from './snapshot.ts'
+import { startBookmarkSync } from './sync_bookmarks.ts'
 
 const maxWriteAttempts = 6
 const initialRetryDelay = 1_000
 const maxRetryDelay = 30_000
 
 export async function createAtprotoPersistence(
-  options: PdsOptions & { lexiconNamespace?: string; appViewPath?: string; initialSync?: 'background' | 'wait' },
+  options: PdsOptions & {
+    lexiconNamespace?: string
+    appViewPath?: string
+    initialSync?: 'background' | 'wait'
+    participantClients?: ParticipantClients
+  },
 ): Promise<Persistence & { close(): void }> {
   const { repoDid, lexiconNamespace, appViewPath = ':memory:', initialSync = 'wait' } = options
   const codecs = createRecordCodecs(lexiconNamespace)
   const { forumCollection, talkCollection, decodeForum, decodeTalk, validateRecord } = codecs
   const pds = createPdsClient(options)
   const appView = openAppView(appViewPath, repoDid, forumCollection, talkCollection)
+
+  const interestPath = appViewPath === ':memory:' ? appViewPath : `${appViewPath}.interests`
+  let interests: ReturnType<typeof openInterestView>
+  try {
+    interests = openInterestView(interestPath, recordUri(repoDid, talkCollection, ''), appView.sessionQueries)
+  } catch (error) {
+    appView.close()
+    throw error
+  }
+  const worker = startBookmarkSync(repoDid, codecs, interests, options.participantClients, options.fetch)
 
   let pending = Promise.resolve()
   let syncing: Promise<void> | undefined
@@ -181,9 +199,14 @@ export async function createAtprotoPersistence(
   }
 
   const starting = synchronize()
-  if (initialSync === 'wait' && !appView.ready()) await starting
+  if (initialSync === 'wait') {
+    if (!appView.ready()) await starting
+    await worker.starting
+  }
 
   return {
+    bookmarks: createBookmarkRepository(repoDid, codecs, interests, worker.cancel, options.participantClients),
+    interestQueries: interests.interestQueries,
     forums: {
       async loadForum(id) {
         requireAppView()
@@ -256,6 +279,8 @@ export async function createAtprotoPersistence(
       if (closed) return
       closed = true
       clearTimeout(retry)
+      worker.close()
+      interests.close()
       appView.close()
     },
   }

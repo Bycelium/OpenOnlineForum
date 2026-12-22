@@ -10,6 +10,7 @@ export function createInMemoryPersistence(): Persistence {
   const forums = new Map<string, Forum>()
   const forumsBySlug = new Map<string, Forum>()
   const sessions = new Map<string, Session>()
+  const bookmarks = new Map<string, Set<string>>()
 
   function findByName(name: string): Forum | null {
     for (const forum of forums.values()) {
@@ -28,6 +29,24 @@ export function createInMemoryPersistence(): Persistence {
   }
 
   return {
+    bookmarks: {
+      async setInterest(did, sessionId, interested) {
+        const participants = bookmarks.get(sessionId) ?? new Set<string>()
+        if (interested) participants.add(did)
+        else participants.delete(did)
+        bookmarks.set(sessionId, participants)
+      },
+    },
+    interestQueries: {
+      async listInterests(forumId, viewerDid) {
+        if (!forums.has(forumId)) return null
+        return sessionsFor(forumId).map(({ id, author }) => {
+          const participants = new Set(bookmarks.get(id))
+          participants.add(author.did)
+          return { sessionId: id, count: participants.size, interested: viewerDid !== undefined && participants.has(viewerDid) }
+        })
+      },
+    },
     forums: {
       async addForum(draft) {
         const existing = findByName(draft.name)
