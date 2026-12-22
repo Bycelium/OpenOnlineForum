@@ -109,7 +109,8 @@ test('Alice can retry signing out from the session form and Bob can publish afte
   await page.getByRole('spinbutton', { name: 'Estimated duration', exact: true }).fill('15')
   await page.getByRole('textbox', { name: 'Presentation language', exact: true }).fill('English')
   await page.getByRole('button', { name: 'Publish session' }).click()
-  await expect(page.getByRole('article', { name: bobTitle }).getByText('@bob.example.org', { exact: true })).toBeVisible()
+  const byline = page.getByRole('article', { name: bobTitle }).getByTitle('@bob.example.org', { exact: true })
+  await expect(byline.getByText('Bob', { exact: true })).toBeVisible()
 })
 
 test('open author forms preserve Alice’s drafts when another tab switches to Bob', async ({ page, request }) => {

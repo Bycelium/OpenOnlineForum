@@ -6,7 +6,19 @@ A visitor wants to scan and read sessions in a forum.
 
 - **Given** **Rethink Scientific Incentives** has **Who gets credit for replication?** and a more recently published talk titled **Rewarding shared research data**
 - **When** Charlie opens the forum’s public address while signed out
-- **Then** the **Sessions** region lists both sessions collapsed, newest first. Each summary shows its title, **Talk** label, author’s handle, public interest count, and publication date, such as **19 Dec 2026** for a session published on that UTC day. The tinted list header groups **Sessions** with the date sort and has a darker bottom divider. **Add a session** appears as the final full-width row with a leading plus icon.
+- **Then** the **Sessions** region lists both sessions collapsed, newest first. Each summary shows its title, **Talk** label, author credit, public interest count, and publication date, such as **19 Dec 2026** for a session published on that UTC day. The tinted list header groups **Sessions** with the date sort and has a darker bottom divider. **Add a session** appears as the final full-width row with a leading plus icon.
+
+## Show the session author credit
+
+- **Given** a session has a published author DID and `@handle`
+- **When** its row appears in the forum list
+- **Then** the author credit shows their public Bluesky display name and circular avatar thumbnail when available from a lookup by that exact DID. The published `@handle` is available in the native hover title and appears once in the session link’s accessible description. If the display name is missing or lookup fails, the credit shows the published `@handle`. A missing or failed avatar image leaves no broken image icon. Optional profile data never delays the session list. The author credit does not navigate to a profile. The local demo provides profile data for Alice and Bob.
+
+## Fit the published handle beside the name
+
+- **Given** the author credit has both a display name and a published `@handle`
+- **When** the row has space for both on one line
+- **Then** a distinct handle follows the name in smaller, muted text. The name has priority at narrower widths. Compare the names after trimming whitespace and ignoring case and a leading `@`.
 
 ## Reverse the session order
 

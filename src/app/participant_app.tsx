@@ -3,6 +3,7 @@ import { ForumBanner } from '../components/forum_banner.tsx'
 import { ForumSessionsSkeleton, PendingForumBanner, useDelayedLoading } from '../components/public_loading.tsx'
 import type { Account } from '../domain/account.ts'
 import type { TalkInput } from '../domain/talk.ts'
+import type { AuthorProfile, LookupAuthorProfiles } from '../ports/queries/author_profiles.ts'
 import type { SessionInterest } from '../ports/queries/interest_queries.ts'
 import type { ForumView } from '../ports/queries/forum_queries.ts'
 import type { SessionDetails, SessionPage, SessionSummary } from '../ports/queries/session_queries.ts'
@@ -35,6 +36,7 @@ export interface ParticipantApi {
 
 interface ParticipantAppProps {
   api: ParticipantApi
+  lookupAuthorProfiles: LookupAuthorProfiles
   renderSignIn: (onSignIn: (account: Account, intent?: string) => void, returnTo: string, standalone: boolean, bookmark?: BookmarkSignIn) => ReactNode
   renderForumHeader?: (forum: ForumView) => ReactNode
 }
@@ -89,7 +91,7 @@ function UnavailablePage({ title, message, retry }: { title: string; message: st
   )
 }
 
-function SignInRoute({ api, renderSignIn, bookmark }: ParticipantAppProps & { bookmark?: BookmarkSignIn }) {
+function SignInRoute({ api, renderSignIn, bookmark }: Pick<ParticipantAppProps, 'api' | 'renderSignIn'> & { bookmark?: BookmarkSignIn }) {
   const { result, retry } = useRemoteValue(api.activeAccount)
   const destination = safeSignInReturnPath(new URLSearchParams(window.location.search).get('returnTo'))
   const [retryIntent] = useState(() => bookmarkSignInIntent(window.location.hash))
@@ -332,9 +334,9 @@ function HomeRoute({ api, cachedForums, onDirectoryLoaded, navigate, restorePosi
 }
 
 function PublicForumRoute({
-  api, account, forumSlug, sessionSlug, knownForum, renderForumHeader, navigate, restorePosition,
+  api, account, forumSlug, sessionSlug, knownForum, lookupAuthorProfiles, renderForumHeader, navigate, restorePosition,
   interestsOnly, openSignIn, takeBookmarkIntent, goTo,
-}: Pick<ParticipantAppProps, 'api' | 'renderForumHeader'> & PublicNavigation & {
+}: Pick<ParticipantAppProps, 'api' | 'lookupAuthorProfiles' | 'renderForumHeader'> & PublicNavigation & {
   account: Account | null | undefined
   interestsOnly: boolean
   openSignIn: (destination: string, target: BookmarkTarget) => void
@@ -352,11 +354,24 @@ function PublicForumRoute({
   const sessionList = useRemoteValue(list)
   const summaries = sessionList.result.state === 'ready' ? sessionList.result.value : undefined
   const sessions = useMemo(() => summaries?.map(summary => ({ ...summary, href: sessionPath(forumSlug, summary.slug) })), [forumSlug, summaries])
+  const [authorProfiles, setAuthorProfiles] = useState<ReadonlyMap<string, AuthorProfile>>()
   const interests = useForumInterests(api, forumId, account)
   const currentSession = sessions?.find(session => session.slug === sessionSlug)
   const baseForumHref = forumPath(forumSlug)
   const myInterestsHref = `${baseForumHref}?interests=mine`
   const currentInterest = currentSession && interests.values?.get(currentSession.id)
+
+  useEffect(() => {
+    if (!summaries?.length) return
+    const authorDids = [...new Set(summaries.map(session => session.author.did))]
+    const controller = new AbortController()
+    const { signal } = controller
+    void lookupAuthorProfiles(authorDids, signal).then(
+      profiles => { if (!signal.aborted) setAuthorProfiles(profiles) },
+      () => {},
+    )
+    return () => controller.abort()
+  }, [lookupAuthorProfiles, summaries])
 
   useEffect(() => {
     if (!account || !currentSession || !interests.values) return
@@ -420,6 +435,7 @@ function PublicForumRoute({
         <ReadSessionPage
           forum={forum}
           sessions={sessions}
+          authorProfiles={authorProfiles}
           sessionSlug={sessionSlug}
           loadSession={loadSession}
           authorEditor={account ? {
@@ -454,7 +470,7 @@ function PublicForumRoute({
   )
 }
 
-function PublicRoutes({ api, renderForumHeader, renderSignIn }: ParticipantAppProps) {
+function PublicRoutes({ api, lookupAuthorProfiles, renderForumHeader, renderSignIn }: ParticipantAppProps) {
   const { pathname, search, navigate, goTo, restorePosition } = usePublicNavigation()
   const [bookmark, setBookmark] = useState<BookmarkTarget>()
   const returnedIntent = useRef<{ pathname: string; token: string } | undefined>(undefined)
@@ -523,6 +539,7 @@ function PublicRoutes({ api, renderForumHeader, renderSignIn }: ParticipantAppPr
         <PublicForumRoute
           key={forumSlug}
           api={api}
+          lookupAuthorProfiles={lookupAuthorProfiles}
           account={accountState.state === 'loading' ? undefined : account}
           interestsOnly={interestsOnly}
           openSignIn={openSignIn}

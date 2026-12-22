@@ -134,7 +134,44 @@
 }
 
 .session-summary-author {
-  overflow-wrap: anywhere;
+  display: flex;
+  min-inline-size: 0;
+  min-block-size: 1.375rem;
+  align-items: center;
+  gap: .375rem;
+}
+
+.session-author-avatar {
+  flex: none;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.session-author-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: .375rem;
+  min-inline-size: 0;
+  max-block-size: 1lh;
+  line-height: 1.5;
+  overflow: clip;
+}
+
+.session-author-name {
+  flex: none;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-author-handle {
+  flex: none;
+  font-size: .8125rem;
+  white-space: nowrap;
 }
 
 .session-date { white-space: nowrap; }
@@ -154,7 +191,7 @@
   --session-summary-padding: .375rem;
   --session-interest-column-min: 3.5rem;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(9rem, 15%) minmax(var(--session-interest-column-min), max-content) var(--session-date-column);
+  grid-template-columns: minmax(0, 1fr) auto minmax(9rem, 16%) minmax(var(--session-interest-column-min), max-content) var(--session-date-column);
   column-gap: .75rem;
 }
 
@@ -368,29 +405,18 @@
     text-align: end;
   }
 
-  .session-summary-meta {
+  .session-skeleton-row .session-summary-meta {
     grid-template-columns: auto 1fr auto;
     justify-items: start;
   }
 
-  .session-summary-author {
-    grid-column: 1 / -1;
-    grid-row: 2;
+  .session-row {
+    --session-date-column: 5.625rem;
+    column-gap: .375rem;
   }
 
   .session-summary-meta .session-date {
     justify-self: end;
     padding-inline-start: 0;
   }
-
-  .session-row { grid-template-rows: auto auto auto; }
-
-  .session-row .session-summary-meta {
-    grid-template-rows: subgrid;
-    grid-row: 2 / -1;
-  }
-
-  .session-row .session-summary-author { grid-row: 1; }
-  .session-row .session-summary-meta :is(.session-format, .session-date) { grid-row: 2; }
-  .session-row-interest { grid-row: 3; }
 }

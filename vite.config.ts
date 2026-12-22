@@ -1,5 +1,6 @@
 import { defineConfig, type CommonServerOptions, type ConfigEnv, type Connect, type HttpServer, type Plugin, type UserConfig } from 'vite'
 import { createForumApi, lettermintTestRecipient } from './demo/forum_api.ts'
+import { offlineDemoAccounts } from './demo/demo_accounts.ts'
 import { readDemoMail } from './demo/mail.ts'
 import { createAtprotoAuthentication } from './src/adapters/authentication/atproto/index.ts'
 
@@ -19,9 +20,19 @@ export const demoServerFileSystem = {
   ],
 }
 
-export function demoClientEntry(lettermintPreview = false): Plugin {
+export function demoClientEntry({ lettermintPreview = false, accounts = offlineDemoAccounts }: {
+  lettermintPreview?: boolean
+  accounts?: ForumServices['accounts']
+} = {}): Plugin {
   return {
     name: 'forum-demo-client',
+    config() {
+      return {
+        define: {
+          __DEMO_AUTHOR_DIDS__: JSON.stringify({ alice: accounts.alice.did, bob: accounts.bob.did }),
+        },
+      }
+    },
     transformIndexHtml: {
       order: 'pre',
       handler: html => ({
@@ -63,7 +74,7 @@ export function demoViteConfig(mode: string, { terminal = false, ...services }: 
 
   return {
     envDir: false,
-    plugins: [demoClientEntry(Boolean(services.mail)), {
+    plugins: [demoClientEntry({ lettermintPreview: Boolean(services.mail), accounts: services.accounts }), {
       name: 'forum-demo',
       configureServer(server) {
         const setup = registerForumApi(server, server.config.server)

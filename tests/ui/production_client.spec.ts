@@ -2,7 +2,7 @@ import { once } from 'node:events'
 import { readdir, readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test'
 import { build } from 'vite'
 import { createHostedHandler } from '../../production/server.ts'
 import { createForumEmailStore } from '../../src/adapters/persistence/forum_emails/index.ts'
@@ -13,6 +13,7 @@ import { markInterestLabel, publicInterestNotice, removeInterestLabel } from './
 
 const site = new URL('https://pilot.example.test')
 const callbackState = 'pilot-authorization-state'
+const authorProfiles = 'https://public.api.bsky.app/xrpc/app.bsky.actor.getProfiles?**'
 const authorizationUrl = new URL('https://accounts.example.test/authorize')
 
 async function connectToHostedServer(context: BrowserContext, backend: string) {
@@ -23,6 +24,10 @@ async function connectToHostedServer(context: BrowserContext, backend: string) {
       json: { actors: query === 'alice' ? [{ handle: 'alice.pilot.example.test', displayName: 'Alice', avatar: 'https://cdn.bsky.app/alice.svg' }] : [] },
     })
   })
+  await context.route(authorProfiles, route => route.fulfill({
+    status: 503,
+    headers: { 'access-control-allow-origin': '*' },
+  }))
   await context.route('https://cdn.bsky.app/**', route => route.fulfill({
     contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><circle cx="5" cy="5" r="5"/></svg>',
@@ -160,10 +165,43 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
     const reader = await browser.newPage()
     try {
       await connectToHostedServer(reader.context(), backend)
+      let pendingProfiles: Route | undefined
+      await reader.route(authorProfiles, route => { pendingProfiles = route }, { times: 1 })
       await reader.goto(publicLink)
       const talk = reader.getByRole('article', { name: title })
+      const authorHandle = `@${alice.handle}`
       await expect(talk).toContainText('Give replication teams credit for their work.')
-      await expect(talk).toContainText(`@${alice.handle}`)
+      await expect(talk.getByText(authorHandle, { exact: true })).toBeVisible()
+      await expect.poll(() => pendingProfiles?.request().url()).toBeDefined()
+      expect(new URL(pendingProfiles!.request().url()).searchParams.getAll('actors')).toEqual([alice.did])
+
+      await talk.getByRole('link', { name: 'Collapse session' }).click()
+      const openTalk = reader.getByRole('link', { name: title, exact: true })
+      await expect(openTalk.getByText(authorHandle, { exact: true })).toBeVisible()
+      await expect(talk).toHaveCount(0)
+
+      const avatar = `https://cdn.bsky.app/img/avatar/plain/${alice.did}/cid@jpeg`
+      await pendingProfiles!.fulfill({
+        headers: { 'access-control-allow-origin': '*' },
+        json: { profiles: [
+          { did: bob.did, handle: alice.handle, displayName: 'Wrong author' },
+          { did: alice.did, handle: 'renamed.pilot.example.test', displayName: 'Alice Research', avatar },
+        ] },
+      })
+      const displayName = 'Alice Research'
+      await expect(openTalk.getByText(displayName, { exact: true })).toBeVisible()
+      await expect(openTalk.getByTitle(authorHandle)).toBeVisible()
+      await expect(openTalk).toHaveAccessibleDescription(new RegExp(authorHandle.replaceAll('.', '\\.')))
+      const bylineAvatar = openTalk.locator('img')
+      await expect(bylineAvatar).toHaveAttribute('src', avatar.replace('/img/avatar/', '/img/avatar_thumbnail/'))
+      await expect.poll(() => bylineAvatar.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+      await openTalk.click()
+      await expect(talk.getByText(displayName, { exact: true })).toBeVisible()
+
+      const forum = await persistence.forumQueries.findForumByName('Research Credit')
+      expect(forum).not.toBeNull()
+      const published = await persistence.sessionQueries.listSessions(forum!.id)
+      expect(published?.find(session => session.title === title)?.author).toEqual(alice)
       await expect(reader.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
       await reader.getByRole('button', { name: 'Subscribe by email' }).click()
       const signup = reader.getByRole('form', { name: 'Subscribe by email' })
@@ -198,7 +236,24 @@ test('two ATproto accounts can create forums and publish talks in the hosted bui
       await expect(reader).toHaveURL(publicLink)
       await expect(talk.getByRole('button', { name: removeInterestLabel, exact: true })).toBeVisible()
       await expect(talk.getByLabel('2 interested', { exact: true })).toBeVisible()
+      const matchingName = `  ${authorHandle.toUpperCase()}  `
+      await reader.route(authorProfiles, route => route.fulfill({
+        headers: { 'access-control-allow-origin': '*' },
+        json: { profiles: [{ did: alice.did, displayName: matchingName }] },
+      }), { times: 1 })
       await reader.reload()
+      const matchingByline = talk.getByTitle(authorHandle, { exact: true })
+      await expect(matchingByline.getByText(matchingName.trim(), { exact: true })).toBeVisible()
+      await expect(matchingByline.locator('.session-author-handle')).toHaveCount(0)
+      const publishedCredit = authorHandle.replaceAll('.', '\\.')
+      await expect(talk.getByRole('link', { name: 'Collapse session' }))
+        .toHaveAccessibleDescription(new RegExp(`^Talk Published by ${publishedCredit} \\d`))
+
+      const lookupFailure = reader.waitForResponse(response =>
+        response.url().startsWith('https://public.api.bsky.app/xrpc/app.bsky.actor.getProfiles?') && response.status() === 503)
+      await reader.reload()
+      await lookupFailure
+      await expect(talk.getByText(authorHandle, { exact: true })).toBeVisible()
       await expect(talk.getByRole('button', { name: removeInterestLabel, exact: true })).toBeVisible()
       expect(interestWrites).toHaveLength(1)
       await reader.getByRole('button', { name: `Profile for @${bob.handle}` }).click()

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import { isPlainLinkClick } from '../../app/link_click.ts'
 import { AddListRow } from '../../components/add_list_row.tsx'
 import { useDelayedLoading } from '../../components/public_loading.tsx'
+import type { AuthorProfile } from '../../ports/queries/author_profiles.ts'
 import type { TalkInput } from '../../domain/talk.ts'
 import type { SessionInterest } from '../../ports/queries/interest_queries.ts'
 import type { ForumView } from '../../ports/queries/forum_queries.ts'
@@ -22,6 +23,7 @@ interface AuthorEditor {
 interface ReadSessionPageProps {
   forum: ForumView
   sessions: readonly LinkedSession[]
+  authorProfiles?: ReadonlyMap<string, AuthorProfile>
   sessionSlug?: string
   loadSession: (sessionId: string) => Promise<SessionDetails>
   authorEditor?: AuthorEditor
@@ -48,6 +50,35 @@ function TalkLabel() {
   return <span className="session-format">Talk</span>
 }
 
+function SessionAuthor({ handle, profile }: { handle: string; profile?: AuthorProfile }) {
+  const [failedAvatar, setFailedAvatar] = useState<string>()
+  const name = profile?.displayName?.trim()
+  const avatar = profile?.avatar
+  const publishedHandle = `@${handle}`
+  const matchingName = name?.replace(/^@/, '').toLowerCase() === handle.toLowerCase()
+
+  return (
+    <span className="session-summary-author" title={publishedHandle}>
+      <span className="visually-hidden">Published by </span>
+      {avatar && avatar !== failedAvatar && (
+        <img
+          className="session-author-avatar"
+          src={avatar}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setFailedAvatar(avatar)}
+        />
+      )}
+      <span className="session-author-text">
+        <bdi className="session-author-name" aria-hidden={matchingName}>{name || publishedHandle}</bdi>
+        {name && !matchingName && <bdi className="session-author-handle" aria-hidden="true">{publishedHandle}</bdi>}
+      </span>
+      {name && <span className="visually-hidden"> {matchingName ? publishedHandle : `(${publishedHandle})`}</span>}
+    </span>
+  )
+}
+
 function SessionDetailsSkeleton() {
   return (
     <div className="loading-skeleton session-details-skeleton" aria-hidden="true">
@@ -64,10 +95,11 @@ function SessionDetailsSkeleton() {
 }
 
 function SessionRow({
-  summary, open, href, loadSession, authorEditor, updateSummary, forumHref, navigate, collapse, interest, change, toggleInterest,
-  onAuthorPress,
+  summary, authorProfile, open, href, loadSession, authorEditor, updateSummary, forumHref, navigate, collapse,
+  interest, change, toggleInterest, onAuthorPress,
 }: {
   summary: LinkedSession
+  authorProfile?: AuthorProfile
   open: boolean
   href: string
   loadSession: ReadSessionPageProps['loadSession']
@@ -217,9 +249,7 @@ function SessionRow({
               </Title>
               <span className="session-summary-meta" id={metadataId}>
                 <TalkLabel />
-                <span className="session-summary-author">
-                  <span className="visually-hidden">Published by </span><span>@{session.author.handle}</span>
-                </span>
+                <SessionAuthor handle={session.author.handle} profile={authorProfile} />
                 <PublicationDate publishedAt={session.publishedAt} />
               </span>
             </a>
@@ -329,7 +359,7 @@ function moveSessionFocus(event: KeyboardEvent<HTMLUListElement>) {
 }
 
 export function ReadSessionPage({
-  forum, sessions: initialSessions, sessionSlug: openSlug, loadSession, authorEditor,
+  forum, sessions: initialSessions, authorProfiles, sessionSlug: openSlug, loadSession, authorEditor,
   interests, interestsOnly, signedIn, toggleInterest, addSessionHref, forumHref, onNavigate,
 }: ReadSessionPageProps) {
   const [sessions, setSessions] = useState(initialSessions)
@@ -462,6 +492,7 @@ export function ReadSessionPage({
             <li key={summary.id}>
               <SessionRow
                 summary={summary}
+                authorProfile={authorProfiles?.get(summary.author.did)}
                 open={openSlug === summary.slug}
                 href={interestsOnly ? withInterests(summary.href) : summary.href}
                 loadSession={loadSession}

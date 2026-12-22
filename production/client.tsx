@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client'
+import { lookupAuthorProfiles } from '../client/author_profiles.ts'
 import { forumClient, subscribeToForum } from '../client/forum_client.ts'
 import { searchProfiles } from '../client/profile_search.ts'
 import { forumEmailPage } from '../src/app/forum_email_page.tsx'
@@ -11,6 +12,7 @@ createRoot(document.getElementById('root')!).render(
   forumEmailPage(pathname, search) ?? (
     <ParticipantApp
       api={forumClient}
+      lookupAuthorProfiles={lookupAuthorProfiles}
       renderForumHeader={forum => <SubscribeToForumEmails forum={forum} subscribe={subscribeToForum} />}
       renderSignIn={(_onSignIn, returnTo, standalone, bookmark) => (
         <SignInPanel

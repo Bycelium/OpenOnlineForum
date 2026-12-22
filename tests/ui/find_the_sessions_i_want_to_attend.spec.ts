@@ -11,6 +11,47 @@ test('Bob marks interest, finds his talks, and removes his bookmark', {
   tag: '@walkthrough',
 }, ({ page }, testInfo) => findTheSessionsIWantToAttend(page, testInfo))
 
+test('distinct author handles follow the name only when both fit', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 740 })
+  await page.goto(oceanForumPath)
+  const authors = [
+    { title: sonarTitle, name: 'Alice', handle: '@alice.example.org' },
+    { title: bobTitle, name: 'Bob', handle: '@bob.example.org' },
+  ]
+  const bylines = authors.map(({ title, name, handle }) => {
+    const row = page.getByRole('link', { name: title, exact: true })
+    const byline = row.getByTitle(handle, { exact: true })
+    return {
+      name: byline.getByText(name, { exact: true }),
+      handle: byline.locator('.session-author-handle'),
+      publishedHandle: handle,
+    }
+  })
+  const visibleParts = (text: Locator) => text.evaluate(node => {
+    const parent = node.parentElement!.getBoundingClientRect()
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    const bounds = range.getBoundingClientRect()
+    return {
+      fullyFits: bounds.left >= parent.left - 1 && bounds.right <= parent.right + 1
+        && bounds.top >= parent.top - 1 && bounds.bottom <= parent.bottom + 1,
+      belowLine: bounds.top >= parent.bottom,
+    }
+  })
+
+  for (const { name, handle, publishedHandle } of bylines) {
+    await expect(handle).toHaveText(publishedHandle)
+    expect((await visibleParts(name)).fullyFits).toBe(true)
+    expect((await visibleParts(handle)).fullyFits).toBe(true)
+  }
+
+  await page.setViewportSize({ width: 390, height: 740 })
+  for (const { name, handle } of bylines) {
+    expect((await visibleParts(name)).fullyFits).toBe(true)
+    expect((await visibleParts(handle)).belowLine).toBe(true)
+  }
+})
+
 test('session keyboard focus underlines the title', async ({ page }) => {
   await page.goto(oceanForumPath)
   const collapsed = page.getByRole('link', { name: sonarTitle, exact: true })
@@ -165,8 +206,10 @@ test('a direct filtered link and history respect the active account', async ({ p
     const { x, y, width, height } = node.getBoundingClientRect()
     return { x, y, width, height }
   })
-  const [handBox, handIconBox, countBox, formatBox] = await Promise.all([
-    bounds(hand), bounds(handIcon), bounds(count), bounds(talk.getByText('Talk', { exact: true })),
+  const avatar = talk.getByTitle('@alice.example.org', { exact: true }).locator('img')
+  const [handBox, handIconBox, countBox, formatBox, avatarBox, dateBox] = await Promise.all([
+    bounds(hand), bounds(handIcon), bounds(count),
+    bounds(talk.getByText('Talk', { exact: true })), bounds(avatar), bounds(talk.locator('time')),
   ])
   const centerY = ({ y, height }: { y: number; height: number }) => y + height / 2
   expect(handBox.width).toBeGreaterThanOrEqual(44)
@@ -176,6 +219,8 @@ test('a direct filtered link and history respect the active account', async ({ p
   expect(iconToCountGap).toBeLessThanOrEqual(4)
   expect(Math.abs(centerY(handIconBox) - centerY(countBox))).toBeLessThanOrEqual(1)
   expect(Math.abs(centerY(handIconBox) - centerY(formatBox))).toBeLessThanOrEqual(1)
+  expect(Math.abs(centerY(avatarBox) - centerY(formatBox))).toBeLessThanOrEqual(1)
+  expect(Math.abs(centerY(dateBox) - centerY(formatBox))).toBeLessThanOrEqual(1)
 
   const share = talk.getByRole('button', { name: 'Share', exact: true })
   const textLines = await talk.getByText(/^I’ll show how narrow gaps/).evaluate(abstract => {
@@ -260,6 +305,34 @@ test('a direct filtered link and history respect the active account', async ({ p
   await expect(talk.getByRole('button', { name: markInterestLabel, exact: true })).toBeVisible()
   await expect(talk.getByText(publicInterestNotice, { exact: true })).toBeHidden()
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
+
+test('a broken author avatar leaves the visible name and published handle available', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  const brokenAvatar = '/missing-author-avatar.svg'
+  await page.route(brokenAvatar, route => route.fulfill({ status: 404 }))
+
+  await page.goto(oceanForumPath)
+  const row = page.getByRole('link', { name: sonarTitle, exact: true })
+  const byline = row.getByTitle('@alice.example.org', { exact: true })
+  const avatar = byline.locator('img')
+  await expect(avatar).toBeVisible()
+  await expect(avatar).toHaveAttribute('referrerpolicy', 'no-referrer')
+  await expect(avatar).toHaveCSS('width', '22px')
+  await expect(avatar).toHaveCSS('height', '22px')
+  await avatar.scrollIntoViewIfNeeded()
+  await avatar.evaluate((image: HTMLImageElement, src) => { image.src = src }, brokenAvatar)
+  await expect(avatar).toHaveCount(0)
+  await expect(byline.getByText('Alice', { exact: true })).toBeVisible()
+  await expect(row).toHaveAccessibleDescription(/Published by Alice \(@alice\.example\.org\)/)
+
+  await row.click()
+  const expanded = page.getByRole('article', { name: sonarTitle, exact: true })
+  const expandedByline = expanded.getByTitle('@alice.example.org', { exact: true })
+  await expect(expandedByline.getByText('Alice', { exact: true })).toBeVisible()
+  await expect(expandedByline.locator('img')).toHaveCount(0)
+  await expect(expanded.getByRole('button', { name: markInterestLabel, exact: true })).toBeVisible()
+  await expect(expanded.getByRole('button', { name: 'Share', exact: true })).toBeVisible()
 })
 
 test('failed and pending writes preserve the last confirmed interest', async ({ page }) => {

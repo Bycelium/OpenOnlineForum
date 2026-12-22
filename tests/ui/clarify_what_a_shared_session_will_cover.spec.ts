@@ -65,11 +65,11 @@ test('the edit form preserves a failed draft and a saved edit updates the collap
 
   const editedTalk = page.getByRole('article', { name: revisedTitle, exact: true })
   await expect(editedTalk).toBeVisible()
-  const author = editedTalk.getByText('@alice.example.org', { exact: true })
+  const author = editedTalk.getByTitle('@alice.example.org', { exact: true }).getByText('Alice', { exact: true })
   await expect(author).toBeVisible()
-  expect(await author.evaluate(handle => {
+  expect(await author.evaluate(name => {
     const text = document.createRange()
-    text.selectNodeContents(handle)
+    text.selectNodeContents(name)
     const tops = Array.from(text.getClientRects(), rect => rect.top)
     return Math.max(...tops) - Math.min(...tops)
   })).toBeLessThanOrEqual(1)
