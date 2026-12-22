@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { isPlainLinkClick } from '../../app/link_click.ts'
 import { AddListRow } from '../../components/add_list_row.tsx'
 import { useDelayedLoading } from '../../components/public_loading.tsx'
@@ -7,7 +7,7 @@ import type { SessionInterest } from '../../ports/queries/interest_queries.ts'
 import type { ForumView } from '../../ports/queries/forum_queries.ts'
 import type { SessionDetails, SessionSummary } from '../../ports/queries/session_queries.ts'
 import { EditTalkForm } from '../edit_talk/edit_talk_form.tsx'
-import { InterestAction } from '../mark_interest/interest_action.tsx'
+import { AuthorInterestError, InterestAction } from '../mark_interest/interest_action.tsx'
 import type { useForumInterests } from '../mark_interest/use_forum_interests.tsx'
 import { ShareSessionLink } from '../share_session/share_session_link.tsx'
 import './read_session_page.css'
@@ -65,6 +65,7 @@ function SessionDetailsSkeleton() {
 
 function SessionRow({
   summary, open, href, loadSession, authorEditor, updateSummary, forumHref, navigate, collapse, interest, change, toggleInterest,
+  onAuthorPress,
 }: {
   summary: LinkedSession
   open: boolean
@@ -78,6 +79,7 @@ function SessionRow({
   forumHref: string
   navigate: ReadSessionPageProps['onNavigate']
   collapse: (event: MouseEvent<HTMLAnchorElement>) => void
+  onAuthorPress: (hand: SVGSVGElement | null) => void
 }) {
   const id = `session-summary-${summary.id}`
   const titleId = `${id}-title`
@@ -202,6 +204,7 @@ function SessionRow({
             <a
               className="list-row-link session-summary"
               id={id}
+              data-session-control
               href={open ? forumHref : href}
               aria-label={open ? 'Collapse session' : undefined}
               aria-labelledby={open ? undefined : titleId}
@@ -227,6 +230,7 @@ function SessionRow({
                   selected={interest.interested}
                   pending={pending}
                   onToggle={canBookmark ? toggle : undefined}
+                  onAuthorPress={onAuthorPress}
                 />
               </div>
             )}
@@ -246,6 +250,7 @@ function SessionRow({
                   <button
                     className="button session-icon-button"
                     type="button"
+                    data-session-control
                     aria-label="Edit session"
                     title="Edit session"
                     ref={editButton}
@@ -291,17 +296,69 @@ function SessionRow({
   )
 }
 
+function moveSessionFocus(event: KeyboardEvent<HTMLUListElement>) {
+  const { key, target } = event
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key)) return
+  if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  if (!(target instanceof HTMLElement)) return
+
+  const row = target.closest('li')
+  if (row?.parentElement !== event.currentTarget) return
+  if (row.querySelector('button[data-session-control][aria-expanded="true"]')) return
+
+  const title = row.querySelector<HTMLAnchorElement>('a[data-session-control]')
+  if (!title) return
+  const controls = Array.from(row.querySelectorAll<HTMLElement>('[data-session-control]'))
+  const current = target.matches('.session-post[tabindex="-1"]') ? title : target
+  const index = controls.indexOf(current)
+  if (index === -1) return
+
+  event.preventDefault()
+  if (key === 'ArrowLeft' || key === 'ArrowRight') {
+    controls[index + (key === 'ArrowLeft' ? -1 : 1)]?.focus()
+    return
+  }
+
+  const adjacent = key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling
+  const destination = adjacent?.querySelector<HTMLAnchorElement>('a[data-session-control]')
+  if (!destination) return
+
+  const expanded = title.getAttribute('aria-expanded') === 'true'
+  destination.focus({ preventScroll: expanded })
+  if (expanded) destination.click()
+}
+
 export function ReadSessionPage({
   forum, sessions: initialSessions, sessionSlug: openSlug, loadSession, authorEditor,
   interests, interestsOnly, signedIn, toggleInterest, addSessionHref, forumHref, onNavigate,
 }: ReadSessionPageProps) {
   const [sessions, setSessions] = useState(initialSessions)
   const [oldestFirst, setOldestFirst] = useState(false)
+  const [authorInterestError, setAuthorInterestError] = useState(0)
+  const authorHandShake = useRef<Animation>(null)
   const collapseTarget = useRef<{ sessionId: string; top: number } | null>(null)
   const openSession = sessions.find(session => session.slug === openSlug)
   const unavailable = openSlug !== undefined && openSession === undefined
   const pageTitle = openSession?.title ?? (unavailable ? 'Session unavailable' : forum.name)
   const ListHeading = openSlug ? 'h2' : 'h1'
+
+  const dismissAuthorInterestError = useCallback(() => setAuthorInterestError(0), [])
+
+  useLayoutEffect(() => {
+    dismissAuthorInterestError()
+    return () => authorHandShake.current?.cancel()
+  }, [dismissAuthorInterestError, forum.id, interestsOnly, openSlug, signedIn])
+
+  function showAuthorInterestError(hand: SVGSVGElement | null) {
+    authorHandShake.current?.cancel()
+    if (hand && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      authorHandShake.current = hand.animate(
+        [0, -3, 3, -2, 2, 0].map(x => ({ transform: `translateX(${x}px)` })),
+        { duration: 300, easing: 'ease-in-out' },
+      )
+    }
+    setAuthorInterestError(occurrence => occurrence + 1)
+  }
 
   useEffect(() => {
     document.title = `${pageTitle} | Open Online Forums`
@@ -400,7 +457,7 @@ export function ReadSessionPage({
             <a href={forumHref} onClick={event => onNavigate(event, forumHref)}>Show all sessions</a>
           </p>
         )}
-        <ul className="session-list" role="list">
+        <ul className="session-list" role="list" onKeyDown={moveSessionFocus}>
           {orderedSessions.map(summary => (
             <li key={summary.id}>
               <SessionRow
@@ -416,12 +473,14 @@ export function ReadSessionPage({
                 interest={interests.values?.get(summary.id)}
                 change={interests.changes.get(summary.id)}
                 toggleInterest={toggleInterest}
+                onAuthorPress={showAuthorInterestError}
               />
             </li>
           ))}
           <AddListRow href={addSessionHref} label="Add a session" />
         </ul>
       </section>
+      {authorInterestError > 0 && <AuthorInterestError occurrence={authorInterestError} dismiss={dismissAuthorInterestError} />}
     </div>
   )
 }

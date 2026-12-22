@@ -8,6 +8,8 @@ export const bobTitle = 'A shared bathymetry map for a changing shoreline'
 export const markInterestLabel = "I'm interested"
 export const removeInterestLabel = "I'm not interested anymore"
 export const publicInterestNotice = 'Your interest is public on ATproto'
+export const authorInterestLabel = 'My interest as author'
+export const authorInterestError = 'You cannot remove your own interest as author of this session'
 
 export async function expectConsistentSessionTitles(heading: Locator, collapsedTitle: Locator, defaultSize: number) {
   const typography = (title: Locator) => title.evaluate(element => {
@@ -135,5 +137,10 @@ export async function findTheSessionsIWantToAttend(
   await expect(page.getByRole('link', { name: sonarTitle, exact: true })).toHaveCount(0)
   await expect(page.getByRole('link', { name: bobTitle, exact: true })).toBeVisible()
   await captureWalkthrough(page, 'remove_interest', testInfo)
+
+  await page.getByRole('button', { name: authorInterestLabel, exact: true }).click()
+  await expect(page.getByRole('alert')).toHaveText(authorInterestError)
+  await expect(page.getByRole('link', { name: bobTitle, exact: true })).toBeVisible()
+  await captureWalkthrough(page, 'author_interest_error', testInfo, { fullViewport: true })
   await hooks.afterRemove?.()
 }

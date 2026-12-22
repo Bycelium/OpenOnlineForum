@@ -38,6 +38,18 @@ A visitor wants to scan and read sessions in a forum.
 - **When** he tabs to a session link and presses **Enter** to open it
 - **Then** the title underline marks focus before and after opening. Focus follows the selected session, and the other buttons show their own focus indicators when reached.
 
+## Move between sessions with the arrow keys
+
+- **Given** Charlie has focus on a session link, one of its controls or the expanded article itself
+- **When** he presses **Up** or **Down**
+- **Then** focus moves to the previous or next visible session link in the current date order and filter. From a collapsed row, focus moves without opening a talk. From the expanded session, the adjacent talk opens in place and its address keeps the current filter. At the first and last sessions, moving beyond the list leaves focus and the current selection unchanged.
+
+## Move between actions in one session
+
+- **Given** Alice has focused a session link
+- **When** she presses **Right** repeatedly and then **Left**
+- **Then** focus moves between the link and the hand. An open talk also offers **Edit session** for its author, followed by **Share** for everyone. **Left** retraces the same controls. Focus stops at each end. Moving focus never activates an action. **Tab**, modified arrow keys, text editing and controls inside popovers and dialogs keep their usual behavior.
+
 ## Wait for a session list
 
 - **Given** Charlie opened a forum from the directory and its sessions have not arrived

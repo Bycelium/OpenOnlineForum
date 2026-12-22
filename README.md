@@ -79,7 +79,7 @@ Authors can [edit a talk](docs/use_cases/edit_talk.md) at the same public link.
 
 ### 3. [Mark interest in a session](docs/use_cases/mark_interest.md)
 
-Select the outlined raised hand labelled **I'm interested** to mark interest publicly. Select the filled hand to remove your interest. Choose **My interests** to see the talks you bookmarked and the ones you published in that forum. Each author counts once toward interest in their own talk.
+Select the outlined raised hand labelled **I'm interested** to mark interest publicly. Select the filled hand on someone else’s talk to remove your bookmark. Choose **My interests** to see the talks you bookmarked and the ones you published in that forum. Each author counts once toward interest in their own talk.
 
 ![The My interests filter shows an expanded bookmarked talk with a filled hand and a public interest count of two.](docs/journeys/find_the_sessions_i_want_to_attend/images/my_interests.png)
 

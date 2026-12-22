@@ -6,11 +6,6 @@
   color: var(--oxford-blue);
 }
 
-.author-interest,
-.author-interest .button.session-icon-button {
-  color: var(--text-muted);
-}
-
 .interest-action svg {
   inline-size: 1.625rem;
   block-size: 1.625rem;
@@ -48,17 +43,43 @@
   .interest-trigger:hover .interest-tooltip { visibility: visible; }
 }
 
-.author-interest-explanation .interest-tooltip:not([hidden]) {
-  visibility: visible;
-  pointer-events: auto;
+.author-interest-alert {
+  position: fixed;
+  z-index: 5;
+  inset-inline-end: var(--page-gutter);
+  inset-block-end: max(var(--page-gutter), calc(env(safe-area-inset-bottom) + .75rem));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .625rem;
+  inline-size: max-content;
+  max-inline-size: min(28rem, calc(100% - 2 * var(--page-gutter)));
+  padding: .625rem .625rem .625rem .875rem;
+  border: 1px solid #eacbcb;
+  border-radius: .625rem;
+  color: #782b2c;
+  background: #fff4f3;
+  box-shadow: 0 .25rem 1rem rgb(75 26 24 / .12);
 }
 
-.author-interest-explanation .interest-tooltip::after {
-  content: "";
-  position: absolute;
-  inset: 100% 0 auto;
-  block-size: .25rem;
+.author-interest-warning { margin-block-start: .3125rem; }
+
+.author-interest-alert p {
+  margin: .25rem 0;
+  font-size: .875rem;
+  line-height: 1.45;
+  text-wrap: balance;
 }
+
+.button.author-interest-dismiss {
+  inline-size: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+}
+
+.button.author-interest-dismiss:hover { background: #f6dddc; }
 
 .interest-notice {
   display: flex;

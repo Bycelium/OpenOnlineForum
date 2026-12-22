@@ -18,7 +18,7 @@ A reader wants to open an exact session from its public link.
 
 - **Given** a reader opens a talk with a [bookmark](../domain/bookmark.md)
 - **When** they view it in the list or open its details
-- **Then** the session row shows the public interest count. A reader who can [mark interest](mark_interest.md) sees an outlined raised hand. A reader who has bookmarked it sees a filled hand and can [remove interest](remove_interest.md).
+- **Then** the session row shows the public interest count. A reader who can [mark interest](mark_interest.md) sees an outlined raised hand. The author and anyone who has bookmarked the talk see a filled hand. The [remove interest](remove_interest.md) action applies to bookmarks. Authors count automatically.
 
 ## Open an unavailable session
 

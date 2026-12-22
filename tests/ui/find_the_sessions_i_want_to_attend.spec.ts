@@ -3,15 +3,13 @@ import { signIn } from './forum_updates_fixtures.ts'
 import { test } from './isolated_demo.ts'
 import { preparePublishedTalk, signOutAlice } from './walkthrough/clarify_what_a_shared_session_will_cover.ts'
 import {
-  bobTitle, expectConsistentSessionTitles, expectSameSessionRowPositions, findTheSessionsIWantToAttend,
+  authorInterestError, authorInterestLabel, bobTitle, expectConsistentSessionTitles, expectSameSessionRowPositions, findTheSessionsIWantToAttend,
   markInterestLabel, oceanForumPath, publicInterestNotice, removeInterestLabel, sonarRowPositions, sonarTalkPath, sonarTitle,
 } from './walkthrough/find_the_sessions_i_want_to_attend.ts'
 
 test('Bob marks interest, finds his talks, and removes his bookmark', {
   tag: '@walkthrough',
 }, ({ page }, testInfo) => findTheSessionsIWantToAttend(page, testInfo))
-
-const authorInterestLabel = 'You’re counted automatically as the author'
 
 test('session keyboard focus underlines the title', async ({ page }) => {
   await page.goto(oceanForumPath)
@@ -54,7 +52,6 @@ test('Alice can tell her own talks apart from a removable bookmark', async ({ pa
 
   await expect(rows).toContainText([latestAliceTitle, bobTitle, sonarTitle, 'Add a session'])
   const markBob = bobRow.getByRole('button', { name: markInterestLabel, exact: true })
-  const actionColor = await markBob.evaluate(button => getComputedStyle(button).color)
   await markBob.click()
   const removeBob = bobRow.getByRole('button', { name: removeInterestLabel, exact: true })
   await expect(removeBob.locator('svg path').first()).not.toHaveCSS('fill', 'none')
@@ -64,31 +61,61 @@ test('Alice can tell her own talks apart from a removable bookmark', async ({ pa
   await expect(rows).toContainText([latestAliceTitle, bobTitle, sonarTitle, 'Add a session'])
   await expect(sessions.getByRole('button', { name: removeInterestLabel, exact: true })).toHaveCount(1)
 
-  for (const title of [latestAliceTitle, sonarTitle]) {
-    const link = sessions.getByRole('link', { name: title, exact: true })
-    const ownRow = link.locator('xpath=ancestor::li[1]')
-    const authorHand = ownRow.getByLabel(authorInterestLabel, { exact: true })
-    const tooltip = ownRow.getByRole('tooltip')
-    await expect(ownRow.getByLabel('1 interested', { exact: true })).toBeVisible()
-    await expect(ownRow.getByRole('button', { name: markInterestLabel, exact: true })).toHaveCount(0)
-    await expect(authorHand.locator('svg path').first()).toHaveCSS('fill', 'none')
-    await expect(authorHand.locator('svg')).not.toHaveCSS('color', actionColor)
-    await expect(tooltip).toBeHidden()
-    await authorHand.hover()
-    await expect(tooltip).toHaveText(authorInterestLabel)
-    await page.mouse.move(0, 0)
-    await link.focus()
-    await page.keyboard.press('Tab')
-    await expect(authorHand).toBeFocused()
-    await expect(tooltip).toHaveText(authorInterestLabel)
-    await authorHand.press('Escape')
-    await expect(tooltip).toBeHidden()
-    await authorHand.click()
-    await expect(tooltip).toHaveText(authorInterestLabel)
-    await authorHand.press('Escape')
-    await expect(tooltip).toBeHidden()
-    await expect(ownRow.getByLabel('1 interested', { exact: true })).toBeVisible()
+  const authorHands = sessions.getByRole('button', { name: authorInterestLabel, exact: true })
+  await expect(authorHands).toHaveCount(2)
+  const selectedColor = await removeBob.locator('svg').evaluate(svg => getComputedStyle(svg).color)
+  for (const hand of await authorHands.all()) {
+    await expect(hand).toBeEnabled()
+    await expect(hand.locator('svg path').first()).not.toHaveCSS('fill', 'none')
+    await expect(hand.locator('svg')).toHaveCSS('color', selectedColor)
   }
+
+  const ownLink = sessions.getByRole('link', { name: sonarTitle, exact: true })
+  const ownRow = ownLink.locator('xpath=ancestor::li[1]')
+  const authorHand = ownRow.getByRole('button', { name: authorInterestLabel, exact: true })
+  const alert = page.getByRole('alert')
+  await authorHand.hover()
+  await expect(ownRow.getByRole('tooltip')).toHaveCount(0)
+  await expect(alert).toHaveCount(0)
+  await ownLink.focus()
+  await page.keyboard.press('Tab')
+  await expect(authorHand).toBeFocused()
+  await expect(ownRow.getByRole('tooltip')).toHaveCount(0)
+  await expect(alert).toHaveCount(0)
+
+  await page.clock.install()
+  await authorHand.press('Enter')
+  await expect(alert).toHaveText(authorInterestError)
+  await expect(authorHand).toBeFocused()
+  expect(await alert.evaluate(element => {
+    const { bottom, right } = element.getBoundingClientRect()
+    return right > innerWidth * .75 && bottom > innerHeight * .85
+  })).toBe(true)
+  await authorHand.press('Escape')
+  await expect(alert).toBeHidden()
+
+  const startsShake = await authorHand.evaluate((button: HTMLButtonElement) => {
+    button.click()
+    return (button.querySelector('svg')?.getAnimations().length ?? 0) > 0
+  })
+  expect(startsShake).toBe(true)
+  await expect(alert).toHaveText(authorInterestError)
+  await page.getByRole('button', { name: 'Dismiss error', exact: true }).click()
+  await expect(alert).toBeHidden()
+
+  await authorHand.press('Space')
+  await expect(alert).toHaveCount(1)
+  await page.clock.fastForward(4000)
+  await authorHand.press('Space')
+  await page.clock.fastForward(2500)
+  await expect(alert).toHaveCount(1)
+  await expect(alert).toHaveText(authorInterestError)
+  await page.clock.fastForward(4000)
+  await expect(alert).toBeHidden()
+
+  await expect(page).toHaveURL(`${oceanForumPath}?interests=mine`)
+  await expect(rows).toContainText([latestAliceTitle, bobTitle, sonarTitle, 'Add a session'])
+  await expect(ownRow.getByLabel('1 interested', { exact: true })).toBeVisible()
   expect(writes).toHaveLength(1)
 
   await removeBob.click()
@@ -100,19 +127,20 @@ test('Alice can tell her own talks apart from a removable bookmark', async ({ pa
 })
 
 test.describe('touch', () => {
-  test.use({ hasTouch: true, viewport: { width: 360, height: 740 } })
+  test.use({ hasTouch: true, reducedMotion: 'reduce', viewport: { width: 360, height: 740 } })
 
-  test('an author can tap the hand for an explanation and dismiss it', async ({ page }) => {
+  test('an author can tap the hand with reduced motion', async ({ page }) => {
     await page.goto(sonarTalkPath)
     await signIn(page, 'alice')
     const talk = page.getByRole('article', { name: sonarTitle, exact: true })
-    const tooltip = talk.getByRole('tooltip')
-    await expect(tooltip).toBeHidden()
-    await talk.getByLabel(authorInterestLabel, { exact: true }).tap()
-    await expect(tooltip).toHaveText(authorInterestLabel)
+    const authorHand = talk.getByRole('button', { name: authorInterestLabel, exact: true })
+    await authorHand.tap()
+    expect(await authorHand.locator('svg').evaluate(svg => svg.getAnimations().length)).toBe(0)
+    const alert = page.getByRole('alert')
+    await expect(alert).toHaveText(authorInterestError)
     await expect(talk.getByLabel('1 interested', { exact: true })).toBeVisible()
-    await page.getByRole('heading', { name: 'Sessions', exact: true }).tap()
-    await expect(tooltip).toBeHidden()
+    await page.getByRole('button', { name: 'Dismiss error', exact: true }).tap()
+    await expect(alert).toBeHidden()
     await expect(page).toHaveURL(sonarTalkPath)
   })
 })

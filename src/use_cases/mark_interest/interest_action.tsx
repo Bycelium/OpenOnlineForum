@@ -1,8 +1,7 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useLayoutEffect } from 'react'
 import './interest_action.css'
 
 const publicInterestNotice = 'Your interest is public on ATproto'
-const authorInterestNotice = 'You’re counted automatically as the author'
 
 function HandIcon({ filled = false }: { filled?: boolean }) {
   return (
@@ -20,77 +19,23 @@ function HandIcon({ filled = false }: { filled?: boolean }) {
   )
 }
 
-function AuthorInterestExplanation() {
-  const tooltipId = useId()
-  const trigger = useRef<HTMLButtonElement>(null)
-  const explanation = useRef<HTMLSpanElement>(null)
-  const [open, setOpen] = useState(false)
-
-  useEffect(() => {
-    if (!open) return
-
-    function dismissOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false)
-    }
-
-    function dismissOutside(event: PointerEvent) {
-      if (event.target instanceof Node && !explanation.current?.contains(event.target)) setOpen(false)
-    }
-
-    document.addEventListener('keydown', dismissOnEscape)
-    document.addEventListener('pointerdown', dismissOutside)
-    return () => {
-      document.removeEventListener('keydown', dismissOnEscape)
-      document.removeEventListener('pointerdown', dismissOutside)
-    }
-  }, [open])
-
-  return (
-    <span
-      className="author-interest-explanation"
-      ref={explanation}
-      onPointerEnter={event => {
-        if (event.pointerType !== 'touch') setOpen(true)
-      }}
-      onPointerLeave={event => {
-        if (event.pointerType !== 'touch' && !trigger.current?.matches(':focus-visible')) setOpen(false)
-      }}
-    >
-      <button
-        className="button session-icon-button"
-        type="button"
-        aria-label={authorInterestNotice}
-        aria-expanded={open}
-        aria-controls={tooltipId}
-        ref={trigger}
-        onFocus={event => {
-          if (event.currentTarget.matches(':focus-visible')) setOpen(true)
-        }}
-        onBlur={() => setOpen(false)}
-        onClick={() => setOpen(true)}
-      >
-        <HandIcon />
-      </button>
-      <span id={tooltipId} className="interest-tooltip" role="tooltip" hidden={!open}>{authorInterestNotice}</span>
-    </span>
-  )
-}
-
-export function InterestAction({ count, selected, pending, onToggle }: {
+export function InterestAction({ count, selected, pending, onToggle, onAuthorPress }: {
   count: number
   selected: boolean
   pending: boolean
   onToggle?: () => void
+  onAuthorPress: (hand: SVGSVGElement | null) => void
 }) {
   const noticeId = useId()
   const label = selected ? "I'm not interested anymore" : "I'm interested"
   return (
-    <div className={onToggle ? 'interest-action' : 'interest-action author-interest'}>
+    <div className="interest-action">
       {onToggle ? (
         <span className="interest-trigger">
           <button
             className="button session-icon-button"
             type="button"
+            data-session-control
             aria-label={label}
             aria-describedby={noticeId}
             aria-disabled={pending}
@@ -102,9 +47,47 @@ export function InterestAction({ count, selected, pending, onToggle }: {
           <span className="interest-tooltip" role="tooltip">{label}</span>
         </span>
       ) : (
-        <AuthorInterestExplanation />
+        <button
+          className="button session-icon-button"
+          type="button"
+          data-session-control
+          aria-label="My interest as author"
+          onClick={event => onAuthorPress(event.currentTarget.querySelector('svg'))}
+        >
+          <HandIcon filled />
+        </button>
       )}
       <span className="interest-count" role="img" aria-label={`${count} interested`}>{count}</span>
+    </div>
+  )
+}
+
+export function AuthorInterestError({ occurrence, dismiss }: { occurrence: number; dismiss: () => void }) {
+  useLayoutEffect(() => {
+    const timeout = window.setTimeout(dismiss, 6000)
+
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') dismiss()
+    }
+
+    document.addEventListener('keydown', dismissOnEscape)
+    return () => {
+      window.clearTimeout(timeout)
+      document.removeEventListener('keydown', dismissOnEscape)
+    }
+  }, [occurrence, dismiss])
+
+  return (
+    <div className="author-interest-alert">
+      <svg className="author-interest-warning" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M10.3 4.9 2.8 17.8a1.6 1.6 0 0 0 1.4 2.4h15.6a1.6 1.6 0 0 0 1.4-2.4L13.7 4.9a2 2 0 0 0-3.4 0ZM12 9v4m0 3.5h.01" />
+      </svg>
+      <p role="alert"><span key={occurrence}>You cannot remove your own interest as author of this session</span></p>
+      <button className="button author-interest-dismiss" type="button" aria-label="Dismiss error" onClick={dismiss}>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+          <path d="m6 6 12 12M18 6 6 18" />
+        </svg>
+      </button>
     </div>
   )
 }

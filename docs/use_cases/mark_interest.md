@@ -20,12 +20,6 @@ A reader wants to remember a talk they are interested in attending.
 - **When** he selects **I'm interested**, reads **Your interest is public on ATproto** on the sign-in page, and [signs in](sign_in_with_atproto.md)
 - **Then** he returns to the exact talk with his interest saved once. Cancellation preserves the intended talk for a retry in the same browser. Reload or Back and Forward after a completed save preserves the resulting state.
 
-## See automatic interest on your own talk
-
-- **Given** Alice is signed in and sees one of her own talks in the list
-- **When** she hovers over its muted outlined hand, focuses it with the keyboard, or taps it
-- **Then** she sees **You’re counted automatically as the author** in a tooltip. Her authorship counts once and includes the talk in **My interests**. The hand only explains this state. Her count and bookmarks stay the same when she uses it.
-
 ## Retry a failed bookmark
 
 - **Given** Bob's request to mark interest cannot be saved

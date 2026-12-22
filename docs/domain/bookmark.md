@@ -9,7 +9,7 @@ Bookmark is an aggregate identified by the participant's account DID and the tal
 ## Rules
 
 - A participant can create or delete their own bookmark using the active signed-in account. There is at most one bookmark for each participant and talk.
-- The public interest count includes the author once and each other participant with a bookmark once. Authorship gives the author interest automatically. The author has no bookmark or interest toggle for their own talk.
+- The public interest count includes the author once and each other participant with a bookmark once. Authorship counts as interest automatically. An author can only create or remove bookmarks for talks by other accounts.
 - A participant's interests in a forum include their published talks and the talks they have bookmarked there.
 - Saving and removing are idempotent. An unavailable write preserves the last known state and can be retried with the current account.
 - Hosted public queries use the indexed records of known participant DIDs. A completed local write updates the index immediately. Startup and periodic synchronization refresh it from the participant repositories, retaining the last successful result when a repository is temporarily unavailable.

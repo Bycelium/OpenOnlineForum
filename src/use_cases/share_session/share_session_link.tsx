@@ -69,6 +69,7 @@ export function ShareSessionLink({ href }: { href: string }) {
       <button
         type="button"
         className="button session-icon-button"
+        data-session-control
         aria-label="Share"
         title="Share"
         aria-expanded={open}
