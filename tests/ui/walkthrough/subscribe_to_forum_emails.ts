@@ -1,14 +1,37 @@
 import { expect, type Browser, type Locator, type Page, type TestInfo } from '@playwright/test'
-import type { DemoInboxMessage } from '../../../demo/demo_newsletter_provider.ts'
 import {
   bobAbstract, bobEstimatedDurationMinutes, bobPresentationLanguage, bobSessionPath, bobTitle, forumName, publishFirstSession,
 } from '../forum_updates_fixtures.ts'
 import { captureWalkthrough } from './capture.ts'
 
-export async function deliveredMessages(page: Page): Promise<DemoInboxMessage[]> {
+interface InboxMessage {
+  kind: 'digest' | 'rejoin'
+  subject: string
+  html: string
+}
+
+export async function deliveredMessages(page: Page): Promise<InboxMessage[]> {
   const response = await page.context().request.get(new URL('/api/demo/inbox', page.url()).href)
   expect(response.ok()).toBe(true)
   return response.json()
+}
+
+export async function advanceDemoDay(request: Page['request'], url: string) {
+  const { origin } = new URL(url)
+  await expect(request.post(`${origin}/api/demo/advance-day`, { headers: { Origin: origin } })).resolves.toBeOK()
+}
+
+export function signupStatus(forumName: string) {
+  return `Email request received for ${forumName}. If you need to confirm, check your email.`
+}
+
+async function emailLink(page: Page, message: InboxMessage, path: string) {
+  const href = await page.evaluate(({ html, path }) => {
+    const email = new DOMParser().parseFromString(html, 'text/html')
+    return [...email.querySelectorAll('a')].find(link => new URL(link.href).pathname === path)?.href
+  }, { html: message.html, path })
+  expect(href).toBeDefined()
+  return href!
 }
 
 export async function openSubscription(page: Page) {
@@ -56,7 +79,7 @@ export async function subscribeToForumEmails(
   const gap = panelBox.y - triggerBox.y - triggerBox.height
   expect(gap).toBeGreaterThanOrEqual(0)
   expect(gap).toBeLessThan(24)
-  await expect(signup).toContainText(`Get one email for each new session published in ${forumName}.`)
+  await expect(signup).toContainText(`Get a daily email when there are new sessions in ${forumName}.`)
   await expect(signup).toContainText('Use an example email address. This demo does not send email.')
   await expect(signup.getByText('Unsubscribe anytime.', { exact: true })).toBeVisible()
   await expect(signup.getByRole('link', { name: 'Privacy information' })).toBeVisible()
@@ -65,7 +88,7 @@ export async function subscribeToForumEmails(
   await email.fill('charlie@example.org')
   await captureWalkthrough(charlie, 'subscribe_by_email', testInfo)
   await signup.getByRole('button', { name: 'Subscribe', exact: true }).click()
-  await expect(charlie.getByRole('status')).toContainText(`charlie@example.org is subscribed to ${forumName}.`)
+  await expect(charlie.getByRole('status')).toHaveText(signupStatus(forumName))
   await expect(charlie).toHaveURL(emptyForumLink)
   await expect(sessions.getByRole('listitem')).toHaveCount(1)
   expect(await documentTop(sessions)).toBeCloseTo(sessionsTop, 0)
@@ -74,12 +97,17 @@ export async function subscribeToForumEmails(
 
   await publishFirstSession(browser, emptyForumLink)
 
+  expect(await deliveredMessages(charlie)).toEqual([])
+  await advanceDemoDay(charlie.request, emptyForumLink)
   const messages = await deliveredMessages(charlie)
   expect(messages).toHaveLength(1)
   const message = messages[0]
-  expect(message).toMatchObject({ forumName, sessionTitle: bobTitle, authorHandle: 'bob.example.org', sessionPath: bobSessionPath })
+  expect(message.kind).toBe('digest')
+  expect(message.subject).toContain(forumName)
+  expect(message.html).toContain(bobTitle)
+  expect(message.html).toContain('bob.example.org')
 
-  await charlie.goto(new URL(message.sessionPath, emptyForumLink).href)
+  await charlie.goto(await emailLink(charlie, message, bobSessionPath))
   await expect(charlie).toHaveURL(new URL(bobSessionPath, emptyForumLink).href)
   const session = charlie.getByRole('article', { name: bobTitle })
   await expect(session).toContainText(bobAbstract)
@@ -88,7 +116,7 @@ export async function subscribeToForumEmails(
   await expect(signInLink).toBeVisible()
   await captureWalkthrough(charlie, 'open_session_from_email', testInfo)
 
-  await charlie.goto(new URL(message.unsubscribePath, emptyForumLink).href)
+  await charlie.goto(await emailLink(charlie, message, '/email/forum/unsubscribe'))
   await expect(charlie.getByRole('link', { name: 'Demo inbox' })).toHaveCount(0)
   await expect(charlie.getByRole('heading', { name: `Unsubscribe from ${forumName}` })).toBeVisible()
   await charlie.getByRole('button', { name: 'Unsubscribe', exact: true }).click()
@@ -97,4 +125,18 @@ export async function subscribeToForumEmails(
   await captureWalkthrough(charlie, 'unsubscribe', testInfo)
   await charlie.reload()
   await expect(status).toHaveText(`You are unsubscribed from ${forumName}.`)
+
+  await charlie.goto(emptyForumLink)
+  const resubscribe = await openSubscription(charlie)
+  await resubscribe.getByRole('textbox', { name: 'Email address' }).fill('charlie@example.org')
+  await resubscribe.getByRole('button', { name: 'Subscribe', exact: true }).click()
+  await expect(charlie.getByRole('status')).toHaveText(signupStatus(forumName))
+  await expect.poll(async () => (await deliveredMessages(charlie))[0]?.kind).toBe('rejoin')
+  const [confirmation] = await deliveredMessages(charlie)
+  expect(confirmation.kind).toBe('rejoin')
+  await charlie.goto(await emailLink(charlie, confirmation, '/email/forum/rejoin'))
+  await expect(charlie.getByRole('heading', { name: `Rejoin ${forumName}` })).toBeVisible()
+  await charlie.getByRole('button', { name: 'Confirm rejoin', exact: true }).click()
+  await expect(status).toHaveText(`You are subscribed to ${forumName}.`)
+  await captureWalkthrough(charlie, 'rejoin', testInfo)
 }

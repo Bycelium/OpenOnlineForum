@@ -1,12 +1,13 @@
+import { forumRejoinPath, forumUnsubscribePath } from '../src/app/forum_email_paths.ts'
 import type { ParticipantApi } from '../src/app/participant_app.tsx'
 import type { ForumView } from '../src/ports/queries/forum_queries.ts'
-import { sessionApiPath, sessionsApiPath } from './api_paths.ts'
+import { sessionApiPath, sessionsApiPath, subscribeApiPath } from './api_paths.ts'
 
-async function sendRequest(path: string, operation: string, body?: object | URLSearchParams): Promise<Response> {
+async function sendRequest(path: string, operation: string, body?: object): Promise<Response> {
   try {
     return await fetch(`/api${path}`, {
       method: operation,
-      ...(body instanceof URLSearchParams ? { body } : body && {
+      ...(body && {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       }),
@@ -27,8 +28,19 @@ async function readResponse<T>(response: Response): Promise<T> {
   })
 }
 
-export async function request<T>(path: string, operation = 'GET', body?: object | URLSearchParams): Promise<T> {
+export async function request<T>(path: string, operation = 'GET', body?: object): Promise<T> {
   return readResponse(await sendRequest(path, operation, body))
+}
+
+export async function subscribeToForum(forumId: string, email: string): Promise<void> {
+  await request(subscribeApiPath(forumId), 'POST', { email })
+}
+
+export type ForumEmailAction = 'unsubscribe' | 'rejoin'
+
+export function loadForumEmailAction(action: ForumEmailAction, token: string, method: 'GET' | 'POST' = 'GET') {
+  const path = action === 'unsubscribe' ? forumUnsubscribePath : forumRejoinPath
+  return request<{ forumName: string; unsubscribed?: boolean }>(`${path}?${new URLSearchParams({ token })}`, method)
 }
 
 export const forumClient: ParticipantApi & {

@@ -1,72 +1,76 @@
 # Send a forum digest
 
-Planned. Charlie wants occasional summaries of new sessions from a forum he subscribes to. Open Online Forums selects eligible sessions, assembles each private email, manages subscriptions and unsubscribe actions, and records delivery attempts. The email provider receives individual messages and reports delivery outcomes.
+Charlie wants summaries of new sessions from a forum he subscribes to. Open Online Forums selects the sessions, prepares individual messages, and manages delivery and opt-outs. The daily schedule starts at 16:00 UTC. The local demo runs the same delivery on demand and captures messages for tooling.
 
 ## Send one summary for a forum
 
-- **Given** Charlie [subscribed](subscribe_to_forum_emails.md#subscribe-to-a-forum-for-session-summaries) with `charlie@example.org` to **Rethink Scientific Incentives** before Bob published **Rewarding shared research data** and Alice published **Who gets credit for replication?**
-- **When** Open Online Forums runs a scheduled delivery for that forum
-- **Then** it hands off one email from **Open Online Forums** addressed to Charlie. The subject names the forum. The message lists both sessions with their authors and [exact public links](read_session.md), explains that Charlie subscribed to the forum’s updates, and includes a reply contact, postal address, and [an unsubscribe link](unsubscribe_from_session_emails.md#stop-updates-from-a-forum-digest).
+- **Given** Charlie subscribed to **Rethink Scientific Incentives** before Bob published **Rewarding shared research data** and Alice published **Who gets credit for replication?**
+- **When** Open Online Forums runs the scheduled delivery at 16:00 UTC
+- **Then** the provider receives one message addressed to Charlie from **Open Online Forums**. The subject names the forum. The message lists both sessions at their [exact public addresses](read_session.md), explains why Charlie received it, and includes a reply contact, postal address, and [an unsubscribe link and one-click action](unsubscribe_from_session_emails.md).
 
 ## Deliver each forum independently
 
-- **Given** Charlie has [subscribed to both forums](subscribe_to_forum_emails.md#subscribe-to-multiple-forums-with-the-same-address) with the same address. Both forums have eligible sessions, including Dana’s **Sharing sonar data from small research vessels** in **Mapping the Ocean Floor**.
+- **Given** Charlie subscribes to **Rethink Scientific Incentives** and **Mapping the Ocean Floor** using the same address, and both forums have eligible sessions
 - **When** both forums have a scheduled delivery on the same day
-- **Then** the application hands off two separate emails to Charlie, each containing only the sessions from its own forum. If only one forum has eligible sessions at delivery time, that forum can send a digest on its own.
+- **Then** the provider receives two separate messages addressed to Charlie. Each lists the sessions from its own forum.
 
-## Skip scheduled periods without eligible updates
+## Skip sessions outside the active subscription
 
-- **Given** the only sessions in a forum were published before Charlie subscribed or were included in a digest the provider already accepted
-- **When** Open Online Forums runs a scheduled delivery for that forum
-- **Then** it sends no email to Charlie. A later digest with new sessions still excludes those earlier items.
+- **Given** Charlie unsubscribed from a forum and later confirmed a new subscription, and sessions were published before the first signup, during that first subscription, while delivery was stopped, and during the new subscription
+- **When** Open Online Forums runs the scheduled delivery
+- **Then** the digest includes only sessions published during the new subscription that have yet to appear in an accepted digest. A forum with no eligible sessions sends no message.
 
-## Keep each address's digest private
+## Use the current title and public link
 
-- **Given** Charlie and Dana have active subscriptions to **Mapping the Ocean Floor** before an eligible session is published, and Eve has never subscribed to the forum
-- **When** Open Online Forums runs a scheduled delivery for that forum
-- **Then** it hands off separate messages for Charlie and Dana without revealing each other’s addresses or subscriptions. Eve receives no message from that forum.
+- **Given** Bob published a session during Charlie’s subscription and edited its title before the digest was prepared
+- **When** the service prepares the next digest
+- **Then** it renders the current title and links to the same public session address. An edit following acceptance creates no entry in a later digest.
 
-## Allow at most one accepted digest per forum and address per day
+## Keep each digest private
 
-- **Given** the provider has already accepted a **Rethink Scientific Incentives** digest for Charlie’s normalized email address and a new session arrives later that day
-- **When** the application reruns that delivery period or processes a different delivery period for the same forum on that day
-- **Then** it keeps the recorded acceptance and starts no second handoff for that forum and address. This limit also applies if Charlie has stopped and renewed the subscription that day. The new session can appear in the next scheduled period for which it still qualifies.
+- **Given** Charlie and Dana have active subscriptions when a session is published, and Eve has never subscribed
+- **When** Open Online Forums runs the scheduled delivery
+- **Then** Charlie and Dana get separate messages that reveal no other addresses or subscriptions. Eve receives no digest from that forum. The demo exposes message captures only to the originating browser profile.
 
-## Skip a suppressed address
+## Apply the UTC daily limit across subscription renewals
 
-- **Given** Charlie has an active forum subscription with an eligible update, and Open Online Forums has recorded a delivery suppression for his address
-- **When** Open Online Forums runs a scheduled delivery for that forum
-- **Then** the application skips his address and hands off digests for other eligible recipients.
+- **Given** the provider has already accepted a **Rethink Scientific Incentives** digest for Charlie’s normalized address, and another session qualifies later that UTC date
+- **When** the service runs again on the same date, including after Charlie stops and confirms another subscription
+- **Then** it starts no second digest handoff for that forum and address. An eligible session can carry forward to the next scheduled period.
 
-## Apply an unsubscribe before the first handoff
+## Apply unsubscribe or suppression before each handoff
 
-- **Given** a digest for **Rethink Scientific Incentives** has been prepared for Charlie
-- **When** he unsubscribes from the forum before the application hands off the email
-- **Then** the application skips that digest. It can still send an eligible **Mapping the Ocean Floor** digest under Charlie’s separate subscription.
+- **Given** the service prepared a digest for Charlie
+- **When** Charlie stops the subscription or the service records a verified hard bounce or complaint for the address before the attempt
+- **Then** the service skips the handoff, including retries. An unsubscribe leaves Charlie’s other forum subscriptions eligible. Address suppression applies across forums.
 
 ## Retry a temporary rejection
 
-- **Given** the provider explicitly reports a temporary rejection before accepting Charlie’s **Rethink Scientific Incentives** digest
-- **When** the application retries the digest
-- **Then** it keeps the attempt history for the same forum, address, and delivery period. It rechecks suppression and eligibility and retries only when there are still eligible sessions and the provider has accepted no digest for that forum and address that day. If the original subscription has stopped, it skips the retry.
+- **Given** the provider explicitly rejects Charlie’s digest temporarily
+- **When** the retry delay elapses and the service runs again
+- **Then** it rechecks the subscription, address suppression, and daily limit before handing off the same prepared message with the same key. A stopped subscription skips the retry.
 
-## Record an uncertain handoff
+## Replay a missing response
 
-- **Given** the provider’s response times out and the application cannot determine whether it accepted Charlie’s digest for the forum
-- **When** the application processes the missing response
-- **Then** its delivery history shows an uncertain handoff. The application waits for confirmation of the outcome before deciding whether it can retry, since a timeout can follow acceptance.
+- **Given** the service received no response to the handoff and the provider might have accepted the message
+- **When** the service retries within 24 hours of its first attempt
+- **Then** it rechecks send eligibility and sends the frozen message with the original idempotency key, so the provider can return the original acceptance without sending twice.
 
-## Order updates by category when more categories exist
+## Hold an uncertain handoff for reconciliation
 
-The first version includes new sessions. Event date announcements and personal scheduling notices can be added later.
+- **Given** the provider explicitly reports an unknown outcome, or the application lacks a result at the end of the 24-hour idempotency window
+- **When** the service updates delivery state
+- **Then** the prepared message stays on hold for reconciliation. Later digests for the same forum and normalized address stay on hold because the date of any acceptance is still unknown. Digests for other forum and address pairs continue.
 
-- **Given** a subscribed forum has eligible event date announcements, private scheduling notices for its bookmarked sessions that Charlie opted to hear about, and new sessions
-- **When** the application assembles his forum digest
-- **Then** the email lists event date announcements first, personal scheduling notices second, and new sessions third. It omits empty categories.
+## Defer a quota rejection
+
+- **Given** the provider explicitly rejects delivery because the quota was reached
+- **When** the service processes that response
+- **Then** it defers the prepared message for a later attempt. The rejection leaves the retry and daily acceptance counters unchanged.
 
 ## Related documents
 
 - [Forum digest](../domain/forum_digest.md)
 - [Forum subscription](../domain/forum_subscription.md)
-- [Notify forum subscribers](notify_forum_subscribers.md)
+- [Publish a talk](publish_talk.md)
 - [Subscribe to forum emails journey](../journeys/subscribe_to_forum_emails/README.md)

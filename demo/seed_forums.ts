@@ -1,13 +1,9 @@
-import type { ForumNewsletter } from '../src/ports/forum_newsletter.ts'
 import type { ForumRepository } from '../src/ports/repositories/forum_repository.ts'
 import type { SessionRepository } from '../src/ports/repositories/session_repository.ts'
 import { createForum } from '../src/use_cases/create_forum/create_forum.ts'
 import { publishTalk } from '../src/use_cases/publish_talk/publish_talk.ts'
 import type { DemoAccounts } from './demo_accounts.ts'
 
-const seedNewsletter: Pick<ForumNewsletter, 'publishSession'> = {
-  async publishSession() {},
-}
 const demoForums = [
   {
     name: 'Mapping the Ocean Floor',
@@ -53,7 +49,7 @@ export async function seedDemoForums(forums: ForumRepository, sessions: SessionR
 
     await Promise.all(talks.map(async ({ author, date, ...input }) => {
       const publication = await publishTalk(
-        { forums, sessions }, seedNewsletter, accounts[author], forum.value.id, input, () => new Date(date),
+        { forums, sessions }, accounts[author], forum.value.id, input, () => new Date(date),
       )
       if (!publication.ok) throw new Error(publication.message)
     }))

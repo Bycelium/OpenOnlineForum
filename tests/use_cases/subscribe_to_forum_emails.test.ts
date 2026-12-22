@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { ForumNewsletterSignup } from '../../src/ports/forum_newsletter.ts'
+import type { ForumEmailSignup } from '../../src/domain/forum_email.ts'
 import { subscribeToForumEmails } from '../../src/use_cases/subscribe_to_forum_emails/subscribe_to_forum_emails.ts'
 import { forumPublicationFixture } from '../support/forum_publication.ts'
 
-test('email signup sends a normalized address and the forum signup details to the provider', async () => {
+test('email signup sends a normalized address and the forum signup details to the application service', async () => {
   const fixture = await givenForumOpenForSubscriptions()
   const submittedAt = '2026-12-19T09:00:00.000Z'
 
   const result = await fixture.whenSubscribing(' Charlie@Example.ORG ', fixture.forum.id, submittedAt)
 
   fixture.thenSignupSucceeds(result)
-  fixture.thenOneSignupIsSentToTheProvider('charlie@example.org', submittedAt)
+  fixture.thenOneSignupRequestIsRecorded('charlie@example.org', submittedAt)
 })
 
-test('an invalid address is rejected before signup reaches the provider', async () => {
+test('an invalid address is rejected before signup reaches the application service', async () => {
   const fixture = await givenForumOpenForSubscriptions()
   const longDomain = ['a'.repeat(63), 'b'.repeat(63), 'c'.repeat(63)].join('.')
   const invalidAddresses = [
@@ -33,7 +33,7 @@ test('an invalid address is rejected before signup reaches the provider', async 
     fixture.thenAddressIsRejected(result, address)
   }
 
-  fixture.thenNoSignupIsSent()
+  fixture.thenNoSignupRequestIsRecorded()
 })
 
 test('an unavailable forum cannot accept email subscriptions', async () => {
@@ -42,10 +42,10 @@ test('an unavailable forum cannot accept email subscriptions', async () => {
   const result = await fixture.whenSubscribing('charlie@example.org', 'missing-forum')
 
   fixture.thenForumIsUnavailable(result)
-  fixture.thenNoSignupIsSent()
+  fixture.thenNoSignupRequestIsRecorded()
 })
 
-test('a provider failure is reported so the reader can retry signup', async () => {
+test('a storage failure is reported so the reader can retry signup', async () => {
   const fixture = await givenForumOpenForSubscriptions()
 
   const signup = fixture.whenSignupFails()
@@ -56,26 +56,28 @@ test('a provider failure is reported so the reader can retry signup', async () =
 type Signup = Awaited<ReturnType<typeof subscribeToForumEmails>>
 
 async function givenForumOpenForSubscriptions() {
-  const { persistence, newsletter, signups, givenForum } = forumPublicationFixture()
+  const { persistence, givenForum } = forumPublicationFixture()
+  const signups: ForumEmailSignup[] = []
+  const emails = { async subscribe(signup: ForumEmailSignup) { signups.push(signup) } }
   const forum = await givenForum({ name: 'Rethink Scientific Incentives' })
   return {
     forum,
     whenSubscribing(address: string, forumId = forum.id, submittedAt?: string) {
-      return subscribeToForumEmails(persistence.forums, newsletter, forumId, address,
+      return subscribeToForumEmails(persistence.forums, emails, forumId, address,
         submittedAt === undefined ? undefined : () => new Date(submittedAt))
     },
     whenSignupFails() {
-      const unavailableNewsletter = {
-        async subscribe() { throw new Error('Newsletter service unavailable') },
+      const unavailableEmails = {
+        async subscribe() { throw new Error('Email storage unavailable') },
       }
-      return subscribeToForumEmails(persistence.forums, unavailableNewsletter, forum.id, 'charlie@example.org')
+      return subscribeToForumEmails(persistence.forums, unavailableEmails, forum.id, 'charlie@example.org')
     },
     thenSignupSucceeds(result: Signup) {
       assert.deepEqual(result, { ok: true, value: null })
     },
-    thenOneSignupIsSentToTheProvider(email: string, submittedAt: string) {
-      const expected: ForumNewsletterSignup = {
-        forumId: forum.id, forumName: forum.name, email, submittedAt, wordingVersion: 'forum-sessions-v3',
+    thenOneSignupRequestIsRecorded(email: string, submittedAt: string) {
+      const expected: ForumEmailSignup = {
+        forumId: forum.id, forumName: forum.name, email, submittedAt, wordingVersion: 'forum-digests-v1',
       }
       assert.deepEqual(signups, [expected])
     },
@@ -85,11 +87,11 @@ async function givenForumOpenForSubscriptions() {
     thenForumIsUnavailable(result: Signup) {
       assert.ok(!result.ok && result.error === 'not_found')
     },
-    thenNoSignupIsSent() {
+    thenNoSignupRequestIsRecorded() {
       assert.deepEqual(signups, [])
     },
     async thenSignupFailureIsReported(signup: Promise<Signup>) {
-      await assert.rejects(signup, /Newsletter service unavailable/)
+      await assert.rejects(signup, /Email storage unavailable/)
     },
   }
 }

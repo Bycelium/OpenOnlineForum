@@ -4,28 +4,27 @@ A forum subscription lets an email address receive updates from one whole [forum
 
 ## Lifecycle
 
-A subscription is an entity identified by its internal subscription ID. It starts when the signup is saved and records the forum, normalized private delivery address, signup time, and signup wording or its version. Unsubscribing records when delivery stopped. A fresh signup after unsubscribing starts a new subscription with a new ID. Older unsubscribe links stay tied to the subscription that received them.
+A subscription is an entity identified by its internal subscription ID. It records the forum, normalized private delivery address, activation time, and signup wording or its version. A first signup activates immediately. Unsubscribing records when delivery stopped. A later signup requires mailbox confirmation and, when confirmed, activates a new subscription with a new ID. Older unsubscribe links stay tied to the original subscription.
+
+A rejoin request has a single-use confirmation link that expires after 24 hours. Opening or previewing the link is read-only. An explicit confirmation activates the replacement subscription, which starts eligibility at confirmation time.
 
 ## Rules
 
-- Any reader can subscribe with a valid address, including before the first session or while a talk is open. Single opt-in starts delivery without mailbox verification.
-- Compare delivery addresses after trimming surrounding whitespace and ignoring case. Each forum and normalized address can have one active subscription. Repeating an active signup gives the same success response and leaves its original signup time in place.
-- The address and subscription status are private. Entering an address grants no access to its existing subscriptions or messages.
-- A subscription applies to updates from its signup onward. When a subscription stops, any updates that rely on it lose eligibility for future delivery. Signing up again starts eligibility from the new signup time.
-- Opening or previewing a forum’s **Unsubscribe** link shows a confirmation page. Submitting the page stops that subscription without requiring sign-in or an email address. Other forum subscriptions remain active.
+- Any reader can use the same signup form, while signed in or out, including before the first session or while a talk is open.
+- Compare addresses after trimming surrounding whitespace and ignoring case. Each forum and normalized address can have one active subscription.
+- The response to a valid signup request is the same for an address that is new, active, or previously unsubscribed. A repeated active signup keeps the original activation time. Signing in or entering an address grants no access to subscriptions or past messages.
+- A session qualifies only if the same subscription was active at publication and is still active when the [forum digest](forum_digest.md) is sent.
+- Opening or previewing the digest’s footer **Unsubscribe** link shows a confirmation page. Submitting the page stops the subscription. An email app can also stop it directly using the digest’s one-click unsubscribe action. Both actions work without sign-in and leave other subscriptions in place.
+- A hard bounce or complaint suppresses future mail to that address across forums. Suppression applies to rejoin confirmations and digests.
 
 ## Local demo
 
-The demo newsletter service stores subscriptions, simulated email records, and unsubscribe links in memory. The [signup wording](../use_cases/subscribe_to_forum_emails.md#review-email-details-before-subscribing) uses version `forum-sessions-v3` and notes that the demo does not send real email. Simulated messages are scoped to the subscribing browser profile. Restarting the demo clears the stored state. A POST to the demo newsletter endpoint simulates an email app’s one-click action for that subscription.
-
-## Planned forum digest
-
-Open Online Forums owns the signup record. An active subscription qualifies the address for a [digest](forum_digest.md) of eligible updates from that forum. Both unsubscribe actions in the digest apply only to its original subscription. A later signup starts a new subscription and shares the same per-address, per-forum daily delivery limit. Signup remains available while signed in or out. Signing in grants no access to private subscription records.
+The demo stores private subscription records in memory and captures messages for tooling. Each subscribing browser profile can see its own captures. Restarting the demo clears the stored state. The default demo sends no real email.
 
 ## Related actions and rules
 
 - [Subscribe to forum emails](../use_cases/subscribe_to_forum_emails.md)
-- [Notify forum subscribers](../use_cases/notify_forum_subscribers.md)
+- [Confirm a forum email rejoin](../use_cases/confirm_forum_email_rejoin.md)
 - [Unsubscribe from session emails](../use_cases/unsubscribe_from_session_emails.md)
 - [Subscribe to forum emails journey](../journeys/subscribe_to_forum_emails/README.md)
 - [Forum digest](forum_digest.md)

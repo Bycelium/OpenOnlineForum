@@ -30,6 +30,7 @@ export async function startAuthenticationSite(plugin?: PluginOption) {
     },
   }
 
+  let api: ReturnType<typeof createForumApi> | undefined
   const server = await createServer({
     configFile: false,
     logLevel: 'silent',
@@ -37,7 +38,6 @@ export async function startAuthenticationSite(plugin?: PluginOption) {
     plugins: [demoClientEntry(), plugin, {
       name: 'test-atproto-authentication',
       configureServer(vite) {
-        let api: ReturnType<typeof createForumApi> | undefined
         vite.middlewares.use((request, response, next) => {
           const origin = new URL(vite.resolvedUrls!.local[0]).origin
           api ??= createForumApi({ origin, atproto })
@@ -46,12 +46,19 @@ export async function startAuthenticationSite(plugin?: PluginOption) {
       },
     }],
   })
+  async function close() {
+    try {
+      await server.close()
+    } finally {
+      await api?.close()
+    }
+  }
   try {
     await server.listen()
     const origin = new URL(server.resolvedUrls!.local[0]).origin
-    return { origin, starts, completions, releaseCallback, close: () => server.close() }
+    return { origin, starts, completions, releaseCallback, close }
   } catch (error) {
-    await server.close()
+    await close()
     throw error
   }
 }

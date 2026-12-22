@@ -4,7 +4,7 @@ import { bobAbstract, bobEstimatedDurationMinutes, bobPresentationLanguage, bobT
 import { subscribeToForumEmails } from '../ui/walkthrough/subscribe_to_forum_emails.ts'
 import { forumCollection, readFromPds, talkCollection, test } from './pds_fixtures.ts'
 
-test('Charlie opens Bob’s PDS-backed talk from a simulated email and unsubscribes', async ({ browser, page, playwright, pdsSite }, testInfo) => {
+test('Charlie opens Bob’s PDS-backed talk from a simulated digest, unsubscribes, and rejoins', async ({ browser, page, playwright, pdsSite }, testInfo) => {
   const { pds, origin } = pdsSite
   const request = await demoApiRequest(playwright.request, origin)
   const forum = await seedForum(request, forumName).finally(() => request.dispose())

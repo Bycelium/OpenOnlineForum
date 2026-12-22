@@ -1,9 +1,9 @@
 import { expect } from '@playwright/test'
 import { closePage } from './coverage/fixtures.ts'
-import { aliceTitle, bobAbstract, bobTitle, forumDescription, publish, seedForum, signIn, test } from './forum_updates_fixtures.ts'
-import { deliveredMessages, documentTop, openSubscription, subscribeToForumEmails, subscriptionPanel, subscriptionTrigger } from './walkthrough/subscribe_to_forum_emails.ts'
+import { aliceTitle, forumDescription, publish, seedForum, signIn, test } from './forum_updates_fixtures.ts'
+import { advanceDemoDay, deliveredMessages, documentTop, openSubscription, signupStatus, subscribeToForumEmails, subscriptionPanel, subscriptionTrigger } from './walkthrough/subscribe_to_forum_emails.ts'
 
-test('Charlie subscribes to an empty forum, reads the first session from email, and unsubscribes', {
+test('Charlie subscribes to an empty forum, reads the first session from a digest, unsubscribes, and rejoins', {
   tag: '@walkthrough',
 }, ({ browser, emptyForumLink, page }, testInfo) => subscribeToForumEmails(browser, page, emptyForumLink, testInfo))
 
@@ -28,7 +28,7 @@ test('a signed-in reader can open, dismiss and submit forum signup while keeping
 
   const signup = await openSubscription(page)
   await expectTalkAndSessionsInPlace()
-  await expect(signup).toContainText(`Get one email for each new session published in ${forum.name}.`)
+  await expect(signup).toContainText(`Get a daily email when there are new sessions in ${forum.name}.`)
   const email = signup.getByRole('textbox', { name: 'Email address' })
   await expect(email).toBeFocused()
   await expect(email).toHaveValue('')
@@ -41,7 +41,7 @@ test('a signed-in reader can open, dismiss and submit forum signup while keeping
 
   await email.fill('replication-reader@example.org')
   await signup.getByRole('button', { name: 'Subscribe', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText(`replication-reader@example.org is subscribed to ${forum.name}.`)
+  await expect(page.getByRole('status')).toHaveText(signupStatus(forum.name))
   await expectTalkAndSessionsInPlace()
 
   const panel = subscriptionPanel(page)
@@ -78,7 +78,7 @@ test('immediately reopening the subscription popover resets the form and focuses
 
   await email.fill('reader@example.org')
   await email.press('Enter')
-  await expect(subscriptionPanel(page).getByRole('status')).toContainText('is subscribed to Field Notes.')
+  await expect(subscriptionPanel(page).getByRole('status')).toHaveText(signupStatus(forum.name))
   await reopenPopover()
   await expect(subscriptionPanel(page).getByRole('status')).toBeEmpty()
 })
@@ -127,6 +127,7 @@ test('a mobile reader can subscribe before the first session and retry with the 
     form.getByRole('link', { name: 'Privacy information' }).click(),
   ])
   await expect(privacyPage.getByRole('heading', { name: 'Privacy information' })).toBeVisible()
+  await expect(privacyPage.getByRole('heading', { name: 'Forum emails' })).toBeVisible()
   await expect(privacyPage.getByText('Use an example email address. This demo does not send email.')).toBeVisible()
   await expect(privacyPage.getByRole('link', { name: 'Demo inbox' })).toHaveCount(0)
   await closePage(privacyPage)
@@ -141,7 +142,7 @@ test('a mobile reader can subscribe before the first session and retry with the 
   await expect(form.getByRole('alert')).toContainText(/could not save/i)
   await expect(email).toHaveValue(emailAddress)
   await email.press('Enter')
-  await expect(page.getByRole('status')).toContainText(`${emailAddress} is subscribed to ${forum.name}.`)
+  await expect(page.getByRole('status')).toHaveText(signupStatus(forum.name))
   await expect(page).toHaveURL(path)
   expect(await documentTop(sessions)).toBeCloseTo(sessionsTop, 0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(340)
@@ -162,9 +163,11 @@ test('a mobile reader can subscribe before the first session and retry with the 
   } finally {
     await closePage(bob)
   }
+  expect(await deliveredMessages(page)).toEqual([])
+  await advanceDemoDay(page.request, page.url())
   const messages = await deliveredMessages(page)
   expect(messages).toHaveLength(1)
-  expect(messages[0].sessionTitle).toBe('Credit for open workflows')
+  expect(messages[0].html).toContain('Credit for open workflows')
 })
 
 test('simultaneous signups in two tabs keep both forums in the same demo inbox', async ({ context, page, request }) => {
@@ -204,8 +207,8 @@ test('simultaneous signups in two tabs keep both forums in the same demo inbox',
     sendFirstResponse()
   }
 
-  await expect(page.getByRole('status')).toContainText(`is subscribed to ${first.name}.`)
-  await expect(otherTab.getByRole('status')).toContainText(`is subscribed to ${second.name}.`)
+  await expect(page.getByRole('status')).toHaveText(signupStatus(first.name))
+  await expect(otherTab.getByRole('status')).toHaveText(signupStatus(second.name))
   await expect(request.post('/api/sign-in', { data: { account: 'bob' } })).resolves.toBeOK()
   const talks = [
     { forum: first, title: 'Cataloging long-term archives' },
@@ -217,6 +220,22 @@ test('simultaneous signups in two tabs keep both forums in the same demo inbox',
     })).resolves.toBeOK()
   }
 
+  expect(await deliveredMessages(page)).toEqual([])
+  await advanceDemoDay(page.request, page.url())
   const messages = await deliveredMessages(page)
-  expect(messages.map(message => message.sessionTitle).sort()).toEqual(talks.map(talk => talk.title).sort())
+  expect(messages).toHaveLength(2)
+  for (const { title } of talks) expect(messages.some(message => message.html.includes(title))).toBe(true)
+})
+
+test('an unavailable email link offers a readable recovery without a confirmation action', async ({ page }) => {
+  for (const [link, heading, action] of [
+    ['unsubscribe', 'Unsubscribe from forum emails', 'Unsubscribe'],
+    ['rejoin', 'Rejoin forum emails', 'Confirm rejoin'],
+  ]) {
+    await page.goto(`/email/forum/${link}?token=unknown`)
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible()
+    await expect(page.getByRole('alert')).toContainText('could not be opened')
+    await expect(page.getByRole('button', { name: action, exact: true })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Open Online Forums' })).toHaveAttribute('href', '/')
+  }
 })

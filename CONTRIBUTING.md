@@ -49,13 +49,20 @@ The PDS commands install their own pinned dependencies with `pnpm setup:pds`. Th
 
 ### Check email updates locally
 
-The demo asks you to use an example address and does not send real email.
+The default demo captures email for the browser profile that starts the subscription. Use an example address.
 
 1. While signed out, open **Urban Bird Ecology**, select **Subscribe by email**, and subscribe with `charlie@example.org`.
 2. In another browser profile or private window, sign in as Bob, open **Urban Bird Ecology**, and publish its first talk.
-3. In the original browser profile, open the API path `http://127.0.0.1:5173/api/demo/inbox`. Follow the returned `sessionPath` to read the talk, then open the returned `unsubscribePath` and confirm on its page.
+3. Advance the demo clock to the next scheduled delivery from your terminal.
 
-The inbox endpoint is for local tooling and walkthroughs. Its simulated messages are scoped to the browser profile that started the subscription.
+   ```sh
+   curl --fail --silent --show-error --request POST \
+     --header 'Origin: http://127.0.0.1:5173' \
+     http://127.0.0.1:5173/api/demo/advance-day
+   ```
+
+4. In Charlie’s browser profile, open `http://127.0.0.1:5173/api/demo/inbox`. The digest’s `text` and `html` fields contain the talk and unsubscribe links. Open the talk, then visit the footer link and select **Unsubscribe**.
+5. Submit the same address in the forum’s signup form. Refresh the inbox and open the rejoin link from the newest message. Select **Confirm rejoin**.
 
 ## Build the hosted pilot
 

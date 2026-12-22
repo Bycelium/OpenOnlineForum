@@ -16,11 +16,6 @@ Use the [domain template](../templates/domain.md) to add a glossary entry.
 | [Presentation language](presentation_language.md) | An author's description of the language or languages used in a talk. |
 | [Slug](slug.md) | A permanent path segment in the public address of a forum or talk. |
 | [Forum subscription](forum_subscription.md) | An email address opts in to updates from one forum. |
-
-## Planned terms
-
-| Term | Meaning |
-| --- | --- |
 | [Forum digest](forum_digest.md) | A private scheduled email with eligible updates from one subscribed forum. |
 
 Earlier discussions about scheduling, bookings, and programme history are in the [historical domain discussion](https://github.com/Bycelium/OpenOnlineForum/blob/885cd69/docs/domain.md).

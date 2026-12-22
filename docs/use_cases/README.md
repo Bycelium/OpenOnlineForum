@@ -12,9 +12,6 @@ Use cases describe actions and observable outcomes in Given / When / Then scenar
 - [Share a session](share_session.md)
 - [Read a session](read_session.md)
 - [Subscribe to forum emails](subscribe_to_forum_emails.md)
-- [Notify forum subscribers](notify_forum_subscribers.md)
-- [Unsubscribe from session emails](unsubscribe_from_session_emails.md)
-
-## Planned
-
+- [Confirm a forum email rejoin](confirm_forum_email_rejoin.md)
 - [Send a forum digest](send_forum_digest.md)
+- [Unsubscribe from session emails](unsubscribe_from_session_emails.md)

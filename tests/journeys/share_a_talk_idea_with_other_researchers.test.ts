@@ -9,7 +9,7 @@ import { alice, forumPublicationFixture } from '../support/forum_publication.ts'
 import { openSessionLink } from '../support/public_links.ts'
 
 test('Alice publishes a talk that Charlie can read while signed out', async () => {
-  const { persistence, newsletter, givenForum, givenTalk } = forumPublicationFixture()
+  const { persistence, givenForum, givenTalk } = forumPublicationFixture()
   const publishedAt = '2026-12-19T09:00:00.000Z'
   const abstract = `Replication work can take months. Who gets credit when a team checks a published result?
 
@@ -38,7 +38,7 @@ I’ll compare how journals and funders recognize replication work and suggest a
   assert.deepEqual(await browseSessions(persistence.sessionQueries, forum.id), [])
 
   const author = { ...alice }
-  const publication = await publishTalk(persistence, newsletter, author, forum.id, {
+  const publication = await publishTalk(persistence, author, forum.id, {
     title: 'Who gets credit for replication?',
     abstract,
     estimatedDurationMinutes: 15,

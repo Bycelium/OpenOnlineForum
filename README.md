@@ -95,7 +95,7 @@ Authors can [edit a talk](docs/use_cases/edit_talk.md) at the same public link.
 
 ### 7. Continue between editions
 
-Researchers can keep [publishing sessions](#2-publish-a-talk) between editions. People may [express interest](#3-express-interest-and-availability) in others’ sessions for the next edition. [Subscribe to forum email updates](docs/use_cases/subscribe_to_forum_emails.md) to hear when someone publishes a session. The demo simulates these emails.
+Researchers can keep [publishing sessions](#2-publish-a-talk) between editions. People may [express interest](#3-express-interest-and-availability) in others’ sessions for the next edition. [Subscribe to forum emails](docs/use_cases/subscribe_to_forum_emails.md) for a daily digest when a forum has new sessions. The demo captures these emails for the walkthrough.
 
 ![The Forum updates popover shows the Email address field, Subscribe button, and Privacy information link.](docs/journeys/subscribe_to_forum_emails/images/subscribe_by_email.png)
 
