@@ -59,14 +59,7 @@ The demo captures email for the browser profile that starts the subscription. Us
 
 ### Check Lettermint preview locally
 
-Follow the [email setup guide](infra/README.md#email-setup) and run `pnpm run setup`. Start `pnpm dev` from the repository root. With complete mail settings, only `ok@lettermint.dev` goes to Lettermint preview. Other addresses remain captured for their subscribing browser profile. An absent or blank token keeps all mail offline. Incomplete or invalid settings with a token produce a diagnostic and keep the demo offline. The `pnpm preview` server, CI, and the local PDS demo always capture mail offline. Lettermint Preview is the provider’s message viewer.
-
-1. Subscribe to **Urban Bird Ecology** with `ok@lettermint.dev`. In a second browser profile, sign in as Bob and publish a talk in that forum.
-2. Enter `next-day` in the Vite terminal to advance to the next 16:00 UTC cutoff. Follow the terminal link to [Lettermint Emails](https://app.lettermint.co/emails) and open the latest message in **Preview** or **Raw**. Viewing content requires **View message content** permission. [Email activity](https://lettermint.co/docs/platform/emails/activity)
-3. Keep the server running. Copy the app footer's **Unsubscribe** link from the message and open it on the demo machine. Confirm, then subscribe again with `ok@lettermint.dev`. The rejoin message is sent immediately. Open the terminal link to Lettermint Emails for the rejoin message, then open its link on the demo machine and select **Confirm rejoin**.
-4. Use Vite's `h` for help and `q` to quit. Stopping the demo clears its in-memory state.
-
-The local loopback footer links exercise the app. [Hosted email verification](infra/README.md#verify-hosted-email-after-deploying) covers the public one-click action. Lettermint acceptance confirms handoff. Check activity for delivery and any terminal diagnostic for provider errors. For a rejection, check the Live project token, verified sender domain, route slugs and types, and account verification. After changing `.env`, restart `pnpm dev` and repeat the walkthrough. Keep credentials out of Git and CI. [Test addresses](https://lettermint.co/docs/platform/emails/sending-test-emails)
+Follow the [email runbook](infra/email.md#local-preview) to configure a dedicated local token and test delivery. Run `pnpm run setup`, then start `pnpm dev` and open [http://127.0.0.1:5173/](http://127.0.0.1:5173/). Keep credentials out of Git and CI.
 
 ## Build the hosted pilot
 

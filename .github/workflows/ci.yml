@@ -138,6 +138,11 @@ jobs:
           SITE_HOST: forum.example.org
           FORUM_CONFIG_SOURCE: ${{ runner.temp }}/.env
         run: |
+          # Older Compose versions omit false from the rendered config.
+          yq -e '
+            [.services.app.volumes[] | select(.target == "/var/lib/open-online-forums/mail")] |
+            select(length == 1) | .[0].bind.create_host_path | select(tag == "!!bool") | . == false
+          ' infra/compose.yaml >/dev/null
           docker compose --project-name open-online-forums --project-directory infra --env-file /dev/null --file infra/compose.yaml config --format json |
             jq -e --arg config "$FORUM_CONFIG_SOURCE" '
               .secrets.forum_config.file == $config and
@@ -153,7 +158,7 @@ jobs:
               )) and
               (.services.app.volumes | any(
                 .type == "bind" and .source == "/var/lib/open-online-forums/mail" and
-                .target == "/var/lib/open-online-forums/mail" and .read_only != true and .bind.create_host_path == false
+                .target == "/var/lib/open-online-forums/mail" and .read_only != true
               ))' >/dev/null
 
   publish-image:
