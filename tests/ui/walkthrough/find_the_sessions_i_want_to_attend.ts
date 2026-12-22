@@ -25,7 +25,8 @@ export async function sonarRowPositions(session: Locator, hasInterestButton = fa
   const fields = {
     title: session.getByText(sonarTitle, { exact: true }),
     format: session.getByText('Talk', { exact: true }),
-    author: session.getByText('@alice.example.org', { exact: true }),
+    author: session.getByTitle('@alice.example.org', { exact: true }).getByText('Alice', { exact: true }),
+    avatar: session.getByTitle('@alice.example.org', { exact: true }).locator('img'),
     date: session.locator('time'),
     count: session.getByLabel('1 interested', { exact: true }),
     ...(hasInterestButton ? { hand: session.getByRole('button', { name: markInterestLabel, exact: true }) } : {}),
@@ -85,6 +86,7 @@ export async function findTheSessionsIWantToAttend(
   await page.getByRole('link', { name: 'Mapping the Ocean Floor', exact: true }).click()
   const row = page.getByRole('link', { name: sonarTitle, exact: true })
   await expect(row).toHaveAttribute('href', sonarTalkPath)
+  await expect(row).toHaveAccessibleDescription(/Published by Alice \(@alice\.example\.org\)/)
   const collapsedRow = row.locator('xpath=ancestor::li[1]')
   await expect(collapsedRow.getByLabel('1 interested', { exact: true })).toBeVisible()
   await expect(collapsedRow.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0)
@@ -107,6 +109,8 @@ export async function findTheSessionsIWantToAttend(
   expect(Math.abs(headingCenter - markCenter)).toBeLessThanOrEqual(4)
   await expectInterestButton(mark, talk)
   await expectInterestTooltip(page, talk, mark, markInterestLabel)
+  const avatar = talk.getByTitle('@alice.example.org', { exact: true }).locator('img')
+  await expect.poll(() => avatar.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
   await captureWalkthrough(page, 'open_session', testInfo)
 
   await mark.press('Enter')

@@ -165,8 +165,9 @@ test('a direct filtered link and history respect the active account', async ({ p
     const { x, y, width, height } = node.getBoundingClientRect()
     return { x, y, width, height }
   })
-  const [handBox, handIconBox, countBox, formatBox] = await Promise.all([
-    bounds(hand), bounds(handIcon), bounds(count), bounds(talk.getByText('Talk', { exact: true })),
+  const [handBox, handIconBox, countBox, formatBox, dateBox] = await Promise.all([
+    bounds(hand), bounds(handIcon), bounds(count),
+    bounds(talk.getByText('Talk', { exact: true })), bounds(talk.locator('time')),
   ])
   const centerY = ({ y, height }: { y: number; height: number }) => y + height / 2
   expect(handBox.width).toBeGreaterThanOrEqual(44)
@@ -176,6 +177,7 @@ test('a direct filtered link and history respect the active account', async ({ p
   expect(iconToCountGap).toBeLessThanOrEqual(4)
   expect(Math.abs(centerY(handIconBox) - centerY(countBox))).toBeLessThanOrEqual(1)
   expect(Math.abs(centerY(handIconBox) - centerY(formatBox))).toBeLessThanOrEqual(1)
+  expect(Math.abs(centerY(dateBox) - centerY(formatBox))).toBeLessThanOrEqual(1)
 
   const share = talk.getByRole('button', { name: 'Share', exact: true })
   const textLines = await talk.getByText(/^I’ll show how narrow gaps/).evaluate(abstract => {
@@ -260,6 +262,33 @@ test('a direct filtered link and history respect the active account', async ({ p
   await expect(talk.getByRole('button', { name: markInterestLabel, exact: true })).toBeVisible()
   await expect(talk.getByText(publicInterestNotice, { exact: true })).toBeHidden()
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
+
+test('a broken author avatar leaves the visible name and published handle available', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  const brokenAvatar = '/missing-author-avatar.svg'
+  await page.route(brokenAvatar, route => route.fulfill({ status: 404 }))
+
+  await page.goto(oceanForumPath)
+  const row = page.getByRole('link', { name: sonarTitle, exact: true })
+  const byline = row.getByTitle('@alice.example.org', { exact: true })
+  const avatar = byline.locator('img')
+  await expect(avatar).toBeVisible()
+  await expect(avatar).toHaveAttribute('referrerpolicy', 'no-referrer')
+  await avatar.scrollIntoViewIfNeeded()
+  await avatar.evaluate((image: HTMLImageElement, src) => { image.src = src }, brokenAvatar)
+  await expect(avatar).toHaveCount(0)
+  await expect(byline.getByText('Alice', { exact: true })).toBeVisible()
+  await expect(byline.getByText('@alice.example.org', { exact: true })).toHaveCount(1)
+  await expect(row).toHaveAccessibleDescription(/Published by Alice \(@alice\.example\.org\)/)
+
+  await row.click()
+  const expanded = page.getByRole('article', { name: sonarTitle, exact: true })
+  const expandedByline = expanded.getByTitle('@alice.example.org', { exact: true })
+  await expect(expandedByline.getByText('Alice', { exact: true })).toBeVisible()
+  await expect(expandedByline.locator('img')).toHaveCount(0)
+  await expect(expanded.getByRole('button', { name: markInterestLabel, exact: true })).toBeVisible()
+  await expect(expanded.getByRole('button', { name: 'Share', exact: true })).toBeVisible()
 })
 
 test('failed and pending writes preserve the last confirmed interest', async ({ page }) => {
