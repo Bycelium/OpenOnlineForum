@@ -28,7 +28,7 @@
     "preview": "pnpm build:demo && vite preview --mode demo"
   },
   "dependencies": {
-    "@atproto-labs/fetch-node": "0.6.1",
+    "@atproto-labs/fetch-node": "0.7.0",
     "@atproto/lexicon": "0.7.25",
     "@atproto/oauth-client-node": "0.6.1",
     "@atproto/repo": "0.13.0",
