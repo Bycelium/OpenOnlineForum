@@ -2,9 +2,22 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: .125rem;
-  color: var(--oxford-blue);
+  gap: 0;
+  padding-inline-end: .75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  color: var(--ink-2);
+  background: var(--panel);
 }
+
+.interest-selected {
+  border-color: var(--sun);
+  color: var(--ink);
+  background: var(--sun);
+}
+
+.interest-action .button.session-icon-button { color: inherit; }
+.interest-action .button.session-icon-button:hover { background: rgb(27 31 59 / .08); }
 
 .interest-action svg {
   inline-size: 1.625rem;
@@ -27,9 +40,9 @@
   inset-inline-end: 0;
   inline-size: max-content;
   max-inline-size: calc(100vi - 2 * var(--page-gutter) - var(--session-date-column) - .75rem);
-  padding: .25rem .5rem;
-  border-radius: var(--radius-control);
-  background: var(--oxford-dark);
+  padding: .25rem .625rem;
+  border-radius: .5rem;
+  background: var(--ink);
   color: white;
   visibility: hidden;
   font-size: .8125rem;
@@ -86,7 +99,7 @@
   align-items: center;
   gap: .375rem;
   margin: 0;
-  color: var(--text-muted);
+  color: var(--ink-2);
   font-size: .8125rem;
   line-height: 1.4;
 }
@@ -116,10 +129,22 @@
     block-size: 1.125rem;
   }
 
+  .interest-action { padding-inline-end: 0; }
+
   .interest-count {
     grid-area: 1 / 2;
-    padding-inline-end: .375rem;
+    padding-inline-end: .625rem;
     font-size: .875rem;
     pointer-events: none;
   }
+}
+
+@media (max-width: 23rem) {
+  .interest-action {
+    border: 0;
+    background: transparent;
+  }
+
+  .interest-selected { color: var(--action); }
+  .interest-count { padding-inline-end: .375rem; }
 }

@@ -3,10 +3,14 @@
 .forum-directory-list {
   margin: 0;
   padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
   list-style: none;
 }
 
-.forum-directory-list li { border-bottom: 1px solid var(--border); }
+.forum-directory-list li { padding-inline: 1rem; }
+.forum-directory-list li + li { border-top: 1px solid var(--line); }
 
 .forum-directory-row {
   display: grid;
@@ -20,7 +24,7 @@
 
 .forum-directory-chevron {
   justify-self: center;
-  color: var(--oxford-blue);
+  color: var(--action);
   width: .5rem;
   height: .5rem;
   border-block-start: 1.5px solid currentColor;
@@ -34,13 +38,14 @@
 }
 
 .forum-directory-row-title, .forum-directory-list .add-list-row {
-  font-size: 1.0625rem;
-  font-weight: 650;
+  font-family: var(--font-display);
+  font-size: 1.1875rem;
+  font-weight: 600;
 }
 
 .forum-directory-row p {
   margin: .25rem 0 0;
   max-width: 70ch;
-  color: var(--text-muted);
+  color: var(--ink-2);
   white-space: pre-wrap;
 }

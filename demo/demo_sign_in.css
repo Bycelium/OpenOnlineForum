@@ -5,7 +5,7 @@
   align-items: center;
   gap: .75rem;
   margin: 0 0 1rem;
-  color: var(--text-muted);
+  color: var(--ink-2);
   font-size: .875rem;
   font-weight: 600;
   white-space: nowrap;
@@ -15,7 +15,7 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--border);
+  background: var(--line);
 }
 
 .demo-account-list {
@@ -35,17 +35,17 @@
   width: 100%;
   min-height: 2.875rem;
   padding: .65rem .8rem;
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--edge);
   border-radius: var(--radius-control);
-  color: var(--oxford-blue);
+  color: var(--action);
   background: #fff;
   text-align: start;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.demo-account:hover { background: var(--surface-blue); }
+.demo-account:hover { background: var(--soft); }
 .demo-account[aria-disabled='true'] { cursor: progress; }
 .demo-account-name { font-weight: 650; }
-.demo-account-handle { color: var(--text-muted); font-size: .875rem; }
+.demo-account-handle { color: var(--ink-2); font-size: .875rem; }
 .demo-sign-in-status { margin: .75rem 0 0; }

@@ -8,10 +8,10 @@
   width: max-content;
   max-width: min(18rem, calc(100vw - 5.75rem));
   padding: .25rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+  border-radius: .875rem;
   background: #fff;
-  box-shadow: 0 .25rem .75rem rgb(24 55 85 / .12);
+  box-shadow: 0 .25rem .75rem rgb(27 31 59 / .12);
 }
 
 .button.copy-link-button {
@@ -21,18 +21,18 @@
   justify-content: start;
   gap: .5rem;
   padding: .375rem .75rem;
-  color: var(--oxford-blue);
+  color: var(--action);
   background: var(--copy-background);
   font-size: .875rem;
 }
 
 .button.copy-link-button:hover {
-  --copy-background: var(--surface-blue);
+  --copy-background: var(--soft);
 }
 
 .copy-link-status {
   display: block;
-  color: var(--oxford-blue);
+  color: var(--action);
   font-size: .875rem;
 }
 

@@ -1,4 +1,5 @@
 import { useRef, type MouseEventHandler } from 'react'
+import { SeatRing } from '../components/seat_ring.tsx'
 import { AccountMenu, type AccountMenuProps } from './account_menu.tsx'
 
 export function SiteHeader({ account, signInHref, onHome }: {
@@ -12,7 +13,7 @@ export function SiteHeader({ account, signInHref, onHome }: {
     <header className="site-header">
       <div className="shell site-header-inner">
         <a className="brand" href="/" ref={homeLink} onClick={onHome}>
-          <span className="brand-icon" aria-hidden="true"><span /></span>
+          <SeatRing className="brand-icon" />
           Open Online Forums
         </a>
         {account && <AccountMenu {...account} afterSignOut={() => homeLink.current?.focus({ preventScroll: true })} />}

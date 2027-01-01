@@ -7,9 +7,10 @@
   max-width: 100%;
   min-height: 2.5rem;
   gap: .5rem;
-  padding: .375rem .625rem;
-  color: var(--oxford-blue);
-  background: transparent;
+  padding: .375rem .875rem;
+  border-color: var(--line);
+  color: var(--ink);
+  background: var(--panel);
   font-size: .875rem;
 }
 
@@ -40,20 +41,20 @@
 .account-menu-panel {
   position: absolute;
   z-index: 3;
-  inset-block-start: calc(100% - .375rem);
+  inset-block-start: calc(100% - .25rem);
   inset-inline-end: 0;
   width: min(100%, 16rem);
   padding: .375rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+  border-radius: .875rem;
   background: #fff;
-  box-shadow: 0 .25rem .75rem rgb(24 55 85 / .12);
+  box-shadow: 0 .25rem .75rem rgb(27 31 59 / .12);
 }
 
 .account-menu-account {
   margin: 0;
   padding: .375rem .625rem;
-  color: var(--text-muted);
+  color: var(--ink-2);
   font-size: .875rem;
   overflow-wrap: anywhere;
 }
@@ -63,13 +64,13 @@
   min-height: 2.5rem;
   justify-content: start;
   padding: .375rem .625rem;
-  color: var(--oxford-blue);
+  color: var(--action);
   background: transparent;
   font-size: .875rem;
 }
 
 .button.account-menu-trigger:is(:hover, [aria-expanded='true']),
-.button.account-menu-sign-out:hover { background: var(--surface-blue); }
+.button.account-menu-sign-out:hover { background: var(--soft); }
 
 .account-menu-sign-out[aria-disabled='true'] { cursor: progress; }
 

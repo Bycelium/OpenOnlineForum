@@ -6,7 +6,7 @@ A reader wants to remember a talk they are interested in attending.
 
 - **Given** Bob is signed in and opens Alice's **What a sonar pass can miss**
 - **When** he selects the outlined raised hand labelled **I'm interested** beside the count in the session row
-- **Then** the hand fills in Oxford blue, the count rises from 1 to 2, and the talk appears under **My interests** in **Mapping the Ocean Floor**. The hosted site writes the public bookmark to Bob’s ATproto repository. The default demo simulates that behavior in memory.
+- **Then** the hand fills in and its control turns sun yellow, the count rises from 1 to 2, and the talk appears under **My interests** in **Mapping the Ocean Floor**. The hosted site writes the public bookmark to Bob’s ATproto repository. The default demo simulates that behavior in memory.
 
 ## Identify the interest action
 

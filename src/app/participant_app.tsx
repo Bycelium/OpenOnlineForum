@@ -171,6 +171,7 @@ function AuthorRoute({ api, renderSignIn, forumSlug }: ParticipantAppProps & { f
         <ForumBanner
           title={forum?.name ?? 'Create a forum'}
           description={forum?.description ?? creationDescription}
+          slug={forum?.slug}
           heading
           headingRef={editorHeading}
         />
@@ -428,7 +429,7 @@ function PublicForumRoute({
 
   return (
     <main id="main-content" tabIndex={-1}>
-      {forum ? (renderForumHeader?.(forum) ?? <ForumBanner title={forum.name} description={forum.description} />)
+      {forum ? (renderForumHeader?.(forum) ?? <ForumBanner title={forum.name} description={forum.description} slug={forum.slug} />)
         : <PendingForumBanner showSkeleton={showSkeleton} />}
       {loading && <p className="visually-hidden" role="status">Loading sessions…</p>}
       {forum && sessions ? (
