@@ -15,12 +15,12 @@
   max-inline-size: 100%;
   block-size: .75rem;
   border-radius: .25rem;
-  background: var(--skeleton-fill, #e1e8ef);
+  background: var(--skeleton-fill, #e3e6f1);
 }
 
 .pending-forum-banner {
   inline-size: min(100%, 28rem);
-  min-block-size: calc(clamp(1rem, 2vw, 1.375rem) * 1.25 + 1.5625rem);
+  min-block-size: calc(clamp(1.375rem, 3.2vw, 2rem) * 1.15 + 1.75rem);
   display: grid;
   align-items: center;
   --skeleton-fill: rgb(255 255 255 / .23);

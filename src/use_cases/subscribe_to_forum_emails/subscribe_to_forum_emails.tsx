@@ -14,16 +14,19 @@ function positionPopover(panel: HTMLDivElement, trigger: HTMLButtonElement) {
   const viewportHeight = viewport?.height ?? window.innerHeight
   const gutter = 16
   const gap = 8
-  panel.style.maxWidth = `${Math.max(0, viewportWidth - 2 * gutter)}px`
+  const anchor = trigger.getBoundingClientRect()
+  // On narrow screens the panel lines up with the trigger, which sits inside the banner's padding.
+  const narrow = window.matchMedia('(max-width: 38rem)').matches
+  const inset = narrow ? Math.max(gutter, anchor.left - viewportLeft) : gutter
+  panel.style.maxWidth = `${Math.max(0, viewportWidth - 2 * inset)}px`
   panel.style.maxHeight = `${Math.max(0, viewportHeight - 2 * gutter)}px`
 
-  const anchor = trigger.getBoundingClientRect()
   const { width, height } = panel.getBoundingClientRect()
   const minLeft = viewportLeft + gutter
   const maxLeft = viewportLeft + viewportWidth - gutter - width
   const minTop = viewportTop + gutter
   const maxTop = viewportTop + viewportHeight - gutter - height
-  const alignedLeft = window.matchMedia('(max-width: 38rem)').matches ? minLeft : anchor.right - width
+  const alignedLeft = narrow ? viewportLeft + inset : anchor.right - width
   panel.style.right = 'auto'
   panel.style.left = `${Math.max(minLeft, Math.min(alignedLeft, maxLeft))}px`
   panel.style.top = `${Math.max(minTop, Math.min(anchor.bottom + gap, maxTop))}px`
@@ -133,6 +136,7 @@ export function SubscribeToForumEmails({ forum, subscribe }: {
     <ForumBanner
       title={forum.name}
       description={forum.description}
+      slug={forum.slug}
       actions={
         <>
           <button

@@ -4,36 +4,36 @@
   width: min(30rem, calc(100% - 2rem));
   max-height: calc(100% - 2rem);
   padding: clamp(1rem, 4vw, 1.75rem);
-  border: 1px solid var(--border);
-  border-radius: .625rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
   color: inherit;
   background: #fff;
-  box-shadow: 0 .75rem 2rem rgb(24 55 85 / .16);
+  box-shadow: 0 .75rem 2rem rgb(27 31 59 / .16);
 }
 
-.create-forum-dialog::backdrop { background: rgb(24 55 85 / .28); }
+.create-forum-dialog::backdrop { background: rgb(27 31 59 / .28); }
 
 .create-forum-dialog h2 {
   margin-bottom: .5rem;
-  color: var(--oxford-dark);
+  color: var(--ink);
   font-size: 1.5rem;
 }
 
 .create-forum-dialog > p:not(.form-problem) {
   margin-bottom: 1rem;
-  color: var(--text-muted);
+  color: var(--ink-2);
 }
 
 .create-forum-dialog dl {
   margin: 0 0 1.25rem;
   padding: 1rem;
   border-radius: var(--radius-control);
-  background: var(--surface-blue);
+  background: var(--soft);
 }
 
 .create-forum-dialog dt {
   margin-bottom: .25rem;
-  color: var(--text-muted);
+  color: var(--ink-2);
   font-size: .875rem;
   font-weight: 600;
 }
@@ -55,9 +55,9 @@
 }
 
 .create-forum-back {
-  border-color: var(--border-control);
-  color: var(--oxford-blue);
+  border-color: var(--edge);
+  color: var(--action);
   background: #fff;
 }
 
-.create-forum-back:hover { background: var(--surface-blue); }
+.create-forum-back:hover { background: var(--soft); }

@@ -1,22 +1,12 @@
 import type { ReactNode, Ref } from 'react'
+import { forumHue } from './forum_hue.ts'
+import { SeatRing } from './seat_ring.tsx'
 import './forum_banner.css'
 
-function ForumOrbits() {
-  return (
-    <div className="forum-orbits" aria-hidden="true">
-      <div className="orbit-crosshair" />
-      <div className="orbit-circle" />
-      <div className="orbit-ring orbit-ring-first"><span /></div>
-      <div className="orbit-ring orbit-ring-second"><span /></div>
-      <div className="orbit-ring orbit-ring-third"><span /></div>
-      <div className="orbit-center" />
-    </div>
-  )
-}
-
-export function ForumBanner({ title, description, heading = false, headingRef, actions }: {
+export function ForumBanner({ title, description, slug, heading = false, headingRef, actions }: {
   title: string
   description?: string
+  slug?: string
   heading?: boolean
   headingRef?: Ref<HTMLHeadingElement>
   actions?: ReactNode
@@ -24,7 +14,7 @@ export function ForumBanner({ title, description, heading = false, headingRef, a
   const Banner = heading ? 'header' : 'div'
 
   return (
-    <Banner className="forum-banner">
+    <Banner className={slug === undefined ? 'forum-banner' : `forum-banner forum-banner-${forumHue(slug)}`}>
       <div className={actions ? 'shell forum-banner-inner forum-banner-with-actions' : 'shell forum-banner-inner'}>
         <div className="forum-banner-copy">
           {heading
@@ -32,7 +22,7 @@ export function ForumBanner({ title, description, heading = false, headingRef, a
             : <p className="forum-banner-title">{title}</p>}
           {description && <p className="forum-banner-description">{description}</p>}
         </div>
-        {actions ? <div className="forum-banner-actions">{actions}</div> : <ForumOrbits />}
+        {actions ? <div className="forum-banner-actions">{actions}</div> : <SeatRing className="forum-banner-seats" />}
       </div>
     </Banner>
   )

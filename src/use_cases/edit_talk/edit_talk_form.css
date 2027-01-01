@@ -2,7 +2,7 @@
   display: block;
   field-sizing: content;
   width: 100%;
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--edge);
   border-radius: var(--radius-control);
   color: inherit;
   background: #fff;
@@ -46,7 +46,7 @@
 }
 
 .edit-talk-cancel {
-  color: var(--oxford-blue);
+  color: var(--action);
   background: transparent;
 }
 

@@ -29,7 +29,7 @@ export function InterestAction({ count, selected, pending, onToggle, onAuthorPre
   const noticeId = useId()
   const label = selected ? "I'm not interested anymore" : "I'm interested"
   return (
-    <div className="interest-action">
+    <div className={selected || !onToggle ? 'interest-action interest-selected' : 'interest-action'}>
       {onToggle ? (
         <span className="interest-trigger">
           <button

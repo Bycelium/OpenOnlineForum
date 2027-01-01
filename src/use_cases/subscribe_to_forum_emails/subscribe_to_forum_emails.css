@@ -8,11 +8,11 @@
   overflow: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
-  border: 1px solid var(--border);
-  border-radius: .625rem;
-  color: var(--oxford-dark);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  color: var(--ink);
   background: #fff;
-  box-shadow: 0 .5rem 1.5rem rgb(24 55 85 / .16), 0 .125rem .375rem rgb(24 55 85 / .08);
+  box-shadow: 0 .5rem 1.5rem rgb(27 31 59 / .16), 0 .125rem .375rem rgb(27 31 59 / .08);
   font-size: .9375rem;
 }
 
@@ -32,11 +32,11 @@
   flex: none;
   margin: -.375rem -.375rem -.375rem 0;
   padding: 0;
-  color: var(--text-muted);
+  color: var(--ink-2);
   background: transparent;
 }
 
-.button.forum-subscription-close:hover { background: var(--surface-blue); }
+.button.forum-subscription-close:hover { background: var(--soft); }
 
 .forum-subscription-form {
   display: grid;
@@ -44,12 +44,12 @@
 }
 
 .forum-subscription p { margin: 0; line-height: 1.5; }
-.forum-subscription p:first-child { color: var(--text-muted); }
-.forum-subscription p strong { color: var(--oxford-dark); }
+.forum-subscription p:first-child { color: var(--ink-2); }
+.forum-subscription p strong { color: var(--ink); }
 
 .forum-subscription-form > p:first-child { text-wrap: balance; }
 .forum-subscription-form .form-field { gap: .375rem; }
-.forum-subscription-form input[aria-invalid='true'] { border-color: var(--text-error); }
+.forum-subscription-form input[aria-invalid='true'] { border-color: var(--error); }
 .forum-subscription-form .button[aria-disabled='true'] { opacity: .72; cursor: progress; }
 
 .forum-subscription-footer {
@@ -58,8 +58,8 @@
   justify-content: space-between;
   gap: .25rem .75rem;
   padding-block-start: .625rem;
-  border-block-start: 1px solid var(--border);
-  color: var(--text-muted);
+  border-block-start: 1px solid var(--line);
+  color: var(--ink-2);
   font-size: .8125rem;
   line-height: 1.5;
 }
